@@ -29,5 +29,5 @@ if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:]
     if len(args)!=2: raise ValueError('Expected input OBJ and output BLEND')
     import_world(args[0])
-    bpy.context.scene.render.engine='BLENDER_EEVEE'
+    bpy.context.scene.render.engine='BLENDER_EEVEE' if bpy.app.version < (4,2,0) else 'BLENDER_EEVEE_NEXT'
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args[1]))
