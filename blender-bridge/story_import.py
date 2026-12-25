@@ -47,7 +47,7 @@ def apply_face(actor, rig, mapping, imported):
                     print('FACE unsupported target:', kind)
 
 def main():
-    args=sys.argv[sys.argv.index('--')+1:]
+    args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if not args: raise ValueError('Pass bundle ZIP after --')
     archive=os.path.abspath(args[0])
     with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory() as tmp:
@@ -120,11 +120,15 @@ def main():
             before=set(scene.objects)
             bpy.ops.import_scene.gltf(filepath=target)
             imported=[o for o in scene.objects if o not in before]
-            for obj in imported:
-                if obj.parent is None:
-                    obj.name=item['id']
-                    obj.location=convert_position(item['position'])
-                    obj.scale=item.get('scale',[1,1,1])
+            for obj in imported: move_to_story(obj)
+            roots=[obj for obj in imported if obj.parent not in imported]
+            if not roots: raise ValueError('Block model has no root: '+str(path))
+            # A single wrapper preserves all root transforms and relative offsets.
+            wrapper=bpy.data.objects.new(item['id'],None)
+            collection.objects.link(wrapper)
+            for obj in roots: obj.parent=wrapper
+            wrapper.location=convert_position(item['position'])
+            wrapper.scale=item.get('scale',[1,1,1])
         cam_data=bpy.data.cameras.new('StoryCamera')
         cam=bpy.data.objects.new('StoryCamera',cam_data)
         collection.objects.link(cam)
