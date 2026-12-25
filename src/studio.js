@@ -4,6 +4,7 @@ import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
 import {AddonManager,createMCStudioAPI} from './core/AddonManager.js';
 import * as breathing from '../addons/idle_breathing.js';
+import {AssetLibrary,character,block,rigIndex,disposeAsset,terrain} from './core/AssetLibrary.js';
 const $=s=>document.querySelector(s), status=(s,v)=>{$(s).textContent=String(v);};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x202830);
 const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(3,2,4);camera.lookAt(0,0,0);
@@ -28,3 +29,15 @@ $('#cancel-ai').onclick=()=>controller?.abort();$('#frame').onchange=e=>setFrame
 $('#play').onclick=()=>{if(playing||!motion)return;playing=true;const start=performance.now(),initial=frame;function tick(now){if(!playing)return;setFrame(Math.min(motion.durationFrames,initial+(now-start)*motion.fps/1000));if(frame>=motion.durationFrames){playing=false;return;}raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);};tree();
 
 const addonTracks=new Map();const addonManager=new AddonManager(createMCStudioAPI({getBones:()=>{const a=[];root.traverse(o=>{if(o.userData.modelId)a.push({id:o.userData.modelId,name:o.name,position:o.position,rotation:o.rotation});});return a;},getTimeline:()=>({addTrack:t=>{if(!motion)motion={fps:24,durationFrames:48,bones:[],camera:{keys:[]}};if(motion.bones.some(b=>b.id===t.id))throw Error('Track already exists');motion.bones.push(t);addonTracks.set(t.id,t);tracks();setFrame(frame);},removeTrack:id=>{if(!motion)return;const t=addonTracks.get(id);motion.bones=motion.bones.filter(b=>b!==t);addonTracks.delete(id);tracks();}}),getDirector:()=>({generate:()=>$('#generate').click()})}));addonManager.register(breathing);const pluginList=$('#plugins ul');pluginList.replaceChildren();for(const item of addonManager.list()){const li=document.createElement('li');const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';label.append(check,document.createTextNode(item.name));li.append(label);pluginList.append(li);check.onchange=async()=>{check.disabled=true;try{if(check.checked)await addonManager.enable(item.id);else await addonManager.disable(item.id);}catch(e){check.checked=false;status('#viewport-status',e);}finally{check.disabled=false;}};}
+
+let library=null;
+const pack=document.createElement('input');pack.type='file';pack.accept='.zip';pack.hidden=true;document.body.append(pack);
+const packButton=document.createElement('button');packButton.textContent='Open Minecraft ZIP';$('#scan').after(packButton);
+const kind=document.createElement('select');kind.innerHTML='<option value="character">Characters / animals</option><option value="block">Blocks / regions</option>';packButton.after(kind);
+const search=document.createElement('input');search.placeholder='Search library';kind.after(search);
+const list=document.createElement('div');search.after(list);
+let assetRoot=null,entries=[];
+function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{try{const next=kind.value==='character'?await character(library,path):await block(library,path);if(assetRoot){scene.remove(assetRoot);disposeAsset(assetRoot);}assetRoot=next;scene.add(assetRoot);root=assetRoot;motion=null;tracks();tree();setFrame(0);status('#viewport-status','Loaded '+next.name+' • '+rigIndex(next).length+' parts');}catch(e){status('#viewport-status',e);}};}}
+packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);if(assetRoot){scene.remove(assetRoot);disposeAsset(assetRoot);assetRoot=null;}library?.dispose();library=next;entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
+kind.onchange=()=>{if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
+const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{if(assetRoot){scene.remove(assetRoot);disposeAsset(assetRoot);}assetRoot=terrain(1,12);scene.add(assetRoot);root=assetRoot;tree();window.draw();};
