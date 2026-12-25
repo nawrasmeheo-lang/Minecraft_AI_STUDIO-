@@ -18,7 +18,7 @@ const settings=$('#settings');
 async function openSettings(){settings.showModal();try{const s=await invoke('load_settings');$('#blender').value=s.blender_path||'';loaded=!!s.blender_path;}catch(e){status('#settings-status',e);} }
 $('#open-settings').onclick=openSettings;$('#open-plugins').onclick=()=>$('#plugins').showModal();
 $('#settings-form').addEventListener('submit',async e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();try{if($('#api-key').value)await invoke('save_api_key',{apiKey:$('#api-key').value});await invoke('save_settings',{settings:{blender_path:$('#blender').value}});$('#api-key').value='';loaded=true;settings.close();}catch(err){status('#settings-status',err);}});
-try{const s=await invoke('load_settings');loaded=!!s.blender_path;}catch(e){status('#viewport-status',e);}if(!loaded)await openSettings();
+invoke('load_settings').then(s=>{loaded=!!s.blender_path;}).catch(e=>{status('#viewport-status',e);}).finally(()=>{if(!loaded)openSettings();});
 async function page(){if(scanId==null)return;const p=await invoke('scan_page',{scanId,limit:100});for(const n of p.names){const li=document.createElement('li');li.textContent=n;$('#assets').append(li);}$('#more').hidden=p.done;if(p.done)scanId=null;}
 $('#scan').onclick=async()=>{try{if(scanId!=null)await invoke('close_scan',{scanId});scanId=null;folder=$('#asset-folder').value;$('#assets').replaceChildren();scanId=await invoke('start_scan',{folder});await page();}catch(e){status('#viewport-status',e);}};
 $('#more').onclick=()=>page().catch(e=>status('#viewport-status',e));
