@@ -1,0 +1,89 @@
+import * as THREE from 'three';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {character,rigIndex,disposeAsset} from './AssetLibrary.js';
+const finite=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100000;
+const vec=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
+const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const key=(frame,position,rotation=[0,0,0])=>({frame,position,rotation});
+const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
+export function validatePlan(p){
+ if(!p||!Number.isInteger(p.fps)||p.fps<1||p.fps>60||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>100)throw Error('Invalid story plan');
+ const actors=new Set();let blocks=0,frames=0;
+ for(const s of p.shots){
+  if(!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
+  frames+=Math.round(s.seconds*p.fps);
+  for(const a of s.actors){if(!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action))throw Error('Invalid actor');actors.add(a.id);}
+  if(actors.size>32)throw Error('Actor limit');
+  blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
+  for(const b of s.blocks)if(!safe(b.asset)||!vec(b.position))throw Error('Invalid block');
+  for(const c of s.camera)if(!finite(c.time)||c.time<0||c.time>1||!vec(c.position)||!vec(c.rotation))throw Error('Invalid camera');
+ }
+ if(frames>36000)throw Error('Story frame limit');return p;
+}
+export async function requestStory({endpoint,model,key,direction,catalog,signal}){
+ const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password)throw Error('HTTPS endpoint required');
+ if(!model||!key||!direction.trim())throw Error('Model, API key and direction required');
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,messages:[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({direction:direction.slice(0,12000),catalog:catalog.slice(0,3000)})}]}),signal});
+ if(!response.ok)throw Error('AI HTTP '+response.status);
+ const raw=await response.text();if(raw.length>2_000_000)throw Error('AI response too large');
+ const answer=JSON.parse(raw).choices?.[0]?.message?.content;
+ if(typeof answer!=='string')throw Error('Missing AI plan');
+ return validatePlan(JSON.parse(answer));
+}
+function resolve(list,name){const n=name.toLowerCase();const exact=list.filter(p=>p.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase()===n);if(exact.length!==1)throw Error('Asset not found or ambiguous: '+name);return exact[0];}
+function boneAction(rig,action,start,end){
+ const tracks=[];if(action==='idle')return tracks;
+ for(const b of rig){
+  const n=b.name.toLowerCase();let axis=-1,amp=0;
+  if(/leg|foot/.test(n)){axis=0;amp=/right/.test(n)?-30:30;}
+  else if(/arm|wing/.test(n)){axis=0;amp=/right/.test(n)?30:-30;}
+  if(action==='wave'){if(!/right.*arm|arm.*right/.test(n))continue;axis=2;amp=55;}
+  if(axis<0)continue;
+  const keys=[];const period=action==='run'?8:action==='wave'?12:16;
+  for(let f=start;f<=end;f+=period/2){const r=[0,0,0];r[axis]=keys.length%2?amp:-amp;keys.push(key(Math.round(f),[0,0,0],r));}
+  if(keys.length)tracks.push({name:b.name,keys});
+ }
+ return tracks;
+}
+async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
+export async function compileStory(plan,library,blenderScript,{signal}={}){
+ validatePlan(plan);const charList=library.list('character'),blockList=library.list('block');
+ const {default:JSZip}=await import('jszip');const zip=new JSZip();
+ const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[]};
+ const actorMap=new Map();let offset=0;
+ for(const shot of plan.shots){
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+  const duration=Math.round(shot.seconds*plan.fps),end=offset+duration;
+  for(const a of shot.actors){
+   const asset=resolve(charList,a.asset);let actor=actorMap.get(a.id);
+   if(actor&&actor.asset!==asset)throw Error('Actor changes model: '+a.id);
+   if(!actor){
+    const model=await character(library,asset);
+    try{
+     const binary=await glb(model);
+     const path='models/'+a.id+'.glb';zip.file(path,binary);
+     actor={id:a.id,asset,glb:path,keys:[],bones:[]};actorMap.set(a.id,actor);out.actors.push(actor);
+     actor._rig=rigIndex(model);
+    }finally{disposeAsset(model);}
+   }
+   actor.keys.push(key(offset,a.position));
+   const dest=[...a.position];if(a.action==='walk'||a.action==='run')dest[2]-=a.action==='run'?3:1.5;if(a.action==='jump')dest[1]+=1;
+   actor.keys.push(key(end,dest));
+   if(a.action==='jump')actor.keys.push(key(Math.round((offset+end)/2),[a.position[0],a.position[1]+1,a.position[2]]));
+   const tracks=boneAction(actor._rig,a.action,offset,end);
+   for(const t of tracks){let existing=actor.bones.find(b=>b.name===t.name);if(!existing){existing={name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
+  }
+  for(const b of shot.blocks){resolve(blockList,b.asset);out.blocks.push({id:b.asset+'_'+out.blocks.length,asset:b.asset,position:b.position,scale:[1,1,1]});}
+  for(const c of shot.camera)out.camera.push(key(offset+Math.round(c.time*duration),c.position,c.rotation));
+  offset=end;
+ }
+ out.frames=offset;
+ if(!out.camera.length)out.camera.push(key(0,[4,3,6],[-10,30,0]));
+ const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
+ out.camera=dedupe(out.camera);
+ for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);}
+ zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
+ zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
+ return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3},streamFiles:true})};
+}
