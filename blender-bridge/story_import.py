@@ -1,6 +1,51 @@
 """Import a Minecraft AI Studio story bundle in Blender 2.83+."""
 import bpy, json, zipfile, os, sys, tempfile, shutil, math
 
+def apply_face(actor, rig, mapping, imported):
+    """Animate only explicitly mapped existing controls. Never create or alter rig data."""
+    from mathutils import Vector
+    for track in actor.get('face', []):
+        frame = track['frame']
+        for semantic, value in track['controls'].items():
+            for target in mapping.get(semantic, []):
+                kind = target.get('type')
+                name = target.get('object')
+                candidates = [o for o in imported if o.name == name]
+                if not name:
+                    candidates = [rig]
+                if len(candidates) != 1:
+                    print('FACE unresolved object:', actor['id'], name)
+                    continue
+                obj = candidates[0]
+                factor = float(target.get('scale', 1))
+                offset = float(target.get('offset', 0))
+                v = offset + factor * float(value)
+                if kind == 'shape_key':
+                    keys = getattr(getattr(obj.data, 'shape_keys', None), 'key_blocks', None)
+                    channel = keys.get(target.get('key', '')) if keys else None
+                    if channel:
+                        channel.value = max(channel.slider_min, min(channel.slider_max, v))
+                        channel.keyframe_insert(data_path='value', frame=frame)
+                    else:
+                        print('FACE unresolved shape key:', target.get('key'))
+                elif kind == 'bone_property' and obj.type == 'ARMATURE':
+                    bone = obj.pose.bones.get(target.get('bone', ''))
+                    prop = target.get('property', '')
+                    if bone and prop in bone:
+                        bone[prop] = v
+                        bone.keyframe_insert(data_path='["' + bpy.utils.escape_identifier(prop) + '"]', frame=frame)
+                    else:
+                        print('FACE unresolved bone property:', target.get('bone'), prop)
+                elif kind == 'object_property':
+                    prop = target.get('property', '')
+                    if prop in obj:
+                        obj[prop] = v
+                        obj.keyframe_insert(data_path='["' + bpy.utils.escape_identifier(prop) + '"]', frame=frame)
+                    else:
+                        print('FACE unresolved object property:', prop)
+                else:
+                    print('FACE unsupported target:', kind)
+
 def main():
     args=sys.argv[sys.argv.index('--')+1:]
     if not args: raise ValueError('Pass bundle ZIP after --')
@@ -11,10 +56,18 @@ def main():
             if name.startswith('/') or '..' in name.split('/') or '\\' in name: raise ValueError('Unsafe path')
         if sum(i.file_size for i in z.infolist())>1024**3: raise ValueError('Bundle too large')
         plan=json.loads(z.read('story.json'))
+        mapping_path=os.environ.get('MC_FACE_MAPPING')
+        face_map={}
+        if mapping_path:
+            with open(mapping_path,encoding='utf-8') as source: face_map=json.load(source)
+        elif 'face_mapping.json' in names:
+            face_map=json.loads(z.read('face_mapping.json'))
+        if not isinstance(face_map,dict): raise ValueError('Invalid face mapping')
         if plan.get('version')!=1: raise ValueError('Unsupported story')
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete(use_global=False)
         scene=bpy.context.scene
+        scene.render.engine='BLENDER_EEVEE'
         scene.render.fps=plan['fps']
         scene.frame_start=0
         scene.frame_end=plan['frames']
@@ -37,6 +90,7 @@ def main():
                     if obj.parent is None: obj.parent=rig
             rig.name=actor['id']
             actors[actor['id']]=rig
+            apply_face(actor,rig,face_map.get(actor['id'],{}),imported)
             for key in actor.get('keys',[]):
                 rig.location=key['position']
                 rig.rotation_mode='XYZ'
