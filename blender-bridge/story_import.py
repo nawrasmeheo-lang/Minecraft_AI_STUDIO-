@@ -46,6 +46,24 @@ def apply_face(actor, rig, mapping, imported):
                 else:
                     print('FACE unsupported target:', kind)
 
+def append_lecx(actor_id, config, collection):
+    """Append an explicitly inspected collection without modifying the source blend."""
+    source=os.path.abspath(config['blend'])
+    name=config['collection']
+    if not os.path.isfile(source): raise ValueError('Lecx blend not found: '+source)
+    with bpy.data.libraries.load(source, link=False) as (available, requested):
+        if name not in available.collections: raise ValueError('Lecx collection not found: '+name)
+        requested.collections=[name]
+    template=requested.collections[0]
+    collection.children.link(template)
+    imported=list(template.all_objects)
+    roots=[o for o in imported if o.parent not in imported]
+    if not roots: raise ValueError('Lecx collection has no root')
+    rig=bpy.data.objects.new(actor_id,None)
+    collection.objects.link(rig)
+    for obj in roots: obj.parent=rig
+    return rig, imported
+
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if not args: raise ValueError('Pass bundle ZIP after --')
@@ -63,6 +81,10 @@ def main():
         elif 'face_mapping.json' in names:
             face_map=json.loads(z.read('face_mapping.json'))
         if not isinstance(face_map,dict): raise ValueError('Invalid face mapping')
+        rig_config={}
+        if os.environ.get('MC_RIG_MAPPING'):
+            with open(os.environ['MC_RIG_MAPPING'],encoding='utf-8') as source: rig_config=json.load(source)
+        if not isinstance(rig_config,dict): raise ValueError('Invalid rig mapping')
         if plan.get('version')!=1: raise ValueError('Unsupported story')
         scene=bpy.context.scene
         collection=bpy.data.collections.new('MCStudioStory')
@@ -78,6 +100,29 @@ def main():
         actors={}
         for actor in plan['actors']:
             path=actor.get('glb')
+            if actor['id'] in rig_config:
+                rig,imported=append_lecx(actor['id'],rig_config[actor['id']],collection)
+                armatures=[o for o in imported if o.type=='ARMATURE']
+                if len(armatures)!=1: raise ValueError('Expected exactly one Lecx armature')
+                pose_rig=armatures[0]
+                actors[actor['id']]=rig
+                apply_face(actor,pose_rig,face_map.get(actor['id'],{}),imported)
+                for key in actor.get('keys',[]):
+                    rig.location=convert_position(key['position'])
+                    rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
+                    rig.keyframe_insert(data_path='location',frame=key['frame'])
+                    rig.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+                bone_map=rig_config[actor['id']].get('bones',{})
+                for track in actor.get('bones',[]):
+                    target=bone_map.get(track['name'])
+                    if not target: continue
+                    bone=pose_rig.pose.bones.get(target)
+                    if not bone: raise ValueError('Mapped Lecx bone missing: '+target)
+                    bone.rotation_mode='XYZ'
+                    for key in track['keys']:
+                        bone.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
+                        bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+                continue
             if not path: continue
             if path not in names or not path.startswith('models/') or not path.endswith('.glb'): raise ValueError('Missing model '+str(path))
             target=os.path.join(tmp,path)
