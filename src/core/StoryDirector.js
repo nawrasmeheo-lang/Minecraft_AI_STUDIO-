@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
-import {character,rigIndex,disposeAsset} from './AssetLibrary.js';
+import {character,block,rigIndex,disposeAsset} from './AssetLibrary.js';
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100000;
 const vec=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
 const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
@@ -51,7 +51,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  validatePlan(plan);const charList=library.list('character'),blockList=library.list('block');
  const {default:JSZip}=await import('jszip');const zip=new JSZip();
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[]};
- const actorMap=new Map();let offset=0;
+ const actorMap=new Map(),blockMap=new Map();let offset=0;
  for(const shot of plan.shots){
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const duration=Math.round(shot.seconds*plan.fps),end=offset+duration;
@@ -74,7 +74,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
    const tracks=boneAction(actor._rig,a.action,offset,end);
    for(const t of tracks){let existing=actor.bones.find(b=>b.name===t.name);if(!existing){existing={name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
   }
-  for(const b of shot.blocks){resolve(blockList,b.asset);out.blocks.push({id:b.asset+'_'+out.blocks.length,asset:b.asset,position:b.position,scale:[1,1,1]});}
+  for(const b of shot.blocks){const asset=resolve(blockList,b.asset);let path=blockMap.get(asset);if(!path){const model=await block(library,asset);try{path='models/block_'+blockMap.size+'.glb';zip.file(path,await glb(model));blockMap.set(asset,path);}finally{disposeAsset(model);}}out.blocks.push({id:b.asset+'_'+out.blocks.length,asset:b.asset,glb:path,position:b.position,scale:[1,1,1]});}
   for(const c of shot.camera)out.camera.push(key(offset+Math.round(c.time*duration),c.position,c.rotation));
   offset=end;
  }
