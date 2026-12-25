@@ -41,3 +41,24 @@ function refreshAssets(){list.replaceChildren();for(const path of entries.filter
 packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);if(assetRoot){scene.remove(assetRoot);disposeAsset(assetRoot);assetRoot=null;}library?.dispose();library=next;entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
 kind.onchange=()=>{if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
 const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{assetRoot=terrain(1,12);root.add(assetRoot);tree();window.draw();};
+
+
+import {requestStory,compileStory} from './core/StoryDirector.js';
+import blenderStoryScript from '../blender-bridge/story_import.py?raw';
+const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
+let storyAbort=null;
+storyButton.onclick=async()=>{
+ if(storyAbort)return;
+ storyAbort=new AbortController();storyButton.disabled=true;
+ try{
+  if(!library)throw Error('Open Minecraft ZIP first');
+  status('#ai-status','Planning story…');
+  const catalog=[...library.list('character'),...library.list('block')].map(p=>p.split('/').pop().replace(/\.[^.]+$/,''));
+  const plan=await requestStory({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
+  status('#ai-status','Compiling '+plan.shots.length+' shots…');
+  const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal});
+  const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status('#ai-status','ZIP ready: '+result.plan.frames+' frames, '+result.plan.actors.length+' actors.');
+ }catch(e){status('#ai-status',String(e));}finally{storyAbort=null;storyButton.disabled=false;}
+};
+$('#cancel-ai').addEventListener('click',()=>storyAbort?.abort());
