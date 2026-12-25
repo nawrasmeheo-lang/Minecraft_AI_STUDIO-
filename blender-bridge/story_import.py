@@ -64,9 +64,13 @@ def main():
             face_map=json.loads(z.read('face_mapping.json'))
         if not isinstance(face_map,dict): raise ValueError('Invalid face mapping')
         if plan.get('version')!=1: raise ValueError('Unsupported story')
-        bpy.ops.object.select_all(action='SELECT')
-        bpy.ops.object.delete(use_global=False)
         scene=bpy.context.scene
+        collection=bpy.data.collections.new('MCStudioStory')
+        scene.collection.children.link(collection)
+        def move_to_story(obj):
+            for owner in list(obj.users_collection): owner.objects.unlink(obj)
+            collection.objects.link(obj)
+        def convert_position(p): return (p[0],-p[2],p[1])
         scene.render.engine='BLENDER_EEVEE' if bpy.app.version < (4,2,0) else 'BLENDER_EEVEE_NEXT'
         scene.render.fps=plan['fps']
         scene.frame_start=0
@@ -82,19 +86,20 @@ def main():
             before=set(scene.objects)
             bpy.ops.import_scene.gltf(filepath=target)
             imported=[o for o in scene.objects if o not in before]
+            for obj in imported: move_to_story(obj)
             rig=next((o for o in imported if o.type=='ARMATURE'),None)
             if not rig:
                 rig=bpy.data.objects.new(actor['id'],None)
-                scene.collection.objects.link(rig)
+                collection.objects.link(rig)
                 for obj in imported:
                     if obj.parent is None: obj.parent=rig
             rig.name=actor['id']
             actors[actor['id']]=rig
             apply_face(actor,rig,face_map.get(actor['id'],{}),imported)
             for key in actor.get('keys',[]):
-                rig.location=(key['position'][0],-key['position'][2],key['position'][1])
+                rig.location=convert_position(key['position'])
                 rig.rotation_mode='XYZ'
-                rig.rotation_euler=[math.radians(v) for v in key['rotation']]
+                rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
                 rig.keyframe_insert(data_path='location',frame=key['frame'])
                 rig.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
             if rig.type=='ARMATURE':
@@ -103,7 +108,7 @@ def main():
                     if not bone: continue
                     bone.rotation_mode='XYZ'
                     for key in track['keys']:
-                        bone.rotation_euler=[math.radians(v) for v in key['rotation']]
+                        bone.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
                         bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
         for item in plan.get('blocks',[]):
             path=item.get('glb')
@@ -118,11 +123,11 @@ def main():
             for obj in imported:
                 if obj.parent is None:
                     obj.name=item['id']
-                    obj.location=(item['position'][0],-item['position'][2],item['position'][1])
+                    obj.location=convert_position(item['position'])
                     obj.scale=item.get('scale',[1,1,1])
         cam_data=bpy.data.cameras.new('StoryCamera')
         cam=bpy.data.objects.new('StoryCamera',cam_data)
-        scene.collection.objects.link(cam)
+        collection.objects.link(cam)
         scene.camera=cam
         for key in plan['camera']:
             cam.location=(key['position'][0],-key['position'][2],key['position'][1])
@@ -131,7 +136,7 @@ def main():
             cam.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
         light_data=bpy.data.lights.new('StorySun','SUN')
         light=bpy.data.objects.new('StorySun',light_data)
-        scene.collection.objects.link(light)
+        collection.objects.link(light)
         light.rotation_euler=(0.4,-0.6,-0.3)
         light_data.energy=3
         output=os.path.splitext(archive)[0]+'.blend'
