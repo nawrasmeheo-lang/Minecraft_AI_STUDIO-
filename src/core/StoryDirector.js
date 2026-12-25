@@ -13,12 +13,12 @@ export function validatePlan(p){
  for(const s of p.shots){
   if(!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
   frames+=Math.round(s.seconds*p.fps);
-  for(const a of s.actors){if(!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action))throw Error('Invalid actor');actors.add(a.id);}
-  for(const a of s.actors)for(const f of (a.face||[])){if(!finite(f.time)||f.time<0||f.time>1||!f.controls||typeof f.controls!=='object'||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
+  for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[]))throw Error('Invalid actor');actors.add(a.id);}
+  for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||typeof f.controls!=='object'||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
   if(actors.size>32)throw Error('Actor limit');
   blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
-  for(const b of s.blocks)if(!safe(b.asset)||!vec(b.position))throw Error('Invalid block');
-  for(const c of s.camera)if(!finite(c.time)||c.time<0||c.time>1||!vec(c.position)||!vec(c.rotation))throw Error('Invalid camera');
+  for(const b of s.blocks)if(!b||!safe(b.asset)||!vec(b.position))throw Error('Invalid block');
+  for(const c of s.camera)if(!c||!finite(c.time)||c.time<0||c.time>1||!vec(c.position)||!vec(c.rotation))throw Error('Invalid camera');
  }
  if(frames>36000)throw Error('Story frame limit');return p;
 }
@@ -55,7 +55,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  const actorMap=new Map(),blockMap=new Map();let offset=0;
  for(const shot of plan.shots){
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-  const duration=Math.round(shot.seconds*plan.fps),end=offset+duration;
+  const duration=Math.max(1,Math.round(shot.seconds*plan.fps)),end=offset+duration;
   for(const a of shot.actors){
    const asset=resolve(charList,a.asset);let actor=actorMap.get(a.id);
    if(actor&&actor.asset!==asset)throw Error('Actor changes model: '+a.id);
@@ -84,7 +84,8 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  if(!out.camera.length)out.camera.push(key(0,[4,3,6],[-10,30,0]));
  const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  out.camera=dedupe(out.camera);
- for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=dedupe(a.face);}
+ const uniqueFace=keys=>{const m=new Map();for(const k of keys){m.set(k.frame,{frame:k.frame,controls:{...(m.get(k.frame)?.controls||{}),...k.controls}});}return [...m.values()].sort((a,b)=>a.frame-b.frame);};
+ for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);}
  zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
  zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
  return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3},streamFiles:true})};
