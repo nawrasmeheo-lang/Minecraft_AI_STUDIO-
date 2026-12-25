@@ -67,7 +67,7 @@ def main():
         bpy.ops.object.select_all(action='SELECT')
         bpy.ops.object.delete(use_global=False)
         scene=bpy.context.scene
-        scene.render.engine='BLENDER_EEVEE'
+        scene.render.engine='BLENDER_EEVEE' if bpy.app.version < (4,2,0) else 'BLENDER_EEVEE_NEXT'
         scene.render.fps=plan['fps']
         scene.frame_start=0
         scene.frame_end=plan['frames']
@@ -92,7 +92,7 @@ def main():
             actors[actor['id']]=rig
             apply_face(actor,rig,face_map.get(actor['id'],{}),imported)
             for key in actor.get('keys',[]):
-                rig.location=key['position']
+                rig.location=(key['position'][0],-key['position'][2],key['position'][1])
                 rig.rotation_mode='XYZ'
                 rig.rotation_euler=[math.radians(v) for v in key['rotation']]
                 rig.keyframe_insert(data_path='location',frame=key['frame'])
@@ -118,14 +118,14 @@ def main():
             for obj in imported:
                 if obj.parent is None:
                     obj.name=item['id']
-                    obj.location=item['position']
+                    obj.location=(item['position'][0],-item['position'][2],item['position'][1])
                     obj.scale=item.get('scale',[1,1,1])
         cam_data=bpy.data.cameras.new('StoryCamera')
         cam=bpy.data.objects.new('StoryCamera',cam_data)
         scene.collection.objects.link(cam)
         scene.camera=cam
         for key in plan['camera']:
-            cam.location=key['position']
+            cam.location=(key['position'][0],-key['position'][2],key['position'][1])
             cam.rotation_euler=[math.radians(v) for v in key['rotation']]
             cam.keyframe_insert(data_path='location',frame=key['frame'])
             cam.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
