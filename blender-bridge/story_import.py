@@ -52,10 +52,20 @@ def main():
                         bone.rotation_euler=[math.radians(v) for v in key['rotation']]
                         bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
         for item in plan.get('blocks',[]):
-            bpy.ops.mesh.primitive_cube_add(size=1,location=item['position'])
-            obj=bpy.context.object
-            obj.name=item['id']
-            obj.scale=item.get('scale',[1,1,1])
+            path=item.get('glb')
+            if path not in names or not path.startswith('models/') or not path.endswith('.glb'): raise ValueError('Missing block')
+            target=os.path.join(tmp,path)
+            os.makedirs(os.path.dirname(target),exist_ok=True)
+            if not os.path.exists(target):
+                with z.open(path) as src, open(target,'wb') as dst: shutil.copyfileobj(src,dst)
+            before=set(scene.objects)
+            bpy.ops.import_scene.gltf(filepath=target)
+            imported=[o for o in scene.objects if o not in before]
+            for obj in imported:
+                if obj.parent is None:
+                    obj.name=item['id']
+                    obj.location=item['position']
+                    obj.scale=item.get('scale',[1,1,1])
         cam_data=bpy.data.cameras.new('StoryCamera')
         cam=bpy.data.objects.new('StoryCamera',cam_data)
         scene.collection.objects.link(cam)
