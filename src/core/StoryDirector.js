@@ -6,7 +6,7 @@ const vec=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
 const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const key=(frame,position,rotation=[0,0,0])=>({frame,position,rotation});
-const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
+const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"face":[{"time":0,"controls":{"blink":0,"smile":0}}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Face controls blink,smile,mouthOpen,browRaise values 0..1. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
 export function validatePlan(p){
  if(!p||!Number.isInteger(p.fps)||p.fps<1||p.fps>60||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>100)throw Error('Invalid story plan');
  const actors=new Set();let blocks=0,frames=0;
@@ -14,6 +14,7 @@ export function validatePlan(p){
   if(!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
   frames+=Math.round(s.seconds*p.fps);
   for(const a of s.actors){if(!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action))throw Error('Invalid actor');actors.add(a.id);}
+  for(const a of s.actors)for(const f of (a.face||[])){if(!finite(f.time)||f.time<0||f.time>1||!f.controls||typeof f.controls!=='object'||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
   if(actors.size>32)throw Error('Actor limit');
   blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
   for(const b of s.blocks)if(!safe(b.asset)||!vec(b.position))throw Error('Invalid block');
@@ -63,10 +64,11 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
     try{
      const binary=await glb(model);
      const path='models/'+a.id+'.glb';zip.file(path,binary);
-     actor={id:a.id,asset,glb:path,keys:[],bones:[]};actorMap.set(a.id,actor);out.actors.push(actor);
+     actor={id:a.id,asset,glb:path,keys:[],bones:[],face:[]};actorMap.set(a.id,actor);out.actors.push(actor);
      actor._rig=rigIndex(model);
     }finally{disposeAsset(model);}
    }
+   for(const f of (a.face||[]))actor.face.push({frame:offset+Math.round(f.time*duration),controls:f.controls});
    actor.keys.push(key(offset,a.position));
    const dest=[...a.position];if(a.action==='walk'||a.action==='run')dest[2]-=a.action==='run'?3:1.5;if(a.action==='jump')dest[1]+=1;
    actor.keys.push(key(end,dest));
@@ -82,7 +84,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  if(!out.camera.length)out.camera.push(key(0,[4,3,6],[-10,30,0]));
  const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  out.camera=dedupe(out.camera);
- for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);}
+ for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=dedupe(a.face);}
  zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
  zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
  return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3},streamFiles:true})};
