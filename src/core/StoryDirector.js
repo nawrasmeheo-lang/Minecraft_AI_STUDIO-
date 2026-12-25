@@ -12,8 +12,9 @@ export function validatePlan(p){
  const actors=new Set();let blocks=0,frames=0;
  for(const s of p.shots){
   if(!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
-  frames+=Math.round(s.seconds*p.fps);
-  for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[]))throw Error('Invalid actor');actors.add(a.id);}
+  frames+=Math.max(1,Math.round(s.seconds*p.fps));
+  const shotActors=new Set();
+  for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[]))throw Error('Invalid actor');if(shotActors.has(a.id))throw Error('Duplicate actor in shot: '+a.id);shotActors.add(a.id);actors.add(a.id);}
   for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||typeof f.controls!=='object'||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
   if(actors.size>32)throw Error('Actor limit');
   blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
@@ -70,9 +71,9 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
    }
    for(const f of (a.face||[]))actor.face.push({frame:offset+Math.round(f.time*duration),controls:f.controls});
    actor.keys.push(key(offset,a.position));
-   const dest=[...a.position];if(a.action==='walk'||a.action==='run')dest[2]-=a.action==='run'?3:1.5;if(a.action==='jump')dest[1]+=1;
+   const dest=[...a.position];if(a.action==='walk'||a.action==='run')dest[2]-=a.action==='run'?3:1.5;
    actor.keys.push(key(end,dest));
-   if(a.action==='jump')actor.keys.push(key(Math.round((offset+end)/2),[a.position[0],a.position[1]+1,a.position[2]]));
+   if(a.action==='jump')actor.keys.push(key(offset+Math.floor(duration/2),[a.position[0],a.position[1]+1,a.position[2]]));
    const tracks=boneAction(actor._rig,a.action,offset,end);
    for(const t of tracks){let existing=actor.bones.find(b=>b.name===t.name);if(!existing){existing={name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
   }
