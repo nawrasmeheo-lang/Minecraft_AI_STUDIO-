@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {yieldToUI} from './Performance.js';
+import {compactCatalog} from './DirectorAssets.js';
 import {generateChapters} from './LongStory.js';
 import {semanticMotion,mergeMotionTracks} from './CharacterMotion.js';
 import {attachDialogue,dialogueTracks} from './StoryDialogue.js';
@@ -66,7 +67,7 @@ export function splitStoryText(text,maxChars=12000){
 export async function requestStory({endpoint,model,key,direction,catalog,signal}){
  const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password)throw Error('HTTPS endpoint required');
  if(typeof model!=='string'||!model.trim()||typeof key!=='string'||!key||typeof direction!=='string'||!direction.trim()||!Array.isArray(catalog))throw Error('Model, API key and direction required');
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,messages:[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({direction:direction.slice(0,12000),catalog:catalog.slice(0,3000)})}]}),signal});
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,messages:[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({direction:direction.slice(0,12000),catalog:compactCatalog(catalog,direction,80)})}]}),signal});
  if(!response.ok)throw Error('AI HTTP '+response.status);
  const raw=await response.text();if(raw.length>2_000_000)throw Error('AI response too large');
  const answer=JSON.parse(raw).choices?.[0]?.message?.content;
