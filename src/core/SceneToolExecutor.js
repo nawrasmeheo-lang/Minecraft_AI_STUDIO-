@@ -41,7 +41,7 @@ export class SceneToolExecutor{
  }
  reserve(n){if(this.used+n>this.limit)throw Error('Scene operation limit');this.used+=n;}
 }
-function compactResult(r){if(!r||typeof r!=='object')return r;const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
+function compactResult(r){if(!r||typeof r!=='object')return r;if(Array.isArray(r))return r.map(compactResult);const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
 export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{}}){
  const url=new URL(endpoint);if(url.protocol!=='https:')throw Error('HTTPS required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0;
  for(let turn=0;turn<8;turn++){
