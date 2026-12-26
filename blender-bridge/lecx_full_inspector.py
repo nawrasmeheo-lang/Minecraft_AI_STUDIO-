@@ -116,7 +116,14 @@ def inspect(context):
     if len(armatures) != 1:
         raise ValueError("Select exactly one Lecx armature before exporting.")
     rig = armatures[0]
-    objects = [rig] + list(rig.children_recursive)
+    objects = [rig]
+    pending = list(rig.children)
+    while pending:
+        child = pending.pop(0)
+        if child in objects:
+            continue
+        objects.append(child)
+        pending.extend(child.children)
     # Include meshes using this armature even when not parented to it.
     for o in context.scene.objects:
         if o not in objects and o.type == "MESH" and any(
