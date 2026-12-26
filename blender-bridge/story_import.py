@@ -112,6 +112,73 @@ def apply_semantic_motion(actor, rig, config):
                 if fc.data_path==bone.path_from_id('rotation_euler'):
                     for point in fc.keyframe_points: point.interpolation='BEZIER'
 
+def create_environment(scene, parent, spec):
+    """Bounded Eevee proxy; one instanced mesh per material, no external assets."""
+    size=spec['size']
+    kind=spec['type']
+    ox,oy,oz=spec['origin']
+    palette={'sand':(0.76,0.63,0.38,1),'water':(0.08,0.30,0.55,1),'grass':(0.25,0.48,0.12,1),'stone':(0.38,0.39,0.42,1),'wood':(0.32,0.18,0.07,1),'leaves':(0.12,0.38,0.12,1)}
+    materials={}
+    root=bpy.data.objects.new('Environment_'+kind,None)
+    parent.objects.link(root)
+    mesh=bpy.data.meshes.new('EnvironmentCube')
+    verts=[(-.5,-.5,-.5),(.5,-.5,-.5),(.5,.5,-.5),(-.5,.5,-.5),(-.5,-.5,.5),(.5,-.5,.5),(.5,.5,.5),(-.5,.5,.5)]
+    faces=[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(4,0,3,7)]
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    for color,rgba in palette.items():
+        mat=bpy.data.materials.new('Env_'+color)
+        mat.diffuse_color=rgba
+        materials[color]=mat
+    def cube(color,x,y,z):
+        obj=bpy.data.objects.new('Env_'+color,mesh.copy())
+        obj.data.materials.append(materials[color])
+        parent.objects.link(obj)
+        obj.parent=root
+        obj.location=(x,-z,y)
+    # A bounded number of objects; terrain is a single scaled slab.
+    def slab(color,x,z):
+        obj=bpy.data.objects.new('Terrain_'+color,mesh.copy())
+        obj.data.materials.append(materials[color])
+        parent.objects.link(obj)
+        obj.parent=root
+        obj.location=(x,0,-z)
+        obj.scale=(size,1,size)
+    if kind=='beach':
+        slab('sand',-size/4,0);slab('water',size/4,0)
+        # Replace overlapping full slabs with half-width geometry.
+        for obj in list(root.children):
+            obj.scale.x=size/2
+    elif kind=='ocean': slab('water',0,0)
+    elif kind in ('forest','plains'): slab('grass',0,0)
+    elif kind in ('city','cave'): slab('stone',0,0)
+    if kind in ('forest','city'):
+        for x in range(-size//2,size//2,4 if kind=='forest' else 6):
+            for z in range(-size//2,size//2,4 if kind=='forest' else 6):
+                h=3+((x*17+z*31+spec['seed'])%4)
+                for y in range(1,h): cube('wood' if kind=='forest' else 'stone',x,y,z)
+                if kind=='forest': cube('leaves',x,h,z)
+    if kind=='cave':
+        slab('stone',0,0)
+        root.children[-1].location.z=6
+        for x in range(-size//2,size//2,2):
+            for z in (-size//2,size//2-1):
+                for y in range(1,6): cube('stone',x,y,z)
+    root.location=(ox,-oz,oy)
+    for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+        root.hide_render=value;root.keyframe_insert(data_path='hide_render',frame=frame)
+        root.hide_viewport=value;root.keyframe_insert(data_path='hide_viewport',frame=frame)
+    for fc in root.animation_data.action.fcurves:
+        for point in fc.keyframe_points: point.interpolation='CONSTANT'
+    # Children do not inherit hide_render reliably; key visibility explicitly.
+    for obj in root.children:
+        for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+            obj.hide_render=value;obj.keyframe_insert(data_path='hide_render',frame=frame)
+            obj.hide_viewport=value;obj.keyframe_insert(data_path='hide_viewport',frame=frame)
+        for fc in obj.animation_data.action.fcurves:
+            for point in fc.keyframe_points: point.interpolation='CONSTANT'
+    return root
+
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if not args: raise ValueError('Pass bundle ZIP after --')
@@ -149,6 +216,8 @@ def main():
         scene.render.fps=plan['fps']
         scene.frame_start=0
         scene.frame_end=max(0,plan['frames']-1)
+        for spec in plan.get('environments',[]):
+            create_environment(scene,collection,spec)
         actors={}
         for actor in plan['actors']:
             path=actor.get('glb')
