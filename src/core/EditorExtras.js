@@ -29,7 +29,7 @@ export function instanceBlocks(THREE,objects){const groups=new Map(),result=[];f
 export function chunkWorld(world,size=32){
  if(!Number.isFinite(size)||size<4)throw Error('Invalid chunk size');
  world.updateMatrixWorld(true);
- const inverse=world.matrixWorld.clone().invert(),groups=new Map(),leaves=[];
+ const groups=new Map(),leaves=[];
  world.traverse(o=>{if(o.isMesh&&o.parent===world)leaves.push(o);});
  for(const o of leaves){
   // Split large non-indexed static OBJ geometry into independently culled spatial meshes.
@@ -40,7 +40,7 @@ export function chunkWorld(world,size=32){
    if(parts.size>1){for(const [key,indices] of parts){const ng=new THREE.BufferGeometry();for(const [name,attr] of Object.entries(g.attributes)){const values=new attr.array.constructor(indices.length*attr.itemSize);indices.forEach((source,j)=>{for(let k=0;k<attr.itemSize;k++)values[j*attr.itemSize+k]=attr.array[source*attr.itemSize+k];});ng.setAttribute(name,new THREE.BufferAttribute(values,attr.itemSize,attr.normalized));}ng.computeBoundingBox();ng.computeBoundingSphere();const mesh=new THREE.Mesh(ng,o.material);mesh.name=o.name+' '+key;mesh.matrix.copy(o.matrix);mesh.matrixAutoUpdate=o.matrixAutoUpdate;if(o.matrixAutoUpdate){mesh.position.copy(o.position);mesh.quaternion.copy(o.quaternion);mesh.scale.copy(o.scale);}world.add(mesh);leaves.push(mesh);}world.remove(o);g.dispose();continue;}
   }
   o.geometry.computeBoundingBox();const center=o.geometry.boundingBox?.getCenter(new THREE.Vector3());if(!center)continue;
-  center.applyMatrix4(o.matrixWorld).applyMatrix4(inverse);
+  o.updateMatrix();center.applyMatrix4(o.matrix);
   const key=[center.x,center.y,center.z].map(n=>Math.floor(n/size)).join(',');
   let chunk=groups.get(key);if(!chunk){chunk=new THREE.Group();chunk.name='Chunk '+key;chunk.userData.chunk=true;groups.set(key,chunk);}
   o.removeFromParent();chunk.add(o);o.frustumCulled=true;
