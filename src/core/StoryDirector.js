@@ -82,6 +82,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
   offset=end;
  }
  out.frames=offset;
+ out.shots=plan.shots.map((shot,i)=>({index:i+1,start:plan.shots.slice(0,i).reduce((n,s)=>n+Math.max(1,Math.round(s.seconds*plan.fps)),0),frames:Math.max(1,Math.round(shot.seconds*plan.fps)),actors:shot.actors.map(a=>a.id)}));
  if(!out.camera.length)out.camera.push(key(0,[4,3,6],[-10,30,0]));
  const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  out.camera=dedupe(out.camera);
