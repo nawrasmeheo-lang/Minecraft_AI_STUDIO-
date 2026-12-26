@@ -15,7 +15,7 @@ let renderer,controls;try{renderer=new THREE.WebGLRenderer({antialias:false,powe
 let root=new THREE.Group(),motion=null,playing=false,frame=0,raf=0,controller=null,scanId=null,folder='',loaded=false;scene.add(root);
 const setFrame=f=>{frame=Math.max(0,Math.min(motion?.durationFrames??600,Math.floor(f)));$('#frame').value=frame;if(motion){const map=new Map();root.traverse(o=>{if(o.userData.modelId)map.set(o.userData.modelId,o);});for(const t of motion.bones){const o=map.get(t.id);if(o)applyPose(o,t,frame);}if(motion.camera.keys.length)applyPose(camera,motion.camera,frame);}window.draw();};
 function tree(){const el=$('#scene-tree');el.replaceChildren();function add(o,parent){const li=document.createElement('li');li.textContent=o.name||'Scene';parent.append(li);if(o.children.length){const ul=document.createElement('ul');li.append(ul);o.children.forEach(c=>add(c,ul));}}add(root,el);}
-function tracks(){const el=$('#timeline-tracks');el.replaceChildren();if(!motion)return;for(const t of [...motion.bones,{id:'Camera',keys:motion.camera.keys}]){const row=document.createElement('div');row.className='track';const name=document.createElement('span');name.textContent=t.id;const keys=document.createElement('div');keys.className='keys';for(const k of t.keys){const mark=document.createElement('span');mark.className='key';mark.title='Frame '+k.frame;mark.style.marginLeft=(k.frame/Math.max(1,motion.durationFrames)*85)+'%';keys.append(mark);}row.append(name,keys);el.append(row);}}
+function tracks(){const el=$('#timeline-tracks');el.replaceChildren();if(!motion)return;for(const t of [...motion.bones,{id:'Camera',keys:motion.camera.keys}]){const row=document.createElement('div');row.className='track';const name=document.createElement('span');name.textContent=t.id;const keys=document.createElement('div');keys.className='keys';for(const k of t.keys){const mark=document.createElement('span');mark.className='key';mark.title='Frame '+k.frame;mark.style.marginLeft=(k.frame/Math.max(1,motion.durationFrames)*85)+'%';keys.append(mark);}row.append(name,keys);el.append(row);}for(const f of motion.faces||[]){const row=document.createElement('div');row.className='track';row.textContent=f.id+' • Face: '+f.keys.map(k=>k.frame+' ['+Object.keys(k.controls).join(',')+']').join(' | ');el.append(row);}for(const shot of motion.shots||[]){const b=document.createElement('button');b.textContent='Shot '+shot.index+' • '+shot.start+'–'+(shot.start+shot.frames);b.onclick=()=>setFrame(shot.start);el.append(b);}}
 const settings=$('#settings');
 async function openSettings(){settings.showModal();try{const s=await invoke('load_settings');$('#blender').value=s.blender_path||'';loaded=!!s.blender_path;}catch(e){status('#settings-status',e);} }
 $('#open-settings').onclick=openSettings;$('#open-plugins').onclick=()=>$('#plugins').showModal();
@@ -48,7 +48,22 @@ const region=document.createElement('button');region.textContent='Generate regio
 import {requestStory,compileStory} from './core/StoryDirector.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
 const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
-let storyAbort=null;
+let storyAbort=null, storyPreview=[];
+function clearStoryPreview(){for(const o of storyPreview){root.remove(o);disposeAsset(o);}storyPreview=[];}
+async function previewStory(plan){
+ const staged=[];
+ try{
+  for(const a of plan.actors){
+   const obj=await character(library,a.asset);obj.userData.modelId=a.id;obj.name=a.id;
+   obj.traverse(part=>{if(part!==obj&&part.userData.modelId)part.userData.modelId=a.id+'/'+part.userData.modelId;});
+   staged.push(obj);
+  }
+ }catch(e){for(const o of staged)disposeAsset(o);throw e;}
+ clearStoryPreview();storyPreview=staged;for(const o of staged)root.add(o);
+ const bones=[];for(const a of plan.actors){bones.push({id:a.id,keys:a.keys});for(const b of a.bones)bones.push({id:a.id+'/'+b.id,keys:b.keys});}
+ motion={fps:plan.fps,durationFrames:plan.frames,bones,camera:{keys:plan.camera},faces:plan.actors.map(a=>({id:a.id,keys:a.face})),shots:plan.shots};
+ $('#fps').value=motion.fps;$('#frame').max=motion.durationFrames;tracks();tree();setFrame(0);
+}
 storyButton.onclick=async()=>{
  if(storyAbort)return;
  storyAbort=new AbortController();storyButton.disabled=true;
@@ -59,8 +74,9 @@ storyButton.onclick=async()=>{
   const plan=await requestStory({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
   status('#ai-status','Compiling '+plan.shots.length+' shots…');
   const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal});
+  await previewStory(result.plan);
   const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  status('#ai-status','ZIP ready: '+result.plan.frames+' frames, '+result.plan.actors.length+' actors.');
+  status('#ai-status','Timeline: '+result.plan.shots.length+' shots, '+result.plan.frames+' frames, '+result.plan.actors.length+' actors. ZIP ready.');
  }catch(e){status('#ai-status',String(e));}finally{storyAbort=null;storyButton.disabled=false;}
 };
 $('#cancel-ai').addEventListener('click',()=>storyAbort?.abort());
