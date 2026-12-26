@@ -16,6 +16,14 @@ const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const key=(frame,position,rotation=[0,0,0])=>({frame,position,rotation});
 const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"face":[{"time":0,"controls":{"blink":0,"smile":0}}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Face controls blink,smile,mouthOpen,browRaise values 0..1. Actor optional target [x,y,z], rotation [x,y,z], motionProfile biped/quadruped, intensity 0..2. Dialogue [{actor,text,start,end}] per shot. Environment per shot {type:beach|ocean|city|forest|cave|plains|custom,origin:[x,y,z],size:4..64,seed:integer,custom?:string,useLibrary?:boolean}. Change environment when the story changes location. Lecx asset name lecx when configured. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
+const EPISODE_RULES = [
+ 'For Arabic or Syrian dialect, preserve the characters’ voice, informal dialogue and comic pauses; do not translate it to formal Arabic unless requested.',
+ 'No magic, supernatural powers or zombie substitutions when the story excludes them. Holograms are technology, not magic.',
+ 'For a six-island archipelago preserve two connected central islands and four surrounding islands; the southern island can be visually beautiful despite its cruel ruler.',
+ 'Use image-backed scenery for distant cities when the catalog contains suitable rendered backgrounds; do not invent unavailable assets.',
+ 'Plan slow cinematic forward camera moves, cuts between locations, a proud fearful excited observer, royal party, king and queen, hero on rock with sword and map, monster combat, broadcast, recruitment, home and academy arrival only when requested.',
+ 'For long stories preserve actor identity and continuity. Mark missing assets or unsupported actions rather than silently replacing them. Use dialogue and camera timing; do not claim professional animation when only procedural motion is available.'
+].join(' ');
 export function validatePlan(p){
  if(!p||!Number.isInteger(p.fps)||p.fps<1||p.fps>60||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>100)throw Error('Invalid story plan');
  const actors=new Set();let blocks=0,frames=0;
@@ -69,13 +77,16 @@ export function splitStoryText(text,maxChars=12000){
  if(typeof text!=='string'||!text.trim()||!Number.isInteger(maxChars)||maxChars<128||maxChars>12000)throw Error('Invalid story text or chunk size');
  const chunks=[];let rest=text.trim();while(rest.length){if(chunks.length>=100)throw Error('Story text exceeds chunk limit');if(rest.length<=maxChars){chunks.push(rest);break;}let cut=rest.lastIndexOf('\n',maxChars);if(cut<maxChars/3)cut=rest.lastIndexOf(' ',maxChars);if(cut<maxChars/3)cut=maxChars;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim();}return chunks;
 }
-export async function requestStory({endpoint,model,key,direction,catalog,signal}){
+export async function requestStory({endpoint,model,key,direction,catalog,signal,fetchImpl=fetch}){
  const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password)throw Error('HTTPS endpoint required');
  if(typeof model!=='string'||!model.trim()||typeof key!=='string'||!key||typeof direction!=='string'||!direction.trim()||!Array.isArray(catalog))throw Error('Model, API key and direction required');
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,messages:[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({direction:direction.slice(0,12000),catalog:compactCatalog(catalog,direction,80)})}]}),signal});
+ const userContent=JSON.stringify({direction:direction.slice(0,12000),catalog:compactCatalog(catalog,direction,80)});
+ const gemini=url.hostname==='generativelanguage.googleapis.com';
+ if(gemini){const base=url.toString().replace(/\/$/,'');const target=/:(?:generateContent|streamGenerateContent)$/.test(url.pathname)?url.toString():base+'/'+encodeURIComponent(model)+':generateContent';var response=await fetchImpl(target,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM+' '+EPISODE_RULES}]},contents:[{role:'user',parts:[{text:userContent}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}}),signal});}
+ else {var response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:SYSTEM+' '+EPISODE_RULES},{role:'user',content:userContent}]}),signal});}
  if(!response.ok)throw Error('AI HTTP '+response.status);
  const raw=await response.text();if(raw.length>2_000_000)throw Error('AI response too large');
- const answer=JSON.parse(raw).choices?.[0]?.message?.content;
+ const payload=JSON.parse(raw);const answer=gemini?payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join(''):payload.choices?.[0]?.message?.content;
  if(typeof answer!=='string')throw Error('Missing AI plan');
  return validatePlan(JSON.parse(answer));
 }
