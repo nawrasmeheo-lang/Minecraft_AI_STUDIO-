@@ -73,8 +73,11 @@ def reparent_keep_world(obj, parent, bone=None):
     """Change parent without moving the object in Blender world coordinates."""
     bpy.context.view_layer.update()
     world = obj.matrix_world.copy()
-    if parent == obj or parent in obj.children_recursive:
-        raise ValueError('Invalid parenting cycle')
+    ancestor = parent
+    while ancestor is not None:
+        if ancestor == obj:
+            raise ValueError('Invalid parenting cycle')
+        ancestor = ancestor.parent
     if bone and (parent.type != 'ARMATURE' or bone not in parent.pose.bones):
         raise ValueError('Missing attachment bone: ' + str(bone))
     obj.parent = parent
@@ -84,6 +87,38 @@ def reparent_keep_world(obj, parent, bone=None):
     obj.matrix_world = world
     bpy.context.view_layer.update()
     return obj
+
+
+def apply_attachment_events(events, actors, armatures, objects):
+    """Explicit event schema: frame, object, action, actor, bone (attach only).
+    Detach to scene root, preserving evaluated world transform at event frame.
+    """
+    ordered = sorted(enumerate(events), key=lambda pair: (int(pair[1]['frame']), pair[0]))
+    for _, event in ordered:
+        frame = int(event['frame'])
+        if frame < 0: raise ValueError('Negative attachment frame')
+        obj = objects.get(event['object'])
+        if obj is None: raise ValueError('Unknown attachment object: ' + str(event['object']))
+        action = event['action']
+        if action not in ('attach', 'detach'): raise ValueError('Invalid attachment action')
+        bpy.context.scene.frame_set(frame)
+        bpy.context.view_layer.update()
+        world = obj.matrix_world.copy()
+        if action == 'attach':
+            actor = event['actor']
+            rig = armatures.get(actor)
+            if rig is None: raise ValueError('Unknown attachment armature: ' + str(actor))
+            bone = event['bone']
+            if bone not in rig.pose.bones: raise ValueError('Unknown attachment bone: ' + str(bone))
+            reparent_keep_world(obj, rig, bone)
+        else:
+            if obj.parent is None: raise ValueError('Object already detached: ' + obj.name)
+            reparent_keep_world(obj, None)
+        obj.matrix_world = world
+        bpy.context.view_layer.update()
+        if max(abs(obj.matrix_world[i][k] - world[i][k]) for i in range(4) for k in range(4)) > 1e-4:
+            raise ValueError('World transform changed during attachment: ' + obj.name)
+
 
 def append_lecx(actor_id, config, collection):
     if any(o.name==actor_id for o in collection.objects): raise ValueError('Duplicate actor')
@@ -235,6 +270,8 @@ def main():
         for spec in plan.get('environments',[]):
             create_environment(scene,collection,spec)
         actors={}
+        actor_armatures={}
+        attachable_objects={}
         for actor in plan['actors']:
             path=actor.get('glb')
             if actor['id'] in rig_config:
@@ -242,6 +279,9 @@ def main():
                 armatures=[o for o in imported if o.type=='ARMATURE']
                 if len(armatures)!=1: raise ValueError('Expected exactly one Lecx armature')
                 pose_rig=armatures[0]
+                # Keep armature registry separate from local validation list.
+                # Registry is initialized before actor import.
+                actor_armatures[actor['id']] = pose_rig
                 skin_nodes=rig_config[actor['id']].get('skin_nodes')
                 if skin_nodes:
                     skin_path=rig_config[actor['id']].get('skin')
@@ -318,6 +358,7 @@ def main():
                     if obj.parent is None: reparent_keep_world(obj,rig)
             rig.name=actor['id']
             actors[actor['id']]=rig
+            if rig.type=='ARMATURE': actor_armatures[actor['id']]=rig
             apply_face(actor,rig,face_map.get(actor['id'],{}),imported)
             for key in actor.get('keys',[]):
                 rig.location=convert_position(key['position'])
@@ -349,11 +390,14 @@ def main():
             roots=[obj for obj in imported if obj.parent not in imported]
             if not roots: raise ValueError('Block model has no root: '+str(path))
             # A single wrapper preserves all root transforms and relative offsets.
+            if item['id'] in attachable_objects: raise ValueError('Duplicate block id: '+item['id'])
             wrapper=bpy.data.objects.new(item['id'],None)
+            attachable_objects[item['id']]=wrapper
             collection.objects.link(wrapper)
             for obj in roots: reparent_keep_world(obj,wrapper)
             wrapper.location=convert_position(item['position'])
             wrapper.scale=item.get('scale',[1,1,1])
+        apply_attachment_events(plan.get('attachments', []), actors, actor_armatures, attachable_objects)
         for line in plan.get('dialogue', []):
             marker=scene.timeline_markers.new(line['actor']+': '+line['text'][:120], frame=line['start'])
         cam_data=bpy.data.cameras.new('StoryCamera')
