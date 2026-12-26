@@ -34,8 +34,8 @@ export class SetTransformCommand {
 // Adapter bridge: capture only declared affected nodes, including their animation keys.
 // Async commands are serialized by the bus. Failed operations restore their prior state.
 export function snapshotCommand(type,nodes,operation){
- const unique=[...new Set(nodes.filter(Boolean))];let before,after;
+ const unique=[...new Set(nodes.filter(Boolean))];let before,after,result;
  const capture=()=>unique.map(o=>({o,position:o.position.toArray(),rotation:o.rotation.toArray().slice(0,3),scale:o.scale.toArray(),keys:copy(o.userData.aiKeys??null)}));
  const restore=state=>{if(!state)return;for(const s of state){s.o.position.fromArray(s.position);s.o.rotation.set(...s.rotation);s.o.scale.fromArray(s.scale);if(s.keys===null)delete s.o.userData.aiKeys;else s.o.userData.aiKeys=copy(s.keys);s.o.updateMatrixWorld?.(true);}};
- return {type,execute:async()=>{if(after){restore(after);return;}before=capture();const result=await operation();after=capture();return result;},undo:async()=>restore(before)};
+ return {type,execute:async()=>{if(after){restore(after);return result;}before=capture();result=await operation();after=capture();return result;},undo:async()=>restore(before)};
 }
