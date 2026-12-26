@@ -1,0 +1,46 @@
+import * as THREE from 'three';
+// Canonical time: zero-based integer frames. Canonical rotation: local quaternion [x,y,z,w].
+export const frameAt=(seconds,fps)=>{if(!Number.isFinite(seconds)||!Number.isFinite(fps)||fps<=0)throw Error('Invalid time');return Math.round(seconds*fps);};
+export function normalizeTrack(track){
+ if(!track.id||!Array.isArray(track.keys))throw Error('Invalid track');
+ const keys=track.keys.map(k=>{if(!Number.isInteger(k.frame)||k.frame<0||!Array.isArray(k.value)||k.value.some(v=>!Number.isFinite(v)))throw Error('Invalid key');return {...k,value:[...k.value]};}).sort((a,b)=>a.frame-b.frame);
+ if(keys.some((k,i)=>i&&keys[i-1].frame===k.frame))throw Error('Duplicate frame');return {...track,keys};
+}
+export function evaluateTrack(track,frame){
+ const keys=track.keys;if(!keys.length)return null;let lo=0,hi=keys.length;
+ while(lo<hi){const m=(lo+hi)>>1;if(keys[m].frame<=frame)lo=m+1;else hi=m;}
+ const a=keys[Math.max(0,lo-1)],b=keys[Math.min(keys.length-1,lo)];if(a===b||a.interpolation==='step')return [...a.value];
+ let t=Math.max(0,Math.min(1,(frame-a.frame)/(b.frame-a.frame)));
+ if(a.interpolation==='easeIn')t*=t;else if(a.interpolation==='easeOut')t=1-(1-t)*(1-t);else if(a.interpolation==='easeInOut')t=t*t*(3-2*t);
+ if(track.type==='quaternion'){const q=new THREE.Quaternion().fromArray(a.value).normalize(),v=new THREE.Quaternion().fromArray(b.value).normalize();return q.slerp(v,t).normalize().toArray();}
+ return a.value.map((v,i)=>v+(b.value[i]-v)*t);
+}
+export function editKeys(track,operation,selection,amount=0){
+ const ids=new Set(selection);const keys=track.keys.filter(k=>operation!=='delete'||!ids.has(k.frame)).map(k=>({...k,frame:ids.has(k.frame)&&operation==='move'?k.frame+amount:k.frame}));
+ if(operation==='reverse'){const selected=keys.filter(k=>ids.has(k.frame));if(selected.length){const a=selected[0].frame,b=selected.at(-1).frame;selected.forEach(k=>k.frame=a+b-k.frame);}}
+ return normalizeTrack({...track,keys});
+}
+export function captureRest(root){const map={};root.traverse(o=>{map[o.userData.modelId||o.uuid]={position:o.position.toArray(),quaternion:o.quaternion.toArray(),scale:o.scale.toArray(),name:o.name};});return map;}
+export function verifiedRig(root,metadata){
+ if(!metadata||typeof metadata.version!=='string'||!metadata.controls||typeof metadata.controls!=='object')throw Error('Versioned rig metadata required');
+ const nodes=new Map();root.traverse(o=>{const id=o.userData.modelId||o.name;if(id){if(nodes.has(id))throw Error('Ambiguous rig identifier: '+id);nodes.set(id,o);}});
+ const controls={};for(const [role,id] of Object.entries(metadata.controls)){if(typeof id!=='string'||!nodes.has(id))throw Error('Unverified control: '+role);controls[role]=nodes.get(id);}
+ return {version:metadata.version,controls,rest:captureRest(root)};
+}
+export function attachChecked(object,parent,{keepWorld=true,offset=null,tolerance=1e-5}={}){
+ if(!object||!parent||object===parent)throw Error('Invalid attachment');for(let n=parent;n;n=n.parent)if(n===object)throw Error('Attachment cycle');
+ object.updateWorldMatrix(true,false);parent.updateWorldMatrix(true,false);
+ if(Math.abs(parent.matrixWorld.determinant())<1e-12)throw Error('Singular parent transform');
+ const oldParent=object.parent,oldIndex=oldParent?.children.indexOf(object)??-1,old={p:object.position.clone(),q:object.quaternion.clone(),s:object.scale.clone()},world=object.matrixWorld.clone();
+ const restore=()=>{object.removeFromParent();if(oldParent){oldParent.add(object);if(oldIndex>=0){oldParent.children.splice(oldParent.children.indexOf(object),1);oldParent.children.splice(oldIndex,0,object);}}object.position.copy(old.p);object.quaternion.copy(old.q);object.scale.copy(old.s);object.updateMatrixWorld(true);};
+ try{parent.add(object);if(keepWorld){const local=parent.matrixWorld.clone().invert().multiply(world);local.decompose(object.position,object.quaternion,object.scale);object.updateWorldMatrix(true,false);const a=world.elements,b=object.matrixWorld.elements;if(a.some((v,i)=>Math.abs(v-b[i])>tolerance*Math.max(1,Math.abs(v))))throw Error('Cannot preserve world transform without shear');}else if(offset){object.position.fromArray(offset.position||[0,0,0]);object.quaternion.fromArray(offset.quaternion||[0,0,0,1]).normalize();}object.updateMatrixWorld(true);}catch(e){restore();throw e;}
+ return {undo:restore};
+}
+export function attachmentCommand(object,parent,options){let state;return {type:'attachment',execute(){state=attachChecked(object,parent,options);},undo(){state?.undo();}};}
+export function solveVerifiedCCD(chain,target,{iterations=12,tolerance=.01,signal}={}){
+ if(!Array.isArray(chain)||chain.length<2||chain.some((n,i)=>i&&n.parent!==chain[i-1]))throw Error('Explicit contiguous IK chain required');
+ if(!target?.isVector3||![target.x,target.y,target.z].every(Number.isFinite))throw Error('Invalid target');
+ const end=chain.at(-1),v=new THREE.Vector3(),w=new THREE.Vector3(),jp=new THREE.Vector3(),ep=new THREE.Vector3(),inv=new THREE.Quaternion(),delta=new THREE.Quaternion();let residual=Infinity;
+ for(let pass=0;pass<Math.min(32,Math.max(1,iterations));pass++){if(signal?.aborted)throw new Error('Cancelled');for(let i=chain.length-2;i>=0;i--){const j=chain[i];j.updateWorldMatrix(true,true);j.getWorldPosition(jp);end.getWorldPosition(ep);v.subVectors(ep,jp);w.subVectors(target,jp);if(v.lengthSq()<1e-12||w.lengthSq()<1e-12)continue;delta.setFromUnitVectors(v.normalize(),w.normalize());j.getWorldQuaternion(inv).invert();delta.premultiply(inv).multiply(inv.clone().invert());j.quaternion.premultiply(delta).normalize();j.updateWorldMatrix(true,true);}end.getWorldPosition(ep);residual=ep.distanceTo(target);if(residual<=tolerance)break;}
+ return {converged:residual<=tolerance,residual};
+}
