@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {yieldToUI} from './Performance.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {character,block,rigIndex,disposeAsset} from './AssetLibrary.js';
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100000;
@@ -97,6 +98,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[]};
  const actorMap=new Map(),blockMap=new Map();let offset=0;
  for(const shot of plan.shots){
+  await yieldToUI(signal);
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const duration=Math.max(1,Math.round(shot.seconds*plan.fps)),end=offset+duration;
   for(const a of shot.actors){
@@ -132,5 +134,5 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);}
  zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
  zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
- return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3},streamFiles:true})};
+ return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:1},streamFiles:true})};
 }
