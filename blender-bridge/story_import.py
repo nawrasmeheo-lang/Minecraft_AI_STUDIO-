@@ -122,6 +122,10 @@ def main():
             if name.startswith('/') or '..' in name.split('/') or '\\' in name: raise ValueError('Unsafe path')
         if sum(i.file_size for i in z.infolist())>1024**3: raise ValueError('Bundle too large')
         plan=json.loads(z.read('story.json'))
+        if 'lecx_context.py' in names:
+            helper=os.path.join(tmp,'lecx_context.py')
+            with open(helper,'wb') as dest: dest.write(z.read('lecx_context.py'))
+            sys.path.insert(0,tmp)
         mapping_path=os.environ.get('MC_FACE_MAPPING')
         face_map={}
         if mapping_path:
@@ -160,13 +164,14 @@ def main():
                         raise ValueError('Lecx skin PNG path required')
                     if not hasattr(bpy.types.Scene,'lm_skin_nodes'):
                         raise ValueError('Register the Lecx addon before importing')
-                    pose_rig.select_set(True)
-                    bpy.context.view_layer.objects.active=pose_rig
                     previous_nodes=scene.lm_skin_nodes
                     previous_target=scene.lm_target_rig
                     previous_active=bpy.context.view_layer.objects.active
                     previous_selected=list(bpy.context.selected_objects)
                     try:
+                        for obj in list(bpy.context.selected_objects): obj.select_set(False)
+                        pose_rig.select_set(True)
+                        bpy.context.view_layer.objects.active=pose_rig
                         scene.lm_target_rig=pose_rig
                         if not hasattr(bpy.types.Scene,'lm_target_rig'): raise ValueError('Lecx target property unavailable')
                         scene.lm_skin_nodes=json.dumps(skin_nodes)
@@ -280,7 +285,8 @@ def main():
         collection.objects.link(light)
         light.rotation_euler=(0.4,-0.6,-0.3)
         light_data.energy=3
-        output=os.path.splitext(archive)[0]+'.blend'
+        output=os.path.abspath(args[1]) if len(args)>1 else os.path.splitext(archive)[0]+'.blend'
+        os.makedirs(os.path.dirname(output),exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=output)
         print('Saved '+output)
 
