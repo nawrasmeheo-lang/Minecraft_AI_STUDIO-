@@ -45,7 +45,7 @@ const status=document.createElement('p'),list=document.createElement('div'),edit
 editor.rows=14;editor.setAttribute('aria-label','بيانات المشهد JSON');panel.append(toolbar,list,editor,status);
 let timer;
 function show(message=''){const p=workspace.read();selected=Math.min(selected,p.shots.length-1);list.replaceChildren();p.shots.forEach((shot,i)=>{const b=document.createElement('button');b.textContent='مشهد '+(i+1)+' — '+shot.seconds+'ث';b.disabled=i===selected;b.onclick=()=>{selected=i;show();};list.append(b);});editor.value=JSON.stringify(p.shots[selected],null,2);status.textContent=message||p.shots.length+' مشهد';}
-async function save(){try{const {store}=await import('@tauri-apps/plugin-store');const disk=await store.load('story-autosave.json',{autoSave:false,defaults:{}});await disk.set('plan',workspace.read());await disk.save();status.textContent='تم الحفظ على القرص';}catch(e){status.textContent='تعذر الحفظ: '+e.message;}}
+async function save(){try{await invoke('save_story',{plan:workspace.read()});status.textContent='تم الحفظ على القرص';}catch(e){status.textContent='تعذر الحفظ: '+e.message;}}
 function schedule(){clearTimeout(timer);timer=setTimeout(save,700);}
 function action(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{try{fn();show();schedule();}catch(e){status.textContent=e.message;}};toolbar.append(b);}
 action('تطبيق المشهد',()=>{const shot=JSON.parse(editor.value);const plan=workspace.read();plan.shots[selected]=shot;validatePlan(plan);attachDialogue(plan);workspace.replaceShot(selected,shot);});
@@ -56,4 +56,4 @@ action('للأعلى',()=>{workspace.moveShot(selected,selected-1);selected--;})
 action('للأسفل',()=>{workspace.moveShot(selected,selected+1);selected++;});
 action('تراجع',()=>workspace.undo());action('إعادة',()=>workspace.redo());action('حفظ الآن',()=>save());
 action('حوار مثال',()=>{const p=workspace.read(),shot=p.shots[selected];if(!shot.actors.length)throw Error('أضف شخصية أولاً');shot.dialogue=[...(shot.dialogue||[]),{actor:shot.actors[0].id,text:'مرحبا',start:0,end:Math.min(2,shot.seconds)}];attachDialogue(p);workspace.replaceShot(selected,shot);});
-try{const {store}=await import('@tauri-apps/plugin-store');const disk=await store.load('story-autosave.json',{autoSave:false,defaults:{}});const saved=await disk.get('plan');if(saved)workspace=createStoryWorkspace(validatePlan(saved));show(saved?'استعيدت القصة المحفوظة':'');}catch(e){show('تعذر استعادة الحفظ: '+e.message);}
+try{const saved=await invoke('load_story');if(saved)workspace=createStoryWorkspace(validatePlan(saved));show(saved?'استعيدت القصة المحفوظة':'');}catch(e){show('تعذر استعادة الحفظ: '+e.message);}
