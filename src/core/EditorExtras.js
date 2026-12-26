@@ -23,3 +23,21 @@ export function installEditor({root,scene,host,camera,orbit,workspace,bus,draw,r
  return {dispose(){host.removeEventListener('pointerdown',pick,true);bar.remove();handles.forEach(h=>h.remove());for(const l of helper.children){l.geometry.dispose();l.material.dispose();}scene.remove(helper);}};
 }
 export function instanceBlocks(THREE,objects){const groups=new Map(),result=[];for(const o of objects){if(!o.isMesh||!o.geometry||!o.material)continue;const key=o.geometry.uuid+':'+(Array.isArray(o.material)?o.material.map(m=>m.uuid).join(','):o.material.uuid);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);}for(const group of groups.values()){if(group.length<2)continue;const first=group[0],mesh=new THREE.InstancedMesh(first.geometry,first.material,group.length);mesh.name='Shared block instances';group.forEach((o,i)=>{o.updateMatrix();mesh.setMatrixAt(i,o.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();result.push(mesh);}return result;}
+
+/** Partition renderable leaves into bounded world-space groups. Leaves keep their original
+ * transforms and materials; moving the world root remains supported. */
+export function chunkWorld(world,size=32){
+ if(!Number.isFinite(size)||size<4)throw Error('Invalid chunk size');
+ world.updateMatrixWorld(true);
+ const inverse=world.matrixWorld.clone().invert(),groups=new Map(),leaves=[];
+ world.traverse(o=>{if(o.isMesh&&o.parent===world)leaves.push(o);});
+ for(const o of leaves){
+  o.geometry.computeBoundingBox();const center=o.geometry.boundingBox?.getCenter(new THREE.Vector3());if(!center)continue;
+  center.applyMatrix4(o.matrixWorld).applyMatrix4(inverse);
+  const key=[center.x,center.y,center.z].map(n=>Math.floor(n/size)).join(',');
+  let chunk=groups.get(key);if(!chunk){chunk=new THREE.Group();chunk.name='Chunk '+key;chunk.userData.chunk=true;groups.set(key,chunk);}
+  o.removeFromParent();chunk.add(o);o.frustumCulled=true;
+ }
+ for(const chunk of groups.values()){world.add(chunk);chunk.frustumCulled=true;}
+ world.userData.chunkCount=groups.size;return groups.size;
+}
