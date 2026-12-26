@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+import {importWorld} from './core/WorldImporter.js';
 import {invoke} from '@tauri-apps/api/core';
 import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
@@ -9,7 +11,7 @@ const $=s=>document.querySelector(s), status=(s,v)=>{$(s).textContent=String(v);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x202830);
 const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(3,2,4);camera.lookAt(0,0,0);
 const grid=new THREE.GridHelper(20,20);scene.add(grid);
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;$('#app').append(renderer.domElement);const resize=()=>{const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};const observer=new ResizeObserver(resize);observer.observe($('#app'));resize();window.addEventListener('pagehide',()=>{observer.disconnect();grid.geometry.dispose();[].concat(grid.material).forEach(m=>m.dispose());renderer.dispose();},{once:true});window.draw=()=>renderer.render(scene,camera);}catch(e){status('#viewport-status',e.message);window.draw=()=>{};}
+let renderer,controls;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;$('#app').append(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',()=>renderer.render(scene,camera));const resize=()=>{const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};const observer=new ResizeObserver(resize);observer.observe($('#app'));resize();window.addEventListener('pagehide',()=>{observer.disconnect();grid.geometry.dispose();[].concat(grid.material).forEach(m=>m.dispose());controls.dispose();renderer.dispose();},{once:true});window.draw=()=>renderer.render(scene,camera);}catch(e){status('#viewport-status',e.message);window.draw=()=>{};}
 let root=new THREE.Group(),motion=null,playing=false,frame=0,raf=0,controller=null,scanId=null,folder='',loaded=false;scene.add(root);
 const setFrame=f=>{frame=Math.max(0,Math.min(motion?.durationFrames??600,Math.floor(f)));$('#frame').value=frame;if(motion){const map=new Map();root.traverse(o=>{if(o.userData.modelId)map.set(o.userData.modelId,o);});for(const t of motion.bones){const o=map.get(t.id);if(o)applyPose(o,t,frame);}if(motion.camera.keys.length)applyPose(camera,motion.camera,frame);}window.draw();};
 function tree(){const el=$('#scene-tree');el.replaceChildren();function add(o,parent){const li=document.createElement('li');li.textContent=o.name||'Scene';parent.append(li);if(o.children.length){const ul=document.createElement('ul');li.append(ul);o.children.forEach(c=>add(c,ul));}}add(root,el);}
@@ -62,3 +64,8 @@ storyButton.onclick=async()=>{
  }catch(e){status('#ai-status',String(e));}finally{storyAbort=null;storyButton.disabled=false;}
 };
 $('#cancel-ai').addEventListener('click',()=>storyAbort?.abort());
+
+const worldInput=document.createElement('input');worldInput.type='file';worldInput.multiple=true;worldInput.setAttribute('webkitdirectory','');worldInput.hidden=true;document.body.append(worldInput);
+const worldButton=document.createElement('button');worldButton.textContent='Import Mineways world';$('#scan').after(worldButton);worldButton.onclick=()=>worldInput.click();
+let activeWorld=null;
+worldInput.onchange=async()=>{try{status('#viewport-status','Reading world…');const result=await importWorld([...worldInput.files]);if(activeWorld){root.remove(activeWorld);disposeAsset(activeWorld);}activeWorld=result.world;root.add(activeWorld);const center=result.box.getCenter(new THREE.Vector3()),size=result.box.getSize(new THREE.Vector3()),distance=Math.max(size.x,size.y,size.z,1);controls?.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(distance,distance*.65,distance));camera.far=Math.max(1000,distance*20);camera.updateProjectionMatrix();controls?.update();tree();window.draw();status('#viewport-status',result.missing||'World loaded: '+activeWorld.name);}catch(e){status('#viewport-status',e);}finally{worldInput.value='';}};
