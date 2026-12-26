@@ -1,0 +1,27 @@
+// Canonical coordinates: Three.js/Minecraft +Y up, character forward -Z,
+// right +X. Blender Z-up is converted by the Lecx adapter. API angles are degrees.
+export const toolDefinitions=[
+ {name:'get_timeline_state',mode:'read',fields:[]},
+ {name:'get_project_capabilities',mode:'read',fields:[]},
+ {name:'get_scene_summary',mode:'read',fields:[]},
+ {name:'inspect_object',mode:'read',fields:['id']},
+ {name:'set_current_frame',mode:'write',fields:['frame']},
+ {name:'set_transform',mode:'write',fields:['id','position','rotationDegrees','scale']}
+];
+export function createGateway({store,bus,setFrame,getFrame,capabilities=()=>[]}){
+ const vector=(v,n)=>{if(!Array.isArray(v)||v.length!==3||v.some(x=>!Number.isFinite(x)))throw Error('Invalid '+n);return v;};
+ const object=id=>{const o=store.registry.objects.get(id);if(!o)throw Error('Unknown object');return o;};
+ return async function execute(call){
+  if(!call||typeof call!=='object'||!toolDefinitions.some(t=>t.name===call.name))throw Error('Unsupported tool');
+  const spec=toolDefinitions.find(t=>t.name===call.name),a=call.arguments??{};
+  if(Object.keys(a).some(k=>!spec.fields.includes(k)))throw Error('Unknown argument');
+  switch(call.name){
+   case 'get_project_capabilities':return {tools:toolDefinitions.map(t=>t.name),capabilities:capabilities()};
+   case 'get_timeline_state':return {frame:getFrame(),fps:store.fps};
+   case 'get_scene_summary':return {count:store.registry.objects.size,objects:[...store.registry.objects.values()].slice(0,50).map(o=>({id:o.uuid,name:o.name}))};
+   case 'inspect_object':{const o=object(a.id);return {id:o.uuid,name:o.name,position:o.position.toArray(),rotationDegrees:o.rotation.toArray().slice(0,3).map(x=>x*180/Math.PI),scale:o.scale.toArray()};}
+   case 'set_current_frame':if(!Number.isInteger(a.frame)||a.frame<0||a.frame>100000)throw Error('Invalid frame');setFrame(a.frame);return {frame:getFrame()};
+   case 'set_transform':{const o=object(a.id),before={p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()};const p=a.position?vector(a.position,'position'):null,r=a.rotationDegrees?vector(a.rotationDegrees,'rotation'):null,s=a.scale?vector(a.scale,'scale'):null;if(!p&&!r&&!s)throw Error('Empty transform');await bus.execute({type:'set-transform',execute(){if(p)o.position.fromArray(p);if(r)o.rotation.set(...r.map(x=>x*Math.PI/180));if(s)o.scale.fromArray(s);},undo(){o.position.copy(before.p);o.quaternion.copy(before.q);o.scale.copy(before.s);}});return {id:o.uuid};}
+  }
+ };
+}
