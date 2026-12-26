@@ -11,11 +11,11 @@ export function validatePlan(p){
  if(!p||!Number.isInteger(p.fps)||p.fps<1||p.fps>60||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>100)throw Error('Invalid story plan');
  const actors=new Set();let blocks=0,frames=0;
  for(const s of p.shots){
-  if(!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
+  if(!s||!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
   frames+=Math.max(1,Math.round(s.seconds*p.fps));
   const shotActors=new Set();
   for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[]))throw Error('Invalid actor');if(shotActors.has(a.id))throw Error('Duplicate actor in shot: '+a.id);shotActors.add(a.id);actors.add(a.id);}
-  for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||typeof f.controls!=='object'||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
+  for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||(typeof f.controls!=='object'||Array.isArray(f.controls))||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
   if(actors.size>32)throw Error('Actor limit');
   blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
   for(const b of s.blocks)if(!b||!safe(b.asset)||!vec(b.position))throw Error('Invalid block');
@@ -25,7 +25,7 @@ export function validatePlan(p){
 }
 export async function requestStory({endpoint,model,key,direction,catalog,signal}){
  const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password)throw Error('HTTPS endpoint required');
- if(!model||!key||!direction.trim())throw Error('Model, API key and direction required');
+ if(typeof model!=='string'||!model.trim()||typeof key!=='string'||!key||typeof direction!=='string'||!direction.trim()||!Array.isArray(catalog))throw Error('Model, API key and direction required');
  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,messages:[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({direction:direction.slice(0,12000),catalog:catalog.slice(0,3000)})}]}),signal});
  if(!response.ok)throw Error('AI HTTP '+response.status);
  const raw=await response.text();if(raw.length>2_000_000)throw Error('AI response too large');
