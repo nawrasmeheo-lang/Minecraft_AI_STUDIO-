@@ -130,21 +130,18 @@ def main():
                 pose_rig=armatures[0]
                 skin_nodes=rig_config[actor['id']].get('skin_nodes')
                 if skin_nodes:
-                    addon_path=rig_config[actor['id']].get('addon')
-                    if not addon_path or not os.path.isfile(addon_path):
-                        raise ValueError('Explicit Lecx addon path required for skin replacement')
-                    import importlib.util
-                    spec=importlib.util.spec_from_file_location('mc_lecx_skin_bridge',addon_path)
-                    addon=importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(addon)
+                    skin_path=rig_config[actor['id']].get('skin')
+                    if not skin_path or not os.path.isfile(skin_path):
+                        raise ValueError('Lecx skin PNG path required')
+                    if not hasattr(bpy.types.Scene,'lm_skin_nodes'):
+                        raise ValueError('Register the Lecx addon before importing')
                     pose_rig.select_set(True)
                     bpy.context.view_layer.objects.active=pose_rig
-                    previous_nodes=getattr(scene,'lm_skin_nodes',None)
-                    if previous_nodes is None: raise ValueError('Lecx addon must be registered')
+                    previous_nodes=scene.lm_skin_nodes
                     try:
                         scene.lm_target_rig=pose_rig
                         scene.lm_skin_nodes=json.dumps(skin_nodes)
-                        result=addon.POSELIB_OT_apply_skin.execute(addon.POSELIB_OT_apply_skin(),bpy.context)
+                        result=bpy.ops.pose_lib.apply_skin(filepath=skin_path)
                         if 'FINISHED' not in result: raise ValueError('Lecx skin replacement failed')
                     finally:
                         scene.lm_skin_nodes=previous_nodes
