@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import JSZip from 'jszip';
 
-const archivePath=new URL('../../26.4.zip',import.meta.url);
+const archivePath=new URL('../26.4.zip',import.meta.url);
 test('inspect real Mine-imator model and motion schemas from 26.4.zip',async()=>{
  const zip=await JSZip.loadAsync(await fs.readFile(archivePath));
  const models=Object.values(zip.files).filter(f=>!f.dir&&f.name.endsWith('.mimodel'));
