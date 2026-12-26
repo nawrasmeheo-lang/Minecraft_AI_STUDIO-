@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {rigIndex} from '../src/core/AssetLibrary.js';
+import JSZip from 'jszip';
+import {AssetLibrary,rigIndex} from '../src/core/AssetLibrary.js';
 import {validatePlan,boneAction} from '../src/core/StoryDirector.js';
 
 test('invalid story inputs fail safely',()=>{
@@ -17,4 +18,24 @@ test('animal tracks retain IDs and alternate leg direction',()=>{
  const tracks=boneAction(rig,'walk',0,24);
  assert.equal(tracks.length,2);assert.notEqual(tracks[0].keys[0].rotation[0],tracks[1].keys[0].rotation[0]);
  assert.deepEqual(boneAction(rig,'idle',0,24),[]);
+});
+
+test('resource catalog filters and describes models',async()=>{
+ const zip=new JSZip();
+ zip.file('assets/minecraft/models/character/wolf.mimodel',JSON.stringify({name:'Wolf',parts:[{}]}));
+ zip.file('assets/minecraft/models/block/stone.json','{}');
+ const lib=new AssetLibrary(zip);
+ assert.equal(lib.catalog('wolf').length,1);
+ assert.equal((await lib.describe(lib.catalog('wolf')[0])).name,'Wolf');
+ assert.equal(lib.catalog('', 'block').length,1);
+ assert.throws(()=>lib.list('unknown'));
+ lib.dispose();assert.throws(()=>lib.list());
+});
+test('resource parent and texture traversal are rejected',async()=>{
+ const zip=new JSZip();
+ zip.file('assets/minecraft/models/block/a.json',JSON.stringify({parent:'minecraft:block/a'}));
+ const lib=new AssetLibrary(zip);
+ await assert.rejects(lib.block('assets/minecraft/models/block/a.json'),/Cyclic/);
+ await assert.rejects(lib.texture('../secret'),/Invalid/);
+ lib.dispose();
 });
