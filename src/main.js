@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {LOW_MEMORY,scanPageSize,yieldToUI} from './core/Performance.js';
 import { invoke } from '@tauri-apps/api/core';
 
 const root = document.querySelector('#app');
@@ -6,7 +7,7 @@ const canvas = document.createElement('canvas');
 root.append(canvas);
 try {
  const renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'low-power'});
- renderer.setPixelRatio(1);
+ renderer.setPixelRatio(LOW_MEMORY.pixelRatio);
  const scene = new THREE.Scene();
  scene.background = new THREE.Color(0x202830);
  const camera = new THREE.PerspectiveCamera(50,1,0.1,100);
@@ -22,9 +23,9 @@ try {
  observer.observe(root); draw();
  window.addEventListener('pagehide',()=>{observer.disconnect();geometry.dispose();material.dispose();renderer.dispose();},{once:true});
 } catch(e) { root.textContent='WebGL unavailable: '+e.message; }
-export async function scanModels(folder, onPage) {
+export async function scanModels(folder, onPage, {signal,pageSize=LOW_MEMORY.maxScanPage}={}) {
  const id=await invoke('start_scan',{folder});
- try { for (;;) { const page=await invoke('scan_page',{scanId:id,limit:100}); await onPage(page.names); if(page.done) break; } }
+ try { for (;;) { if(signal?.aborted)throw new DOMException('Aborted','AbortError');const page=await invoke('scan_page',{scanId:id,limit:scanPageSize(pageSize)}); await onPage(page.names); if(page.done) break;await yieldToUI(signal); } }
  finally { await invoke('close_scan',{scanId:id}); }
 }
 export async function createProjectArchive(files) {
