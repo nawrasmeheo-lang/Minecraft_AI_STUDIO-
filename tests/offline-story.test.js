@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseArabicStory,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
+test('Arabic story sequences actions',()=>{const p=parseArabicStory('يدخل البطل ثم يقفز ثم يلتفت');assert.deepEqual(p.events.map(e=>e.action),['walk','jump','turn']);assert.deepEqual(p.events.map(e=>e.start),[0,5,10]);});
+test('compiles actor and camera tracks',()=>{const c=compileArabicStory('يدخل البطل. بعد 10 ثواني يقفز بلقطة قريبة.',[{id:'a',position:[3,2,1]}]);assert.equal(c.motion.durationFrames,1440);assert.ok(c.motion.bones[0].keys.some(k=>k.frame===240));assert.equal(c.motion.camera.keys[0].frame,0);});
+test('unknown story does not pretend understanding',()=>{assert.equal(parseArabicStory('يكتشف السر الغامض').needsReview,true);});
