@@ -1,0 +1,14 @@
+{
+ "name": "Lecx",
+ "limbs": {
+  "upper_arm": 0.4,
+  "forearm": 0.32,
+  "thigh": 0.6,
+  "shin": 0.36,
+  "shoulders": 1.2,
+  "hips": 0.4,
+  "spine": 1.2,
+  "hip_height": 1.2,
+  "head": 0.8
+ }
+}
