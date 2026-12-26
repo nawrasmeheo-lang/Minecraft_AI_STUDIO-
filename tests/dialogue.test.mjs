@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {dialogueTracks,attachDialogue} from '../src/core/StoryDialogue.js';
+const shot={seconds:3,actors:[{id:'hero'}],dialogue:[{actor:'hero',text:'مرحبا صديقي',start:0,end:2}]};const plan={fps:24,shots:[shot]};
+test('dialogue generates bounded mouth keys',()=>{const t=dialogueTracks(plan)[0];assert.ok(t.keys.length);assert.ok(t.keys.every(k=>k.frame>=0&&k.frame<=48));assert.equal(t.keys.at(-1).value,0);assert.ok(attachDialogue(plan).shots[0].actors[0].face.length);});
+test('invalid speaker and timing rejected',()=>{assert.throws(()=>dialogueTracks({...plan,shots:[{...shot,dialogue:[{actor:'missing',text:'x',start:0,end:1}]}]}));assert.throws(()=>dialogueTracks({...plan,shots:[{...shot,dialogue:[{actor:'hero',text:'x',start:2,end:1}]}]}));});

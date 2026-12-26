@@ -13,8 +13,12 @@ def apply_skin(objects, image_path, material_nodes):
     image = bpy.data.images.load(path, check_existing=True)
     if image.size[0] not in (64, 128) or image.size[1] != image.size[0]:
         raise ValueError("Expected 64x64 or 128x128 Minecraft skin")
-    if not material_nodes:
-        raise ValueError("Explicit material/node mapping required")
+    if not material_nodes or any(not isinstance(ns, list) or not ns for ns in material_nodes.values()):
+        raise ValueError("Explicit nonempty material/node mapping required")
+    available = {slot.material.name for obj in objects if obj.type == 'MESH' for slot in obj.material_slots if slot.material}
+    missing = set(material_nodes) - available
+    if missing:
+        raise ValueError("Skin materials not present on actor: " + str(sorted(missing)))
     copies, hits = {}, set()
     for obj in objects:
         if obj.type != 'MESH':

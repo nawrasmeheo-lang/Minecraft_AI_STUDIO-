@@ -10,23 +10,12 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "title": "Minecraft AI Studio",
-        "width": 1100,
-        "height": 700
-      }
-    ],
-    "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost"
-    }
+    "windows": [{"title": "Minecraft AI Studio", "width": 1100, "height": 700}],
+    "security": {"csp": "default-src 'self'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost"}
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "nsis",
-      "msi"
-    ],
-    "icon": []
+    "targets": ["nsis", "msi"],
+    "icon": ["icons/icon.ico"]
   }
 }

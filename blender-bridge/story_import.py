@@ -46,7 +46,47 @@ def apply_face(actor, rig, mapping, imported):
                 else:
                     print('FACE unsupported target:', kind)
 
+def apply_part_animation(actor, imported):
+    # GLTFExporter preserves Three.js userData as glTF extras.
+    # Match the complete model path, not Blender's auto-renamed display name.
+    index = {}
+    for obj in imported:
+        part_id = obj.get('modelId')
+        if isinstance(part_id, str):
+            index.setdefault(part_id, []).append(obj)
+    for track in actor.get('bones', []):
+        part_id = track.get('id')
+        if part_id is None:
+            continue  # legacy tracks remain eligible for armature fallback
+        matches = index.get(part_id, [])
+        if len(matches) != 1:
+            raise ValueError('Mine-imator part missing or ambiguous: ' + str(part_id))
+        obj = matches[0]
+        obj.rotation_mode = 'XYZ'
+        rest = obj.rotation_euler.copy()
+        for key in track.get('keys', []):
+            delta = key.get('rotation', [0, 0, 0])
+            obj.rotation_euler = [rest[i] + math.radians(delta[i]) for i in range(3)]
+            obj.keyframe_insert(data_path='rotation_euler', frame=key['frame'])
+
+def reparent_keep_world(obj, parent, bone=None):
+    """Change parent without moving the object in Blender world coordinates."""
+    bpy.context.view_layer.update()
+    world = obj.matrix_world.copy()
+    if parent == obj or parent in obj.children_recursive:
+        raise ValueError('Invalid parenting cycle')
+    if bone and (parent.type != 'ARMATURE' or bone not in parent.pose.bones):
+        raise ValueError('Missing attachment bone: ' + str(bone))
+    obj.parent = parent
+    obj.parent_type = 'BONE' if bone else 'OBJECT'
+    obj.parent_bone = bone or ''
+    bpy.context.view_layer.update()
+    obj.matrix_world = world
+    bpy.context.view_layer.update()
+    return obj
+
 def append_lecx(actor_id, config, collection):
+    if any(o.name==actor_id for o in collection.objects): raise ValueError('Duplicate actor')
     """Append an explicitly inspected collection without modifying the source blend."""
     source=os.path.abspath(config['blend'])
     name=config['collection']
@@ -61,8 +101,99 @@ def append_lecx(actor_id, config, collection):
     if not roots: raise ValueError('Lecx collection has no root')
     rig=bpy.data.objects.new(actor_id,None)
     collection.objects.link(rig)
-    for obj in roots: obj.parent=rig
+    for obj in roots: reparent_keep_world(obj,rig)
     return rig, imported
+
+def apply_semantic_motion(actor, rig, config):
+    mapping=config.get('bones', {})
+    roles={t['role'] for t in actor.get('semantic', [])}
+    missing=roles-set(mapping)
+    if missing: raise ValueError('Unmapped Lecx roles: '+', '.join(sorted(missing)))
+    for track in actor.get('semantic', []):
+        spec=mapping[track['role']]
+        if isinstance(spec,str): spec={'bone':spec}
+        bone=rig.pose.bones.get(spec['bone'])
+        if not bone: raise ValueError('Missing Lecx bone: '+spec['bone'])
+        bone.rotation_mode='XYZ'
+        rest=bone.rotation_euler.copy()
+        axes=spec.get('axes',[0,1,2]); signs=spec.get('signs',[1,1,1])
+        if sorted(axes)!=[0,1,2] or len(signs)!=3: raise ValueError('Invalid axis mapping')
+        for key in track['keys']:
+            delta=key['rotation']
+            bone.rotation_euler=[rest[i]+math.radians(delta[axes[i]]*signs[i]) for i in range(3)]
+            bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+        action=rig.animation_data.action if rig.animation_data else None
+        if action:
+            for fc in action.fcurves:
+                if fc.data_path==bone.path_from_id('rotation_euler'):
+                    for point in fc.keyframe_points: point.interpolation='BEZIER'
+
+def create_environment(scene, parent, spec):
+    """Bounded Eevee proxy; one instanced mesh per material, no external assets."""
+    size=spec['size']
+    kind=spec['type']
+    ox,oy,oz=spec['origin']
+    palette={'sand':(0.76,0.63,0.38,1),'water':(0.08,0.30,0.55,1),'grass':(0.25,0.48,0.12,1),'stone':(0.38,0.39,0.42,1),'wood':(0.32,0.18,0.07,1),'leaves':(0.12,0.38,0.12,1)}
+    materials={}
+    root=bpy.data.objects.new('Environment_'+kind,None)
+    parent.objects.link(root)
+    mesh=bpy.data.meshes.new('EnvironmentCube')
+    verts=[(-.5,-.5,-.5),(.5,-.5,-.5),(.5,.5,-.5),(-.5,.5,-.5),(-.5,-.5,.5),(.5,-.5,.5),(.5,.5,.5),(-.5,.5,.5)]
+    faces=[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(4,0,3,7)]
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    for color,rgba in palette.items():
+        mat=bpy.data.materials.new('Env_'+color)
+        mat.diffuse_color=rgba
+        materials[color]=mat
+    def cube(color,x,y,z):
+        obj=bpy.data.objects.new('Env_'+color,mesh.copy())
+        obj.data.materials.append(materials[color])
+        parent.objects.link(obj)
+        obj.parent=root
+        obj.location=(x,-z,y)
+    # A bounded number of objects; terrain is a single scaled slab.
+    def slab(color,x,z):
+        obj=bpy.data.objects.new('Terrain_'+color,mesh.copy())
+        obj.data.materials.append(materials[color])
+        parent.objects.link(obj)
+        obj.parent=root
+        obj.location=(x,0,-z)
+        obj.scale=(size,1,size)
+    if kind=='beach':
+        slab('sand',-size/4,0);slab('water',size/4,0)
+        # Replace overlapping full slabs with half-width geometry.
+        for obj in list(root.children):
+            obj.scale.x=size/2
+    elif kind=='ocean': slab('water',0,0)
+    elif kind in ('forest','plains'): slab('grass',0,0)
+    elif kind in ('city','cave'): slab('stone',0,0)
+    if kind in ('forest','city'):
+        for x in range(-size//2,size//2,4 if kind=='forest' else 6):
+            for z in range(-size//2,size//2,4 if kind=='forest' else 6):
+                h=3+((x*17+z*31+spec['seed'])%4)
+                for y in range(1,h): cube('wood' if kind=='forest' else 'stone',x,y,z)
+                if kind=='forest': cube('leaves',x,h,z)
+    if kind=='cave':
+        slab('stone',0,0)
+        root.children[-1].location.z=6
+        for x in range(-size//2,size//2,2):
+            for z in (-size//2,size//2-1):
+                for y in range(1,6): cube('stone',x,y,z)
+    root.location=(ox,-oz,oy)
+    for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+        root.hide_render=value;root.keyframe_insert(data_path='hide_render',frame=frame)
+        root.hide_viewport=value;root.keyframe_insert(data_path='hide_viewport',frame=frame)
+    for fc in root.animation_data.action.fcurves:
+        for point in fc.keyframe_points: point.interpolation='CONSTANT'
+    # Children do not inherit hide_render reliably; key visibility explicitly.
+    for obj in root.children:
+        for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+            obj.hide_render=value;obj.keyframe_insert(data_path='hide_render',frame=frame)
+            obj.hide_viewport=value;obj.keyframe_insert(data_path='hide_viewport',frame=frame)
+        for fc in obj.animation_data.action.fcurves:
+            for point in fc.keyframe_points: point.interpolation='CONSTANT'
+    return root
 
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
@@ -74,6 +205,10 @@ def main():
             if name.startswith('/') or '..' in name.split('/') or '\\' in name: raise ValueError('Unsafe path')
         if sum(i.file_size for i in z.infolist())>1024**3: raise ValueError('Bundle too large')
         plan=json.loads(z.read('story.json'))
+        if 'lecx_context.py' in names:
+            helper=os.path.join(tmp,'lecx_context.py')
+            with open(helper,'wb') as dest: dest.write(z.read('lecx_context.py'))
+            sys.path.insert(0,tmp)
         mapping_path=os.environ.get('MC_FACE_MAPPING')
         face_map={}
         if mapping_path:
@@ -81,7 +216,7 @@ def main():
         elif 'face_mapping.json' in names:
             face_map=json.loads(z.read('face_mapping.json'))
         if not isinstance(face_map,dict): raise ValueError('Invalid face mapping')
-        rig_config={}
+        rig_config=json.loads(z.read('rig_mapping.json')) if 'rig_mapping.json' in names else {}
         if os.environ.get('MC_RIG_MAPPING'):
             with open(os.environ['MC_RIG_MAPPING'],encoding='utf-8') as source: rig_config=json.load(source)
         if not isinstance(rig_config,dict): raise ValueError('Invalid rig mapping')
@@ -96,7 +231,9 @@ def main():
         scene.render.engine='BLENDER_EEVEE' if bpy.app.version < (4,2,0) else 'BLENDER_EEVEE_NEXT'
         scene.render.fps=plan['fps']
         scene.frame_start=0
-        scene.frame_end=plan['frames']
+        scene.frame_end=max(0,plan['frames']-1)
+        for spec in plan.get('environments',[]):
+            create_environment(scene,collection,spec)
         actors={}
         for actor in plan['actors']:
             path=actor.get('glb')
@@ -105,8 +242,46 @@ def main():
                 armatures=[o for o in imported if o.type=='ARMATURE']
                 if len(armatures)!=1: raise ValueError('Expected exactly one Lecx armature')
                 pose_rig=armatures[0]
+                skin_nodes=rig_config[actor['id']].get('skin_nodes')
+                if skin_nodes:
+                    skin_path=rig_config[actor['id']].get('skin')
+                    if not skin_path or not os.path.isfile(skin_path):
+                        raise ValueError('Lecx skin PNG path required')
+                    if not hasattr(bpy.types.Scene,'lm_skin_nodes'):
+                        raise ValueError('Register the Lecx addon before importing')
+                    previous_nodes=scene.lm_skin_nodes
+                    previous_target=scene.lm_target_rig
+                    previous_active=bpy.context.view_layer.objects.active
+                    previous_selected=list(bpy.context.selected_objects)
+                    try:
+                        for obj in list(bpy.context.selected_objects): obj.select_set(False)
+                        pose_rig.select_set(True)
+                        bpy.context.view_layer.objects.active=pose_rig
+                        scene.lm_target_rig=pose_rig
+                        if not hasattr(bpy.types.Scene,'lm_target_rig'): raise ValueError('Lecx target property unavailable')
+                        scene.lm_skin_nodes=json.dumps(skin_nodes)
+                        result=bpy.ops.pose_lib.apply_skin(filepath=skin_path)
+                        if 'FINISHED' not in result: raise ValueError('Lecx skin replacement failed')
+                    finally:
+                        scene.lm_skin_nodes=previous_nodes
+                        scene.lm_target_rig=previous_target
+                        bpy.context.view_layer.objects.active=previous_active
+                        for obj in list(bpy.context.selected_objects): obj.select_set(False)
+                        for obj in previous_selected: obj.select_set(True)
+                # Explicit operator configuration only: never guess or replace Lecx's skin mechanism.
+                skin_cfg=rig_config[actor['id']].get('skin_operator')
+                if skin_cfg:
+                    from lecx_context import apply_lecx_operator
+                    skin_path=skin_cfg.get('path')
+                    if not isinstance(skin_path,str) or not os.path.isfile(skin_path):
+                        raise ValueError('Configured Lecx skin path is missing')
+                    prop=skin_cfg.get('property')
+                    if not isinstance(prop,str) or not prop:
+                        raise ValueError('Lecx skin operator property must be configured')
+                    apply_lecx_operator(pose_rig,skin_cfg['operator'],skin_cfg.get('bone'),{prop:skin_path})
                 actors[actor['id']]=rig
-                apply_face(actor,pose_rig,face_map.get(actor['id'],{}),imported)
+                apply_face(actor,pose_rig,rig_config[actor['id']].get('face',face_map.get(actor['id'],{})),imported)
+                apply_semantic_motion(actor,pose_rig,rig_config[actor['id']])
                 for key in actor.get('keys',[]):
                     rig.location=convert_position(key['position'])
                     rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
@@ -116,11 +291,14 @@ def main():
                 for track in actor.get('bones',[]):
                     target=bone_map.get(track['name'])
                     if not target: continue
+                    if track['name'] in rig_config[actor['id']].get('bones',{}): continue
                     bone=pose_rig.pose.bones.get(target)
                     if not bone: raise ValueError('Mapped Lecx bone missing: '+target)
                     bone.rotation_mode='XYZ'
+                    rest=bone.rotation_euler.copy()
                     for key in track['keys']:
-                        bone.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
+                        delta=key.get('rotation',[0,0,0])
+                        bone.rotation_euler=[rest[i]+math.radians(delta[i]) for i in range(3)]
                         bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
                 continue
             if not path: continue
@@ -137,7 +315,7 @@ def main():
                 rig=bpy.data.objects.new(actor['id'],None)
                 collection.objects.link(rig)
                 for obj in imported:
-                    if obj.parent is None: obj.parent=rig
+                    if obj.parent is None: reparent_keep_world(obj,rig)
             rig.name=actor['id']
             actors[actor['id']]=rig
             apply_face(actor,rig,face_map.get(actor['id'],{}),imported)
@@ -147,8 +325,10 @@ def main():
                 rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
                 rig.keyframe_insert(data_path='location',frame=key['frame'])
                 rig.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+            apply_part_animation(actor, imported)
             if rig.type=='ARMATURE':
                 for track in actor.get('bones',[]):
+                    if track.get('id') is not None: continue
                     bone=rig.pose.bones.get(track['name'])
                     if not bone: continue
                     bone.rotation_mode='XYZ'
@@ -171,9 +351,11 @@ def main():
             # A single wrapper preserves all root transforms and relative offsets.
             wrapper=bpy.data.objects.new(item['id'],None)
             collection.objects.link(wrapper)
-            for obj in roots: obj.parent=wrapper
+            for obj in roots: reparent_keep_world(obj,wrapper)
             wrapper.location=convert_position(item['position'])
             wrapper.scale=item.get('scale',[1,1,1])
+        for line in plan.get('dialogue', []):
+            marker=scene.timeline_markers.new(line['actor']+': '+line['text'][:120], frame=line['start'])
         cam_data=bpy.data.cameras.new('StoryCamera')
         cam=bpy.data.objects.new('StoryCamera',cam_data)
         collection.objects.link(cam)
@@ -188,7 +370,8 @@ def main():
         collection.objects.link(light)
         light.rotation_euler=(0.4,-0.6,-0.3)
         light_data.energy=3
-        output=os.path.splitext(archive)[0]+'.blend'
+        output=os.path.abspath(args[1]) if len(args)>1 else os.path.splitext(archive)[0]+'.blend'
+        os.makedirs(os.path.dirname(output),exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=output)
         print('Saved '+output)
 

@@ -1,0 +1,31 @@
+{
+  "hero": {
+    "blend": "/absolute/path/to/Lecx 2.8.blend",
+    "collection": "REPLACE_WITH_INSPECTED_COLLECTION",
+    "bones": {
+      "leftArm": {
+        "bone": "REPLACE_LEFT_ARM"
+      },
+      "rightArm": {
+        "bone": "REPLACE_RIGHT_ARM"
+      },
+      "leftLeg": {
+        "bone": "REPLACE_LEFT_LEG"
+      },
+      "rightLeg": {
+        "bone": "REPLACE_RIGHT_LEG"
+      }
+    },
+    "face": {
+      "mouthOpen": [
+        {
+          "type": "bone_property",
+          "bone": "REPLACE_FACE_BONE",
+          "property": "REPLACE_MOUTH_PROPERTY",
+          "scale": 1,
+          "offset": 0
+        }
+      ]
+    }
+  }
+}

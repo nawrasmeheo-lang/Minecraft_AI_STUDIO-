@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+import {importWorld} from './core/WorldImporter.js';
 import {invoke} from '@tauri-apps/api/core';
 import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
@@ -9,16 +11,23 @@ const $=s=>document.querySelector(s), status=(s,v)=>{$(s).textContent=String(v);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x202830);
 const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(3,2,4);camera.lookAt(0,0,0);
 const grid=new THREE.GridHelper(20,20);scene.add(grid);
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;$('#app').append(renderer.domElement);const resize=()=>{const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};const observer=new ResizeObserver(resize);observer.observe($('#app'));resize();window.addEventListener('pagehide',()=>{observer.disconnect();grid.geometry.dispose();[].concat(grid.material).forEach(m=>m.dispose());renderer.dispose();},{once:true});window.draw=()=>renderer.render(scene,camera);}catch(e){status('#viewport-status',e.message);window.draw=()=>{};}
+let renderer,controls;try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;$('#app').append(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',()=>renderer.render(scene,camera));const resize=()=>{const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);};const observer=new ResizeObserver(resize);observer.observe($('#app'));resize();window.addEventListener('pagehide',()=>{observer.disconnect();grid.geometry.dispose();[].concat(grid.material).forEach(m=>m.dispose());controls.dispose();renderer.dispose();},{once:true});window.draw=()=>renderer.render(scene,camera);}catch(e){status('#viewport-status',e.message);window.draw=()=>{};}
 let root=new THREE.Group(),motion=null,playing=false,frame=0,raf=0,controller=null,scanId=null,folder='',loaded=false;scene.add(root);
-const setFrame=f=>{frame=Math.max(0,Math.min(motion?.durationFrames??600,Math.floor(f)));$('#frame').value=frame;if(motion){const map=new Map();root.traverse(o=>{if(o.userData.modelId)map.set(o.userData.modelId,o);});for(const t of motion.bones){const o=map.get(t.id);if(o)applyPose(o,t,frame);}if(motion.camera.keys.length)applyPose(camera,motion.camera,frame);}window.draw();};
+function applyFacePreview(actorId,keys,at){
+ if(!keys?.length)return;let a=keys[0],b=keys[keys.length-1];for(let i=1;i<keys.length;i++)if(keys[i].frame>=at){a=keys[i-1];b=keys[i];break;}
+ const t=Math.max(0,Math.min(1,(at-a.frame)/(b.frame-a.frame||1)));
+ const aliases={blink:['blink'],smile:['smile'],mouthOpen:['mouthopen','mouth_open','jawopen','jaw_open'],browRaise:['browraise','brow_raise']};
+ const actor=storyPreview.find(o=>o.userData.modelId===actorId);if(!actor)return;
+ actor.traverse(o=>{if(!o.morphTargetDictionary||!o.morphTargetInfluences)return;for(const [semantic,names] of Object.entries(aliases)){const value=(a.controls[semantic]??0)+((b.controls[semantic]??0)-(a.controls[semantic]??0))*t;for(const [name,index] of Object.entries(o.morphTargetDictionary))if(names.includes(name.toLowerCase()))o.morphTargetInfluences[index]=value;}});
+}
+const setFrame=f=>{frame=Math.max(0,Math.min(motion?.durationFrames??600,Math.floor(f)));$('#frame').value=frame;if(motion){const map=new Map();root.traverse(o=>{if(o.userData.modelId)map.set(o.userData.modelId,o);});for(const t of motion.bones){const o=map.get(t.id);if(o)applyPose(o,t,frame);}if(motion.camera.keys.length)applyPose(camera,motion.camera,frame);for(const face of motion.faces||[])applyFacePreview(face.id,face.keys,frame);}window.draw();};
 function tree(){const el=$('#scene-tree');el.replaceChildren();function add(o,parent){const li=document.createElement('li');li.textContent=o.name||'Scene';parent.append(li);if(o.children.length){const ul=document.createElement('ul');li.append(ul);o.children.forEach(c=>add(c,ul));}}add(root,el);}
-function tracks(){const el=$('#timeline-tracks');el.replaceChildren();if(!motion)return;for(const t of [...motion.bones,{id:'Camera',keys:motion.camera.keys}]){const row=document.createElement('div');row.className='track';const name=document.createElement('span');name.textContent=t.id;const keys=document.createElement('div');keys.className='keys';for(const k of t.keys){const mark=document.createElement('span');mark.className='key';mark.title='Frame '+k.frame;mark.style.marginLeft=(k.frame/Math.max(1,motion.durationFrames)*85)+'%';keys.append(mark);}row.append(name,keys);el.append(row);}}
+function tracks(){const el=$('#timeline-tracks');el.replaceChildren();if(!motion)return;for(const t of [...motion.bones,{id:'Camera',keys:motion.camera.keys}]){const row=document.createElement('div');row.className='track';const name=document.createElement('span');name.textContent=t.id;const keys=document.createElement('div');keys.className='keys';for(const k of t.keys){const mark=document.createElement('span');mark.className='key';mark.title='Frame '+k.frame;mark.style.marginLeft=(k.frame/Math.max(1,motion.durationFrames)*85)+'%';keys.append(mark);}row.append(name,keys);el.append(row);}for(const f of motion.faces||[]){const row=document.createElement('div');row.className='track';row.textContent=f.id+' • Face: '+f.keys.map(k=>k.frame+' ['+Object.keys(k.controls).join(',')+']').join(' | ');el.append(row);}for(const shot of motion.shots||[]){const b=document.createElement('button');b.textContent='Shot '+shot.index+' • '+shot.start+'–'+(shot.start+shot.frames);b.onclick=()=>setFrame(shot.start);el.append(b);}}
 const settings=$('#settings');
 async function openSettings(){settings.showModal();try{const s=await invoke('load_settings');$('#blender').value=s.blender_path||'';loaded=!!s.blender_path;}catch(e){status('#settings-status',e);} }
 $('#open-settings').onclick=openSettings;$('#open-plugins').onclick=()=>$('#plugins').showModal();
 $('#settings-form').addEventListener('submit',async e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();try{if($('#api-key').value)await invoke('save_api_key',{apiKey:$('#api-key').value});await invoke('save_settings',{settings:{blender_path:$('#blender').value}});$('#api-key').value='';loaded=true;settings.close();}catch(err){status('#settings-status',err);}});
-try{const s=await invoke('load_settings');loaded=!!s.blender_path;}catch(e){status('#viewport-status',e);}if(!loaded)await openSettings();
+invoke('load_settings').then(s=>{loaded=!!s.blender_path;}).catch(e=>{status('#viewport-status',e);}).finally(()=>{if(!loaded)openSettings();});
 async function page(){if(scanId==null)return;const p=await invoke('scan_page',{scanId,limit:100});for(const n of p.names){const li=document.createElement('li');li.textContent=n;$('#assets').append(li);}$('#more').hidden=p.done;if(p.done)scanId=null;}
 $('#scan').onclick=async()=>{try{if(scanId!=null)await invoke('close_scan',{scanId});scanId=null;folder=$('#asset-folder').value;$('#assets').replaceChildren();scanId=await invoke('start_scan',{folder});await page();}catch(e){status('#viewport-status',e);}};
 $('#more').onclick=()=>page().catch(e=>status('#viewport-status',e));
@@ -40,13 +49,56 @@ let assetRoot=null,entries=[];
 function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{try{const next=kind.value==='character'?await character(library,path):await block(library,path);const actorId=crypto.randomUUID();next.userData.actorId=actorId;next.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});assetRoot=next;root.add(next);motion=null;tracks();tree();setFrame(0);status('#viewport-status','Loaded '+next.name+' • '+rigIndex(next).length+' parts');}catch(e){status('#viewport-status',e);}};}}
 packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);library=next;entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
 kind.onchange=()=>{if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
+const skinInput=document.createElement('input');skinInput.type='file';skinInput.accept='image/png';skinInput.hidden=true;document.body.append(skinInput);
+const skinButton=document.createElement('button');skinButton.textContent='Change selected character skin';list.after(skinButton);
+skinButton.onclick=()=>{if(!assetRoot||!root.children.includes(assetRoot)||!assetRoot.userData.actorId){status('#viewport-status','Select a library character first');return;}skinInput.click();};
+skinInput.onchange=async()=>{
+ const file=skinInput.files[0],actor=assetRoot;if(!file||!actor)return;let texture;
+ try{
+  if(file.size>8*1024*1024)throw Error('Skin exceeds 8 MB');
+  const url=URL.createObjectURL(file);
+  try{texture=await new THREE.TextureLoader().loadAsync(url);}finally{URL.revokeObjectURL(url);}
+  if(![64,128,256,512].includes(texture.image.width)||texture.image.width!==texture.image.height)throw Error('Expected square 64, 128, 256 or 512 PNG');
+  texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=true;texture.needsUpdate=true;
+  // Stage every cloned material before touching the live actor.
+  const changes=[],clones=[];
+  try{
+   actor.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;
+    const next=[].concat(old).map(m=>{const copy=m.clone();clones.push(copy);copy.map=texture;copy.needsUpdate=true;return copy;});
+    changes.push({o,old,next:Array.isArray(old)?next:next[0]});
+   });
+   if(!changes.length)throw Error('Character has no mesh materials');
+  }catch(error){for(const m of clones)m.dispose();throw error;}
+  if(assetRoot!==actor||!root.children.includes(actor)){for(const m of clones)m.dispose();throw Error('Selected character changed during skin loading');}
+  const oldMaterials=new Set();
+  for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))oldMaterials.add(m);}
+  for(const m of oldMaterials)m.dispose();
+  if(actor.userData.customSkinTexture)actor.userData.customSkinTexture.dispose();actor.userData.customSkinTexture=texture;texture=null;
+  window.draw();status('#viewport-status','Skin applied to selected preview; UV layout must match model.');
+ }catch(e){texture?.dispose();status('#viewport-status',e);}finally{skinInput.value='';}
+};
 const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{assetRoot=terrain(1,12);root.add(assetRoot);tree();window.draw();};
 
 
 import {requestStory,compileStory} from './core/StoryDirector.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
 const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
-let storyAbort=null;
+let storyAbort=null, storyPreview=[];
+function clearStoryPreview(){for(const o of storyPreview){root.remove(o);disposeAsset(o);}storyPreview=[];}
+async function previewStory(plan){
+ const staged=[];
+ try{
+  for(const a of plan.actors){
+   const obj=await character(library,a.asset);obj.userData.modelId=a.id;obj.name=a.id;
+   obj.traverse(part=>{if(part!==obj&&part.userData.modelId)part.userData.modelId=a.id+'/'+part.userData.modelId;});
+   staged.push(obj);
+  }
+ }catch(e){for(const o of staged)disposeAsset(o);throw e;}
+ clearStoryPreview();storyPreview=staged;for(const o of staged)root.add(o);
+ const bones=[];for(const a of plan.actors){bones.push({id:a.id,keys:a.keys});for(const b of a.bones)bones.push({id:a.id+'/'+b.id,keys:b.keys});}
+ motion={fps:plan.fps,durationFrames:plan.frames,bones,camera:{keys:plan.camera},faces:plan.actors.map(a=>({id:a.id,keys:a.face})),shots:plan.shots};
+ $('#fps').value=motion.fps;$('#frame').max=motion.durationFrames;tracks();tree();setFrame(0);
+}
 storyButton.onclick=async()=>{
  if(storyAbort)return;
  storyAbort=new AbortController();storyButton.disabled=true;
@@ -57,8 +109,14 @@ storyButton.onclick=async()=>{
   const plan=await requestStory({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
   status('#ai-status','Compiling '+plan.shots.length+' shots…');
   const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal});
+  await previewStory(result.plan);
   const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  status('#ai-status','ZIP ready: '+result.plan.frames+' frames, '+result.plan.actors.length+' actors.');
+  status('#ai-status','Timeline: '+result.plan.shots.length+' shots, '+result.plan.frames+' frames, '+result.plan.actors.length+' actors. ZIP ready.');
  }catch(e){status('#ai-status',String(e));}finally{storyAbort=null;storyButton.disabled=false;}
 };
 $('#cancel-ai').addEventListener('click',()=>storyAbort?.abort());
+
+const worldInput=document.createElement('input');worldInput.type='file';worldInput.multiple=true;worldInput.setAttribute('webkitdirectory','');worldInput.hidden=true;document.body.append(worldInput);
+const worldButton=document.createElement('button');worldButton.textContent='Import Mineways world';$('#scan').after(worldButton);worldButton.onclick=()=>worldInput.click();
+let activeWorld=null;
+worldInput.onchange=async()=>{try{status('#viewport-status','Reading world…');const result=await importWorld([...worldInput.files]);if(activeWorld){root.remove(activeWorld);disposeAsset(activeWorld);}activeWorld=result.world;root.add(activeWorld);const center=result.box.getCenter(new THREE.Vector3()),size=result.box.getSize(new THREE.Vector3()),distance=Math.max(size.x,size.y,size.z,1);controls?.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(distance,distance*.65,distance));camera.far=Math.max(1000,distance*20);camera.updateProjectionMatrix();controls?.update();tree();window.draw();status('#viewport-status',result.missing||'World loaded: '+activeWorld.name);}catch(e){status('#viewport-status',e);}finally{worldInput.value='';}};
