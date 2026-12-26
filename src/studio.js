@@ -1,4 +1,4 @@
-import {ProjectStore,CommandBus,snapshotCommand} from './core/StudioState.js';
+import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand} from './core/StudioState.js';
 import {observeActor,solveCCD} from './core/CharacterControlTools.js';
 import {SceneToolExecutor,runGeminiTools} from './core/SceneToolExecutor.js';
 import {generateLocalMotion} from './core/LocalDirector.js';
@@ -45,6 +45,13 @@ for(const [method,actorField,includeChildren] of [['pose','actor',true],['relati
  commandAdapter[method]=async args=>{const actor=toolActor(args[actorField]);const nodes=[];if(includeChildren)actor.traverse(o=>nodes.push(o));else nodes.push(actor);const result=await commandBus.execute(snapshotCommand('ai:'+method,nodes,()=>aiAdapter[method](args)));window.draw();return result;};
 }
 const toolExecutor=new SceneToolExecutor(commandAdapter);
+// Direct viewport selection and numeric editing use the same command bus as AI.
+const inspector=document.createElement('section');inspector.innerHTML='<h2>التحكم المباشر</h2><p id="selected-object">اختر عنصراً من المشهد</p><label>X <input type="number" id="edit-x" step="0.1"></label><label>Y <input type="number" id="edit-y" step="0.1"></label><label>Z <input type="number" id="edit-z" step="0.1"></label><button id="apply-transform" disabled>تطبيق الموضع</button>';
+document.querySelector('.studio>aside:last-of-type').append(inspector);
+let selectedObject=null;const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+function selectViewportObject(event){if(!renderer)return;const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return;pointer.set((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(root.children,true)[0];if(!hit)return;let object=hit.object;while(object.parent&&object.parent!==root)object=object.parent;selectedObject=object;const id=object.uuid;if(!projectStore.registry.objects.has(id))projectStore.registry.register(id,object);projectStore.select([id]);status('#selected-object',object.name||id);for(const axis of ['x','y','z'])$('#edit-'+axis).value=object.position[axis];$('#apply-transform').disabled=false;}
+let pointerStart=null;renderer?.domElement.addEventListener('pointerdown',e=>{pointerStart=[e.clientX,e.clientY];});renderer?.domElement.addEventListener('pointerup',e=>{if(pointerStart&&Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])<4)selectViewportObject(e);pointerStart=null;});
+$('#apply-transform').onclick=async()=>{if(!selectedObject)return;try{const position=['x','y','z'].map(axis=>Number($('#edit-'+axis).value));await commandBus.execute(new SetTransformCommand(selectedObject.uuid,{position}));}catch(e){status('#viewport-status',e.message);}};
 const undoButton=document.createElement('button');undoButton.textContent='تراجع';undoButton.onclick=()=>commandBus.undo().then(()=>setFrame(frame)).catch(e=>status('#viewport-status',e.message));
 const redoButton=document.createElement('button');redoButton.textContent='إعادة';redoButton.onclick=()=>commandBus.redo().then(()=>setFrame(frame)).catch(e=>status('#viewport-status',e.message));
 $('#stop').after(undoButton,redoButton);
