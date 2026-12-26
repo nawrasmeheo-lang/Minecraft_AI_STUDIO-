@@ -229,6 +229,8 @@ def main():
             for obj in roots: obj.parent=wrapper
             wrapper.location=convert_position(item['position'])
             wrapper.scale=item.get('scale',[1,1,1])
+        for line in plan.get('dialogue', []):
+            marker=scene.timeline_markers.new(line['actor']+': '+line['text'][:120], frame=line['start'])
         cam_data=bpy.data.cameras.new('StoryCamera')
         cam=bpy.data.objects.new('StoryCamera',cam_data)
         collection.objects.link(cam)
