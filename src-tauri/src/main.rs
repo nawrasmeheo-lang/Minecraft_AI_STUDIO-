@@ -73,6 +73,25 @@ fn load_settings(app: AppHandle) -> Result<Settings,String> {
  if !path.exists() { return Ok(Settings::default()); }
  serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
 }
+fn story_path(app: &AppHandle) -> Result<PathBuf,String> { Ok(app.path().app_data_dir().map_err(err)?.join("story-autosave.json")) }
+#[tauri::command]
+fn save_story(app: AppHandle, plan: serde_json::Value) -> Result<(),String> {
+ let data=serde_json::to_vec(&plan).map_err(err)?;
+ if data.len()>8*1024*1024 {return Err("Story too large".into());}
+ let path=story_path(&app)?;let parent=path.parent().ok_or("Invalid path")?;fs::create_dir_all(parent).map_err(err)?;
+ let tmp=parent.join("story-autosave.new");let backup=parent.join("story-autosave.bak");
+ fs::write(&tmp,data).map_err(err)?;
+ if backup.exists(){fs::remove_file(&backup).map_err(err)?;}
+ if path.exists(){fs::rename(&path,&backup).map_err(err)?;}
+ if let Err(e)=fs::rename(&tmp,&path){if backup.exists(){let _=fs::rename(&backup,&path);}return Err(err(e));}
+ Ok(())
+}
+#[tauri::command]
+fn load_story(app: AppHandle) -> Result<Option<serde_json::Value>,String> {
+ let path=story_path(&app)?;let backup=path.with_file_name("story-autosave.bak");
+ for candidate in [path,backup] {if candidate.is_file(){let bytes=fs::read(candidate).map_err(err)?;if bytes.len()<=8*1024*1024 {if let Ok(value)=serde_json::from_slice(&bytes){return Ok(Some(value));}}}}
+ Ok(None)
+}
 #[cfg(windows)]
 fn key_entry() -> Result<keyring::Entry,String> { keyring::Entry::new("MinecraftAIStudio", "api-key").map_err(err) }
 #[tauri::command]
@@ -122,6 +141,6 @@ fn cancel_render(job_id: u64, state: State<Runtime>) -> Result<(),String> {
 }
 fn main() {
  tauri::Builder::default().manage(Runtime::default())
- .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_api_key,load_api_key,render_blend,render_status,cancel_render])
+ .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render])
  .run(tauri::generate_context!()).expect("Tauri startup failed");
 }
