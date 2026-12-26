@@ -42,6 +42,24 @@ let assetRoot=null,entries=[];
 function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{try{const next=kind.value==='character'?await character(library,path):await block(library,path);const actorId=crypto.randomUUID();next.userData.actorId=actorId;next.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});assetRoot=next;root.add(next);motion=null;tracks();tree();setFrame(0);status('#viewport-status','Loaded '+next.name+' • '+rigIndex(next).length+' parts');}catch(e){status('#viewport-status',e);}};}}
 packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);library=next;entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
 kind.onchange=()=>{if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
+const skinInput=document.createElement('input');skinInput.type='file';skinInput.accept='image/png';skinInput.hidden=true;document.body.append(skinInput);
+const skinButton=document.createElement('button');skinButton.textContent='Change selected character skin';list.after(skinButton);
+skinButton.onclick=()=>{if(!assetRoot||!root.children.includes(assetRoot)||!assetRoot.userData.actorId){status('#viewport-status','Select a library character first');return;}skinInput.click();};
+skinInput.onchange=async()=>{
+ const file=skinInput.files[0],actor=assetRoot;if(!file||!actor)return;let texture;
+ try{
+  if(file.size>8*1024*1024)throw Error('Skin exceeds 8 MB');
+  const url=URL.createObjectURL(file);
+  try{texture=await new THREE.TextureLoader().loadAsync(url);}finally{URL.revokeObjectURL(url);}
+  if(![64,128,256,512].includes(texture.image.width)||texture.image.width!==texture.image.height)throw Error('Expected square 64, 128, 256 or 512 PNG');
+  texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=true;texture.needsUpdate=true;
+  const changes=[];actor.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;const next=[].concat(old).map(m=>{const copy=m.clone();copy.map=texture;copy.needsUpdate=true;return copy;});changes.push({o,old,next:Array.isArray(old)?next:next[0]});});
+  if(!changes.length)throw Error('Character has no mesh materials');
+  for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))m.dispose();}
+  if(actor.userData.customSkinTexture)actor.userData.customSkinTexture.dispose();actor.userData.customSkinTexture=texture;texture=null;
+  window.draw();status('#viewport-status','Skin applied to selected preview; UV layout must match model.');
+ }catch(e){texture?.dispose();status('#viewport-status',e);}finally{skinInput.value='';}
+};
 const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{assetRoot=terrain(1,12);root.add(assetRoot);tree();window.draw();};
 
 
