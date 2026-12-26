@@ -10,10 +10,10 @@ export async function importWorld(files){
  const resolve=p=>{p=decodeURI(p.split(/[?#]/)[0]);const full=normalize(base+'/'+p);return map.get(full)||[...map].find(([k])=>k.toLowerCase()===full.toLowerCase())?.[1];};
  const manager=new THREE.LoadingManager();manager.setURLModifier(url=>{const f=resolve(url);if(!f)return '';const u=URL.createObjectURL(f);urls.push(u);return u;});
  try{
- let done;const loaded=new Promise(resolve=>{done=resolve;});manager.onLoad=done;
+ let done,pending=false;const loaded=new Promise(resolve=>{done=resolve;});manager.onStart=()=>{pending=true;};manager.onLoad=()=>{pending=false;done();};
  const text=await obj[1].text();const mtl=text.match(/^mtllib\s+(.+)$/im);const loader=new OBJLoader(manager);
  if(mtl){const f=resolve(mtl[1].trim());if(f){const materials=new MTLLoader(manager).parse(await f.text(),'');loader.setMaterials(materials);}}
- const world=loader.parse(text);if(manager.itemsTotal>manager.itemsLoaded)await loaded;world.name=obj[1].name;world.userData.world=true;
+ const world=loader.parse(text);if(pending)await loaded;world.name=obj[1].name;world.userData.world=true;
  const box=new THREE.Box3().setFromObject(world);if(box.isEmpty())throw Error('World contains no geometry');
  return {world,box,missing:mtl&&!resolve(mtl[1].trim())?'MTL not found':null};
  }finally{urls.forEach(URL.revokeObjectURL);}
