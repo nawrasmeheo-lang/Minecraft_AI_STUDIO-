@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {editPlanarFace,weldGeometry} from './VoxelModelOps.js';
+import {editPlanarFace,weldGeometry,extractPlanarFace,bevelPlanarFace} from './VoxelModelOps.js';
 import {OBJExporter} from 'three/examples/jsm/exporters/OBJExporter.js';
 import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js';
 export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
@@ -22,7 +22,9 @@ export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
  button('Extrude الوجه',()=>{const m=current();replaceGeometry(m,editPlanarFace(m.geometry,Number(face.value),{distance:Number(amount.value)}));});
  button('Inset الوجه',()=>{const m=current();replaceGeometry(m,editPlanarFace(m.geometry,Number(face.value),{inset:Number(amount.value)}));});
  button('Weld الرؤوس',()=>{const m=current();replaceGeometry(m,weldGeometry(m.geometry,Number(amount.value)));});
- button('تراجع عن تعديل',()=>{const h=history.pop();if(!h)return;h.m.geometry.dispose();h.m.geometry=h.g;});
+ button('Bevel الوجه',()=>{const m=current();replaceGeometry(m,bevelPlanarFace(m.geometry,Number(face.value),Number(amount.value)));});
+ button('Extract الوجه',()=>{const m=current(),result=extractPlanarFace(m.geometry,Number(face.value));replaceGeometry(m,result.remaining);const part=new THREE.Mesh(result.extracted,m.material.clone());part.name=m.name+' extracted';m.add(part);history.push({part});selectedMesh=part;});
+ button('تراجع عن تعديل',()=>{const h=history.pop();if(!h)return;if(h.part){const parent=h.part.parent;h.part.removeFromParent();h.part.geometry.dispose();h.part.material.dispose();selectedMesh=parent;}else{h.m.geometry.dispose();h.m.geometry=h.g;selectedMesh=h.m;}});
  button('دمج القطع',()=>{if(!draft||draft.children.length<2)throw Error('أضف قطعتين');const group=new THREE.Group();group.name=name.value+' • merged';for(const m of [...draft.children])group.add(m);draft.add(group);});
  const download=(data,filename,type)=>{const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  button('تصدير OBJ',()=>{if(!draft)throw Error('لا يوجد مجسم');download(new OBJExporter().parse(draft),(name.value||'model')+'.obj','text/plain');});
