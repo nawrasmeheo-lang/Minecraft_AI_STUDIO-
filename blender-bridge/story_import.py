@@ -69,6 +69,22 @@ def apply_part_animation(actor, imported):
             obj.rotation_euler = [rest[i] + math.radians(delta[i]) for i in range(3)]
             obj.keyframe_insert(data_path='rotation_euler', frame=key['frame'])
 
+def reparent_keep_world(obj, parent, bone=None):
+    """Change parent without moving the object in Blender world coordinates."""
+    bpy.context.view_layer.update()
+    world = obj.matrix_world.copy()
+    if parent == obj or parent in obj.children_recursive:
+        raise ValueError('Invalid parenting cycle')
+    if bone and (parent.type != 'ARMATURE' or bone not in parent.pose.bones):
+        raise ValueError('Missing attachment bone: ' + str(bone))
+    obj.parent = parent
+    obj.parent_type = 'BONE' if bone else 'OBJECT'
+    obj.parent_bone = bone or ''
+    bpy.context.view_layer.update()
+    obj.matrix_world = world
+    bpy.context.view_layer.update()
+    return obj
+
 def append_lecx(actor_id, config, collection):
     if any(o.name==actor_id for o in collection.objects): raise ValueError('Duplicate actor')
     """Append an explicitly inspected collection without modifying the source blend."""
@@ -85,7 +101,7 @@ def append_lecx(actor_id, config, collection):
     if not roots: raise ValueError('Lecx collection has no root')
     rig=bpy.data.objects.new(actor_id,None)
     collection.objects.link(rig)
-    for obj in roots: obj.parent=rig
+    for obj in roots: reparent_keep_world(obj,rig)
     return rig, imported
 
 def apply_semantic_motion(actor, rig, config):
@@ -299,7 +315,7 @@ def main():
                 rig=bpy.data.objects.new(actor['id'],None)
                 collection.objects.link(rig)
                 for obj in imported:
-                    if obj.parent is None: obj.parent=rig
+                    if obj.parent is None: reparent_keep_world(obj,rig)
             rig.name=actor['id']
             actors[actor['id']]=rig
             apply_face(actor,rig,face_map.get(actor['id'],{}),imported)
@@ -335,7 +351,7 @@ def main():
             # A single wrapper preserves all root transforms and relative offsets.
             wrapper=bpy.data.objects.new(item['id'],None)
             collection.objects.link(wrapper)
-            for obj in roots: obj.parent=wrapper
+            for obj in roots: reparent_keep_world(obj,wrapper)
             wrapper.location=convert_position(item['position'])
             wrapper.scale=item.get('scale',[1,1,1])
         for line in plan.get('dialogue', []):
