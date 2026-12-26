@@ -108,6 +108,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={},le
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const duration=Math.max(1,Math.round(shot.seconds*plan.fps)),end=offset+duration;
   if(shot.environment){const env=environmentFor(shot.environment);out.environments.push({...env,start:offset,end});if(env.useLibrary){const instances=environmentLayout(env);if(instances.length>12000)throw Error('Environment instance limit');const groups=new Map();for(const b of instances){const path=resolve(blockList,b.asset);if(!groups.has(path))groups.set(path,[]);groups.get(path).push(b.position);}out.environments[out.environments.length-1].resources=[];for(const [asset,positions] of groups){let path=blockMap.get(asset);if(!path){const model=await block(library,asset);try{path='models/block_'+blockMap.size+'.glb';zip.file(path,await glb(model));blockMap.set(asset,path);}finally{disposeAsset(model);}}out.environments[out.environments.length-1].resources.push({glb:path,positions});}}}
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   for(const a of shot.actors){
    const config=lecx[a.id];if(config&&(!config.bones||typeof config.bones!=='object'||Array.isArray(config.bones)))throw Error('Invalid Lecx mapping');const asset=config?'Lecx':resolve(charList,a.asset);let actor=actorMap.get(a.id);
    if(actor&&actor.asset!==asset)throw Error('Actor changes model: '+a.id);
