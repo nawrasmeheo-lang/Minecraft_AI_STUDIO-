@@ -70,6 +70,7 @@ def apply_part_animation(actor, imported):
             obj.keyframe_insert(data_path='rotation_euler', frame=key['frame'])
 
 def append_lecx(actor_id, config, collection):
+    if any(o.name==actor_id for o in collection.objects): raise ValueError('Duplicate actor')
     """Append an explicitly inspected collection without modifying the source blend."""
     source=os.path.abspath(config['blend'])
     name=config['collection']
@@ -86,6 +87,30 @@ def append_lecx(actor_id, config, collection):
     collection.objects.link(rig)
     for obj in roots: obj.parent=rig
     return rig, imported
+
+def apply_semantic_motion(actor, rig, config):
+    mapping=config.get('bones', {})
+    roles={t['role'] for t in actor.get('semantic', [])}
+    missing=roles-set(mapping)
+    if missing: raise ValueError('Unmapped Lecx roles: '+', '.join(sorted(missing)))
+    for track in actor.get('semantic', []):
+        spec=mapping[track['role']]
+        if isinstance(spec,str): spec={'bone':spec}
+        bone=rig.pose.bones.get(spec['bone'])
+        if not bone: raise ValueError('Missing Lecx bone: '+spec['bone'])
+        bone.rotation_mode='XYZ'
+        rest=bone.rotation_euler.copy()
+        axes=spec.get('axes',[0,1,2]); signs=spec.get('signs',[1,1,1])
+        if sorted(axes)!=[0,1,2] or len(signs)!=3: raise ValueError('Invalid axis mapping')
+        for key in track['keys']:
+            delta=key['rotation']
+            bone.rotation_euler=[rest[i]+math.radians(delta[axes[i]]*signs[i]) for i in range(3)]
+            bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+        action=rig.animation_data.action if rig.animation_data else None
+        if action:
+            for fc in action.fcurves:
+                if fc.data_path==bone.path_from_id('rotation_euler'):
+                    for point in fc.keyframe_points: point.interpolation='BEZIER'
 
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
@@ -104,7 +129,7 @@ def main():
         elif 'face_mapping.json' in names:
             face_map=json.loads(z.read('face_mapping.json'))
         if not isinstance(face_map,dict): raise ValueError('Invalid face mapping')
-        rig_config={}
+        rig_config=json.loads(z.read('rig_mapping.json')) if 'rig_mapping.json' in names else {}
         if os.environ.get('MC_RIG_MAPPING'):
             with open(os.environ['MC_RIG_MAPPING'],encoding='utf-8') as source: rig_config=json.load(source)
         if not isinstance(rig_config,dict): raise ValueError('Invalid rig mapping')
@@ -119,7 +144,7 @@ def main():
         scene.render.engine='BLENDER_EEVEE' if bpy.app.version < (4,2,0) else 'BLENDER_EEVEE_NEXT'
         scene.render.fps=plan['fps']
         scene.frame_start=0
-        scene.frame_end=plan['frames']
+        scene.frame_end=max(0,plan['frames']-1)
         actors={}
         for actor in plan['actors']:
             path=actor.get('glb')
@@ -138,6 +163,8 @@ def main():
                     pose_rig.select_set(True)
                     bpy.context.view_layer.objects.active=pose_rig
                     previous_nodes=scene.lm_skin_nodes
+                    previous_target=scene.lm_target_rig
+                    previous_active=bpy.context.view_layer.objects.active
                     try:
                         scene.lm_target_rig=pose_rig
                         scene.lm_skin_nodes=json.dumps(skin_nodes)
@@ -145,6 +172,8 @@ def main():
                         if 'FINISHED' not in result: raise ValueError('Lecx skin replacement failed')
                     finally:
                         scene.lm_skin_nodes=previous_nodes
+                        scene.lm_target_rig=previous_target
+                        bpy.context.view_layer.objects.active=previous_active
                 # Explicit operator configuration only: never guess or replace Lecx's skin mechanism.
                 skin_cfg=rig_config[actor['id']].get('skin_operator')
                 if skin_cfg:
@@ -157,7 +186,8 @@ def main():
                         raise ValueError('Lecx skin operator property must be configured')
                     apply_lecx_operator(pose_rig,skin_cfg['operator'],skin_cfg.get('bone'),{prop:skin_path})
                 actors[actor['id']]=rig
-                apply_face(actor,pose_rig,face_map.get(actor['id'],{}),imported)
+                apply_face(actor,pose_rig,rig_config[actor['id']].get('face',face_map.get(actor['id'],{})),imported)
+                apply_semantic_motion(actor,pose_rig,rig_config[actor['id']])
                 for key in actor.get('keys',[]):
                     rig.location=convert_position(key['position'])
                     rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
@@ -167,6 +197,7 @@ def main():
                 for track in actor.get('bones',[]):
                     target=bone_map.get(track['name'])
                     if not target: continue
+                    if track['name'] in rig_config[actor['id']].get('bones',{}): continue
                     bone=pose_rig.pose.bones.get(target)
                     if not bone: raise ValueError('Mapped Lecx bone missing: '+target)
                     bone.rotation_mode='XYZ'

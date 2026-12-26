@@ -1,0 +1,13 @@
+const key=(frame,rotation)=>({frame,rotation});
+export function semanticMotion(action,start,end,fps,intensity=1,profile='biped'){
+ if(!['idle','walk','run','jump','wave'].includes(action)||!Number.isInteger(start)||!Number.isInteger(end)||end<=start||!Number.isFinite(fps)||fps<=0||!Number.isFinite(intensity)||intensity<0||intensity>2||!['biped','quadruped'].includes(profile))throw Error('Invalid semantic motion');
+ const roles=profile==='biped'?['leftArm','rightArm','leftLeg','rightLeg']:['frontLeft','frontRight','rearLeft','rearRight'];
+ const tracks=new Map();const put=(role,frame,x,y=0,z=0)=>{if(!tracks.has(role))tracks.set(role,[]);tracks.get(role).push(key(frame,[x*intensity,y*intensity,z*intensity]));};
+ if(action==='idle')return [];
+ if(action==='jump'){for(const r of roles){put(r,start,0);put(r,Math.round((start+end)/2),r.includes('Arm')?35:-25);put(r,end,0);}return [...tracks].map(([role,keys])=>({role,keys}));}
+ const step=Math.max(2,Math.round(fps/(action==='run'?6:3)));
+ for(let f=start;f<=end;f+=step){const phase=(f-start)/step*Math.PI;const amp=(action==='run'?42:25)*Math.sin(phase);roles.forEach((r,i)=>{if(action==='wave'){if(r==='rightArm')put(r,f,0,0,45+15*Math.sin(phase));}else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));});}
+ if((end-start)%step)roles.forEach(r=>{if(action!=='wave'||r==='rightArm')put(r,end,0);});
+ return [...tracks].map(([role,keys])=>({role,keys}));
+}
+export function mergeMotionTracks(tracks){const map=new Map();for(const t of tracks){if(!map.has(t.role))map.set(t.role,new Map());for(const k of t.keys)map.get(t.role).set(k.frame,k);}return [...map].map(([role,keys])=>({role,keys:[...keys.values()].sort((a,b)=>a.frame-b.frame)}));}

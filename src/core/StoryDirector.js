@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {yieldToUI} from './Performance.js';
 import {generateChapters} from './LongStory.js';
+import {semanticMotion,mergeMotionTracks} from './CharacterMotion.js';
 import {attachDialogue,dialogueTracks} from './StoryDialogue.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {character,block,rigIndex,disposeAsset} from './AssetLibrary.js';
@@ -9,7 +10,7 @@ const vec=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
 const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const key=(frame,position,rotation=[0,0,0])=>({frame,position,rotation});
-const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"face":[{"time":0,"controls":{"blink":0,"smile":0}}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Face controls blink,smile,mouthOpen,browRaise values 0..1. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
+const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"face":[{"time":0,"controls":{"blink":0,"smile":0}}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Face controls blink,smile,mouthOpen,browRaise values 0..1. Actor optional target [x,y,z], rotation [x,y,z], motionProfile biped/quadruped, intensity 0..2. Dialogue [{actor,text,start,end}] per shot. Lecx asset name lecx when configured. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
 export function validatePlan(p){
  if(!p||!Number.isInteger(p.fps)||p.fps<1||p.fps>60||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>100)throw Error('Invalid story plan');
  const actors=new Set();let blocks=0,frames=0;
@@ -17,7 +18,7 @@ export function validatePlan(p){
   if(!s||!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
   frames+=Math.max(1,Math.round(s.seconds*p.fps));
   const shotActors=new Set();
-  for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[]))throw Error('Invalid actor');if(shotActors.has(a.id))throw Error('Duplicate actor in shot: '+a.id);shotActors.add(a.id);actors.add(a.id);}
+  for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[])||(a.target!==undefined&&!vec(a.target))||(a.rotation!==undefined&&!vec(a.rotation))||(a.intensity!==undefined&&(!finite(a.intensity)||a.intensity<0||a.intensity>2))||(a.motionProfile!==undefined&&!['biped','quadruped'].includes(a.motionProfile)))throw Error('Invalid actor');if(shotActors.has(a.id))throw Error('Duplicate actor in shot: '+a.id);shotActors.add(a.id);actors.add(a.id);}
   for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||(typeof f.controls!=='object'||Array.isArray(f.controls))||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
   if(actors.size>32)throw Error('Actor limit');
   blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
@@ -93,7 +94,7 @@ export function boneAction(rig,action,start,end){
  return tracks;
 }
 async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
-export async function compileStory(plan,library,blenderScript,{signal}={}){
+export async function compileStory(plan,library,blenderScript,{signal,lecx={}}={}){
  plan=attachDialogue(validatePlan(plan));const charList=library.list('character'),blockList=library.list('block');
  const timeline=indexStory(plan);const {default:JSZip}=await import('jszip');const zip=new JSZip();
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[],dialogue:dialogueTracks(plan)};
@@ -103,23 +104,24 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const duration=Math.max(1,Math.round(shot.seconds*plan.fps)),end=offset+duration;
   for(const a of shot.actors){
-   const asset=resolve(charList,a.asset);let actor=actorMap.get(a.id);
+   const config=lecx[a.id];const asset=config?'Lecx':resolve(charList,a.asset);let actor=actorMap.get(a.id);
    if(actor&&actor.asset!==asset)throw Error('Actor changes model: '+a.id);
    if(!actor){
+    if(config){if(!config.blend||!config.collection||!config.bones)throw Error('Explicit Lecx blend, collection and bones required: '+a.id);actor={id:a.id,asset,keys:[],bones:[],face:[],semantic:[],rig:'lecx'};actorMap.set(a.id,actor);out.actors.push(actor);}else{
     const model=await character(library,asset);
     try{
      const binary=await glb(model);
      const path='models/'+a.id+'.glb';zip.file(path,binary);
      actor={id:a.id,asset,glb:path,keys:[],bones:[],face:[]};actorMap.set(a.id,actor);out.actors.push(actor);
      actor._rig=rigIndex(model);
-    }finally{disposeAsset(model);}
+    }finally{disposeAsset(model);}}
    }
    for(const f of (a.face||[]))actor.face.push({frame:offset+Math.round(f.time*duration),controls:f.controls});
-   actor.keys.push(key(offset,a.position));
-   const dest=[...a.position];if(a.action==='walk'||a.action==='run')dest[2]-=a.action==='run'?3:1.5;
-   actor.keys.push(key(end,dest));
+   actor.keys.push(key(offset,a.position,a.rotation||[0,0,0]));
+   const dest=a.target?[...a.target]:[...a.position];if(!a.target&&(a.action==='walk'||a.action==='run'))dest[2]-=a.action==='run'?3:1.5;
+   actor.keys.push(key(end,dest,a.rotation||[0,0,0]));
    if(a.action==='jump')actor.keys.push(key(offset+Math.floor(duration/2),[a.position[0],a.position[1]+1,a.position[2]]));
-   const tracks=boneAction(actor._rig,a.action,offset,end);
+   const motion=semanticMotion(a.action,offset,end,plan.fps,a.intensity??1,a.motionProfile||'biped');actor.semantic.push(...motion);const tracks=actor.rig==='lecx'?[]:boneAction(actor._rig,a.action,offset,end);
    for(const t of tracks){let existing=actor.bones.find(b=>b.id===t.id);if(!existing){existing={id:t.id,name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
   }
   for(const b of shot.blocks){const asset=resolve(blockList,b.asset);let path=blockMap.get(asset);if(!path){const model=await block(library,asset);try{path='models/block_'+blockMap.size+'.glb';zip.file(path,await glb(model));blockMap.set(asset,path);}finally{disposeAsset(model);}}out.blocks.push({id:b.asset+'_'+out.blocks.length,asset:b.asset,glb:path,position:b.position,scale:[1,1,1]});}
@@ -132,8 +134,8 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
  const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  out.camera=dedupe(out.camera);
  const uniqueFace=keys=>{const m=new Map();for(const k of keys){m.set(k.frame,{frame:k.frame,controls:{...(m.get(k.frame)?.controls||{}),...k.controls}});}return [...m.values()].sort((a,b)=>a.frame-b.frame);};
- for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);}
- zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
+ for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);a.semantic=mergeMotionTracks(a.semantic);}
+ if(Object.keys(lecx).length)zip.file('rig_mapping.json',JSON.stringify(lecx));zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
  zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
  return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:1},streamFiles:true})};
 }
