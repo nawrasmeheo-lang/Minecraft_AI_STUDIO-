@@ -1,6 +1,7 @@
 import {OBJLoader} from 'three/examples/jsm/loaders/OBJLoader.js';
 import {MTLLoader} from 'three/examples/jsm/loaders/MTLLoader.js';
 import * as THREE from 'three';
+import {chunkWorld} from './EditorExtras.js';
 const normalize=p=>p.replace(/\\/g,'/').split('/').reduce((a,s)=>{if(s==='..')a.pop();else if(s&&s!=='.')a.push(s);return a;},[]).join('/');
 export async function importWorld(files){
  const map=new Map(),urls=[],missing=[];
@@ -14,6 +15,7 @@ export async function importWorld(files){
  const text=await obj[1].text();const mtl=text.match(/^mtllib\s+(.+)$/im);const loader=new OBJLoader(manager);
  if(mtl){const f=resolve(mtl[1].trim());if(f){const materials=new MTLLoader(manager).parse(await f.text(),'');loader.setMaterials(materials);}}
  const world=loader.parse(text);if(pending)await loaded;world.name=obj[1].name;world.userData.world=true;
+ const chunks=chunkWorld(world);world.userData.chunkCount=chunks;
  const box=new THREE.Box3().setFromObject(world);if(box.isEmpty())throw Error('World contains no geometry');
  return {world,box,missing:mtl&&!resolve(mtl[1].trim())?'MTL not found':missing.length?missing.length+' missing texture references':null};
  }finally{urls.forEach(URL.revokeObjectURL);}
