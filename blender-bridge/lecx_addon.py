@@ -875,6 +875,9 @@ def _is_armature(context):
 
 def _get_active_rig(context):
     sc = context.scene
+    if _is_armature(context) and context.active_object != getattr(sc, "lm_src", None):
+        sc.lm_target_rig = context.active_object
+        return context.active_object
     if getattr(sc, "lm_target_rig", None) and sc.lm_target_rig.type == 'ARMATURE':
         return sc.lm_target_rig
     lecx = bpy.data.objects.get(LECX_DEFAULT_RIG_NAME)
@@ -893,7 +896,7 @@ def _get_rig_meshes(rig):
         o for o in bpy.data.objects
         if o.type == 'MESH'
         and (
-            o.parent == rig
+            rig in o.parent_recursive
             or any(m.type == 'ARMATURE' and m.object == rig for m in o.modifiers)
         )
     ]
@@ -1061,7 +1064,8 @@ def _apply_blendshapes_to_lecx(context, rig, blendshapes, strength=1.0):
     start = sc.frame_start
     applied_targets = []
 
-    mouth_objs = [bpy.data.objects[n] for n in LECX_MOUTH_MESHES if n in bpy.data.objects]
+    rig_meshes = _get_rig_meshes(rig)
+    mouth_objs = [o for o in rig_meshes if o.name in LECX_MOUTH_MESHES or o.name.rsplit(".", 1)[0] in LECX_MOUTH_MESHES]
     if not mouth_objs:
         mouth_objs = [o for o in _get_rig_meshes(rig) if "mouth" in o.name.lower()]
     mouth_kbs = []
@@ -1490,6 +1494,8 @@ class POSELIB_OT_inspect_rig(bpy.types.Operator):
 
 def _sync_lecx_selection(scene):
     obj = bpy.context.view_layer.objects.active
+    if not getattr(scene, "lm_skin_nodes", None):
+        return
     if obj and obj.type == 'ARMATURE' and obj != getattr(scene, "lm_src", None):
         if getattr(scene, "lm_target_rig", None) != obj:
             scene.lm_target_rig = obj
