@@ -6,7 +6,7 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
  if(action==='idle')return roles.map(role=>({role,keys:[key(start,[0,0,0]),key(end,[0,0,0])]}));
  if(action==='jump'){for(const r of roles){put(r,start,0);put(r,Math.round((start+end)/2),r.includes('Arm')?35:-25);put(r,end,0);}return [...tracks].map(([role,keys])=>({role,keys}));}
  const step=Math.max(2,Math.round(fps/(action==='run'?6:3)));
- for(let f=start;f<=end;f+=step){const phase=(f-start)/step*Math.PI;const amp=(action==='run'?42:25)*Math.sin(phase);roles.forEach((r,i)=>{if(action==='wave'){if(r==='rightArm')put(r,f,0,0,45+15*Math.sin(phase));}else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));});}
+ for(let f=start;f<=end;f+=step){const phase=(f-start)/step*(Math.PI/2);const amp=(action==='run'?42:25)*Math.sin(phase);roles.forEach((r,i)=>{if(action==='wave'){if(r==='rightArm')put(r,f,0,0,45+15*Math.sin(phase));}else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));});}
  if((end-start)%step)roles.forEach(r=>{if(action!=='wave'||r==='rightArm')put(r,end,0);});
  return [...tracks].map(([role,keys])=>({role,keys}));
 }
