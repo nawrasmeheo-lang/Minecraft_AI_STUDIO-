@@ -128,6 +128,19 @@ def main():
                 armatures=[o for o in imported if o.type=='ARMATURE']
                 if len(armatures)!=1: raise ValueError('Expected exactly one Lecx armature')
                 pose_rig=armatures[0]
+                # Explicit operator configuration only: never guess or replace Lecx's skin mechanism.
+                skin_cfg=rig_config[actor['id']].get('skin_operator')
+                if skin_cfg:
+                    from lecx_context import apply_lecx_operator
+                    import inspect
+                    import os
+                    skin_path=skin_cfg.get('path')
+                    if not isinstance(skin_path,str) or not os.path.isfile(skin_path):
+                        raise ValueError('Configured Lecx skin path is missing')
+                    prop=skin_cfg.get('property')
+                    if not isinstance(prop,str) or not prop:
+                        raise ValueError('Lecx skin operator property must be configured')
+                    apply_lecx_operator(pose_rig,skin_cfg['operator'],skin_cfg.get('bone'),{prop:skin_path})
                 actors[actor['id']]=rig
                 apply_face(actor,pose_rig,face_map.get(actor['id'],{}),imported)
                 for key in actor.get('keys',[]):
