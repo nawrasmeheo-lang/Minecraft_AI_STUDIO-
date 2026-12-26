@@ -21,7 +21,7 @@ export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
  const current=()=>{const m=selectedMesh||draft?.children.at(-1);if(!m?.isMesh)throw Error('أضف قطعة أولاً');return m;};const replaceGeometry=(m,next)=>{history.push({m,g:m.geometry});m.geometry=next;};
  button('Extrude الوجه',()=>{const m=current();replaceGeometry(m,editPlanarFace(m.geometry,Number(face.value),{distance:Number(amount.value)}));});
  button('Inset الوجه',()=>{const m=current();replaceGeometry(m,editPlanarFace(m.geometry,Number(face.value),{inset:Number(amount.value)}));});
- button('Weld الرؤوس',()=>{const m=current();replaceGeometry(m,weldGeometry(m.geometry,Number(amount.value)));});});
+ button('Weld الرؤوس',()=>{const m=current();replaceGeometry(m,weldGeometry(m.geometry,Number(amount.value)));});
  button('تراجع عن تعديل',()=>{const h=history.pop();if(!h)return;h.m.geometry.dispose();h.m.geometry=h.g;});
  button('دمج القطع',()=>{if(!draft||draft.children.length<2)throw Error('أضف قطعتين');const group=new THREE.Group();group.name=name.value+' • merged';for(const m of [...draft.children])group.add(m);draft.add(group);});
  const download=(data,filename,type)=>{const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
