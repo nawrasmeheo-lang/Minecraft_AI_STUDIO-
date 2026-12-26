@@ -57,3 +57,6 @@ action('للأسفل',()=>{workspace.moveShot(selected,selected+1);selected++;})
 action('تراجع',()=>workspace.undo());action('إعادة',()=>workspace.redo());action('حفظ الآن',()=>save());
 action('حوار مثال',()=>{const p=workspace.read(),shot=p.shots[selected];if(!shot.actors.length)throw Error('أضف شخصية أولاً');shot.dialogue=[...(shot.dialogue||[]),{actor:shot.actors[0].id,text:'مرحبا',start:0,end:Math.min(2,shot.seconds)}];attachDialogue(p);workspace.replaceShot(selected,shot);});
 try{const saved=await invoke('load_story');if(saved)workspace=createStoryWorkspace(validatePlan(saved));show(saved?'استعيدت القصة المحفوظة':'');}catch(e){show('تعذر استعادة الحفظ: '+e.message);}
+
+import {mountAssetWorkbench} from './core/AssetWorkbench.js';
+const assetWorkbench=mountAssetWorkbench(root);
