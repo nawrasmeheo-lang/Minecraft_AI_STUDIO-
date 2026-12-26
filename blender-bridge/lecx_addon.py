@@ -997,7 +997,8 @@ def _ensure_mouth_shape_keys(mesh_obj):
     sk_smile = me.shape_keys.key_blocks.get("MC_Smile") or mesh_obj.shape_key_add(name="MC_Smile", from_mix=False)
     for i, v in enumerate(basis.data):
         co = v.co.copy()
-        dx = abs(co.x - x_mid) / max(x_span * 0.5, 1e-4)        if dx > 0.35:
+        dx = abs(co.x - x_mid) / max(x_span * 0.5, 1e-4)
+        if dx > 0.35:
             lift = (dx - 0.35) / 0.65
             co.z += z_span * 0.38 * lift
             co.x += (1.0 if co.x > x_mid else -1.0) * x_span * 0.08 * lift
