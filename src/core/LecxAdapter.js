@@ -6,7 +6,7 @@ const matrix=rows=>new THREE.Matrix4().set(...rows.flat());
 export function blenderToStudio(rows){return basis.clone().multiply(matrix(rows)).multiply(inverse);}
 export function studioToBlender(m){const a=inverse.clone().multiply(m).multiply(basis).elements;return [[a[0],a[4],a[8],a[12]],[a[1],a[5],a[9],a[13]],[a[2],a[6],a[10],a[14]],[a[3],a[7],a[11],a[15]]];}
 export function createLecxAdapter(metadata,full){
- if(metadata?.name!=='Lecx'||metadata.schema_version!==2||full?.schema_version!==2||full.rig?.name!=='Lecx')throw Error('Unsupported Lecx metadata');
+ if(metadata?.name!=='Lecx'||metadata.schema_version!==2||full?.schema_version!==1||full.rig?.name!=='Lecx')throw Error('Unsupported Lecx metadata');
  const bones=new Map(full.rig.bones.map(b=>[b.name,b]));
  const propertyDefaults=Object.fromEntries(Object.entries(full.rig.custom_properties).map(([k,v])=>[k,v&&typeof v==='object'&&'value'in v?v.value:v]));
  if(bones.size!==full.rig.bones.length||bones.size!==Object.keys(metadata.bone_rest_data).length)throw Error('Inconsistent Lecx bone metadata');
