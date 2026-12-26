@@ -20,7 +20,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
       - name: Check JavaScript syntax
-        run: find src addons -name '*.js' -print0 | xargs -0 -n1 node --check
+        run: git ls-files -z '*.js' '*.mjs' | xargs -0 -r -n1 node --check
+      - name: Run core tests
+        run: node --test tests/*.test.mjs
       - name: Check Python syntax
         run: python -m compileall -q blender-bridge
       - name: Build frontend only
