@@ -8,10 +8,13 @@ export const toolDefinitions=[
  {name:'find_object',mode:'read',fields:['query']},
  {name:'get_world_position',mode:'read',fields:['id']},
  {name:'get_character_direction',mode:'read',fields:['id']},
+ {name:'create_world_block',mode:'write',fields:['position','size','color']},
+ {name:'create_camera',mode:'write',fields:['position','target','fov']},
+ {name:'move_camera',mode:'write',fields:['id','position','target','frame']},
  {name:'set_current_frame',mode:'write',fields:['frame']},
  {name:'set_transform',mode:'write',fields:['id','position','rotationDegrees','scale']}
 ];
-export function createGateway({store,bus,setFrame,getFrame,capabilities=()=>[]}){
+export function createGateway({store,bus,setFrame,getFrame,capabilities=()=>[],worldTools={}}){
  const vector=(v,n)=>{if(!Array.isArray(v)||v.length!==3||v.some(x=>!Number.isFinite(x)))throw Error('Invalid '+n);return v;};
  const object=id=>{const o=store.registry.objects.get(id);if(!o)throw Error('Unknown object');return o;};
  return async function execute(call){
@@ -19,6 +22,9 @@ export function createGateway({store,bus,setFrame,getFrame,capabilities=()=>[]})
   const spec=toolDefinitions.find(t=>t.name===call.name),a=call.arguments??{};
   if(Object.keys(a).some(k=>!spec.fields.includes(k)))throw Error('Unknown argument');
   switch(call.name){
+   case 'create_world_block':return worldTools.create_block(a);
+   case 'create_camera':return worldTools.create_camera(a);
+   case 'move_camera':return worldTools.move_camera(a);
    case 'get_project_capabilities':return {tools:toolDefinitions.map(t=>t.name),capabilities:capabilities()};
    case 'get_timeline_state':return {frame:getFrame(),fps:store.fps};
    case 'get_scene_summary':return {count:store.registry.objects.size,objects:[...store.registry.objects.values()].slice(0,50).map(o=>({id:o.uuid,name:o.name}))};
