@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import JSZip from 'jszip';
 import {AssetLibrary,rigIndex} from '../src/core/AssetLibrary.js';
-import {validatePlan,boneAction} from '../src/core/StoryDirector.js';
+import {validatePlan,boneAction,indexStory,shotAtFrame,sliceStory,createStoryWorkspace,splitStoryText} from '../src/core/StoryDirector.js';
 
 test('invalid story inputs fail safely',()=>{
  for(const value of [null,{}, {fps:24,shots:[null]}, {fps:24,shots:[]}]) assert.throws(()=>validatePlan(value));
@@ -38,4 +38,23 @@ test('resource parent and texture traversal are rejected',async()=>{
  await assert.rejects(lib.block('assets/minecraft/models/block/a.json'),/Cyclic/);
  await assert.rejects(lib.texture('../secret'),/Invalid/);
  lib.dispose();
+});
+
+const shot=(seconds=2)=>({seconds,actors:[],camera:[],blocks:[]});
+test('long timeline indexes exact half-open boundaries',()=>{
+ const p={fps:24,shots:Array.from({length:100},()=>shot(10))},idx=indexStory(p);
+ assert.equal(idx.frames,24000);assert.equal(shotAtFrame(idx,239).index,0);assert.equal(shotAtFrame(idx,240).index,1);assert.equal(shotAtFrame(idx,24000),null);
+ assert.equal(indexStory(sliceStory(p,10,20)).frames,2400);
+ assert.throws(()=>sliceStory(p,20,10));
+});
+test('story edits are isolated and reversible',()=>{
+ const p={fps:24,shots:[shot(1),shot(2)]},w=createStoryWorkspace(p);
+ w.moveShot(0,1);assert.equal(w.read().shots[0].seconds,2);assert.equal(p.shots[0].seconds,1);
+ w.undo();assert.equal(w.read().shots[0].seconds,1);w.redo();assert.equal(w.read().shots[0].seconds,2);
+ assert.throws(()=>w.replaceShot(0,shot(-1)));assert.equal(w.read().shots[0].seconds,2);
+});
+test('long text segmentation preserves ordered content',()=>{
+ const text=Array.from({length:200},(_,i)=>'scene'+i).join(' ');
+ const chunks=splitStoryText(text,128);
+ assert.ok(chunks.length>1);assert.ok(chunks.every(c=>c.length<=128));assert.equal(chunks.join(' '),text);
 });
