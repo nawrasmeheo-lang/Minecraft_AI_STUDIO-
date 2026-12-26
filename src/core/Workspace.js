@@ -13,7 +13,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  gizmo.addEventListener('mouseUp',async()=>{const o=gizmo.object;if(!o||!before)return;const start=before,end=read(o);before=null;apply(o,start);if(JSON.stringify(start)!==JSON.stringify(end)){try{await bus.execute(new SetTransformCommand(o.uuid,end));refresh();}catch(e){apply(o,start);console.error(e);}}});
  function attach(o){if(!o||o.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(!store.registry.objects.has(o.uuid))store.registry.register(o.uuid,o);gizmo.attach(o);gizmo.enabled=true;}draw();}
  function button(label,title,fn){const b=document.createElement('button');b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.onclick=fn;tools.append(b);return b;}
- const buttons={translate:button('移','تحريك',()=>mode('translate')),rotate:button('↻','تدوير',()=>mode('rotate')),scale:button('□','تحجيم',()=>mode('scale'))};
+ const buttons={translate:button('↔','تحريك',()=>mode('translate')),rotate:button('↻','تدوير',()=>mode('rotate')),scale:button('□','تحجيم',()=>mode('scale'))};
  function mode(value){gizmo.setMode(value);for(const [key,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(key===value));}
  mode('translate');button('محلي/عالمي','تبديل المحاور المحلية والعالمية',()=>gizmo.setSpace(gizmo.space==='local'?'world':'local'));
  button('التقاط','تبديل التقاط الشبكة',()=>{const enabled=gizmo.translationSnap==null;gizmo.setTranslationSnap(enabled?.25:null);gizmo.setRotationSnap(enabled?Math.PI/12:null);});
