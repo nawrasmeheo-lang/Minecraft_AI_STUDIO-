@@ -1,9 +1,12 @@
 import JSZip from 'jszip';
 import * as THREE from 'three';
+import {buildAssetIndex,queryAssetIndex} from './AssetIndexStore.js';
 const PREFIX='assets/minecraft/';
 export class AssetLibrary{
  constructor(zip){this.zip=zip;this.cache=new Map();this.closed=false;}
  assertOpen(){if(this.closed)throw Error('Asset library is closed');}
+ async buildDirectorIndex(id,options={}){this.assertOpen();return buildAssetIndex(id,[...this.list('character'),...this.list('block')],options);}
+ async queryDirectorIndex(id,direction,options={}){this.assertOpen();return queryAssetIndex(id,direction,options);}
  catalog(query='',kind='character'){const q=String(query).trim().toLowerCase();return this.list(kind).filter(path=>path.toLowerCase().includes(q));}
  async describe(path){this.assertOpen();const data=await this.json(path);return {path,name:data.name||path.split('/').pop(),kind:path.endsWith('.mimodel')?'character':'block',parts:Array.isArray(data.parts)?data.parts.length:0,texture:data.texture||null};}
  static async open(file){if(file.size>128*1024*1024)throw Error('Archive too large');const zip=await JSZip.loadAsync(file);let count=0,total=0;for(const e of Object.values(zip.files)){if(++count>20000)throw Error('Too many archive entries');if(e.name.includes('..')||e.name.startsWith('/')||e.unsafeOriginalName&&e.unsafeOriginalName!==e.name)throw Error('Unsafe archive path');total+=e._data?.uncompressedSize||0;if(total>512*1024*1024)throw Error('Archive expands beyond limit');}return new AssetLibrary(zip);}
