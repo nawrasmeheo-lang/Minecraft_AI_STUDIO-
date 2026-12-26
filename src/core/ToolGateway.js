@@ -20,6 +20,7 @@ export function createGateway({store,bus,setFrame,getFrame,capabilities=()=>[],w
  return async function execute(call){
   if(!call||typeof call!=='object'||!toolDefinitions.some(t=>t.name===call.name))throw Error('Unsupported tool');
   const spec=toolDefinitions.find(t=>t.name===call.name),a=call.arguments??{};
+  if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Invalid arguments');
   if(Object.keys(a).some(k=>!spec.fields.includes(k)))throw Error('Unknown argument');
   switch(call.name){
    case 'create_world_block':return worldTools.create_block(a);
@@ -33,7 +34,7 @@ export function createGateway({store,bus,setFrame,getFrame,capabilities=()=>[],w
    case 'get_character_direction':{const o=object(a.id);o.updateWorldMatrix(true,false);const q=o.quaternion.clone();o.getWorldQuaternion(q);return {id:o.uuid,localForward:[0,0,-1],direction:o.position.clone().set(0,0,-1).applyQuaternion(q).toArray(),units:'world'};}
    case 'inspect_object':{const o=object(a.id);return {id:o.uuid,name:o.name,position:o.position.toArray(),rotationDegrees:o.rotation.toArray().slice(0,3).map(x=>x*180/Math.PI),scale:o.scale.toArray()};}
    case 'set_current_frame':if(!Number.isInteger(a.frame)||a.frame<0||a.frame>100000)throw Error('Invalid frame');setFrame(a.frame);return {frame:getFrame()};
-   case 'set_transform':{const o=object(a.id),before={p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()};const p=a.position?vector(a.position,'position'):null,r=a.rotationDegrees?vector(a.rotationDegrees,'rotation'):null,s=a.scale?vector(a.scale,'scale'):null;if(!p&&!r&&!s)throw Error('Empty transform');await bus.execute({type:'set-transform',execute(){if(p)o.position.fromArray(p);if(r)o.rotation.set(...r.map(x=>x*Math.PI/180));if(s)o.scale.fromArray(s);},undo(){o.position.copy(before.p);o.quaternion.copy(before.q);o.scale.copy(before.s);}});return {id:o.uuid};}
+   case 'set_transform':{const o=object(a.id);let before;const p=a.position?vector(a.position,'position'):null,r=a.rotationDegrees?vector(a.rotationDegrees,'rotation'):null,s=a.scale?vector(a.scale,'scale'):null;if(!p&&!r&&!s)throw Error('Empty transform');await bus.execute({type:'set-transform',execute(){before={p:o.position.clone(),q:o.quaternion.clone(),s:o.scale.clone()};if(p)o.position.fromArray(p);if(r)o.rotation.set(...r.map(x=>x*Math.PI/180));if(s)o.scale.fromArray(s);},undo(){if(before){o.position.copy(before.p);o.quaternion.copy(before.q);o.scale.copy(before.s);}}});return {id:o.uuid};}
   }
  };
 }
