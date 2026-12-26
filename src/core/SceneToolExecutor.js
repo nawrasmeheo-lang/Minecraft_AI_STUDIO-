@@ -1,3 +1,4 @@
+import {characterTools} from './CharacterControlTools.js';
 const vector=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const id=v=>typeof v==='string'&&/^[\w.-]{1,64}$/.test(v);
 const tools={
@@ -6,6 +7,7 @@ const tools={
  move_character:{type:'object',properties:{actor:{type:'string'},position:{type:'array',items:{type:'number'}},frame:{type:'integer'}},required:['actor','position','frame']},
  rotate_character:{type:'object',properties:{actor:{type:'string'},rotation:{type:'array',items:{type:'number'}},frame:{type:'integer'}},required:['actor','rotation','frame']}
 };
+for(const [name,t] of Object.entries(characterTools({})))tools[name]={type:'object',properties:t.schema,required:Object.keys(t.schema)};
 export const sceneToolDeclarations=Object.entries(tools).map(([name,parameters])=>({name,description:name.replaceAll('_',' '),parameters}));
 export class SceneToolExecutor{
  constructor(adapter,{limit=1000}={}){this.adapter=adapter;this.limit=limit;this.used=0;}
@@ -13,7 +15,7 @@ export class SceneToolExecutor{
   if(!tools[name]||!args||typeof args!=='object')throw Error('Unknown scene tool');
   if(name==='create_block'){if(!id(args.id)||!id(args.asset)||!vector(args.position))throw Error('Invalid block');this.reserve(1);await this.adapter.createBlock(args);return {id:args.id};}
   if(name==='clone_axis'){if(!id(args.source)||!['x','y','z'].includes(args.axis)||!Number.isInteger(args.count)||args.count<1||args.count>256||!Number.isFinite(args.step)||Math.abs(args.step)>128)throw Error('Invalid clone');this.reserve(args.count);await this.adapter.cloneAxis(args);return {count:args.count};}
-  if(!id(args.actor)||!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid actor or frame');
+  if(!id(args.actor))throw Error('Invalid actor');if(characterTools(this.adapter)[name])return await characterTools(this.adapter)[name].run(args);if(!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid actor or frame');
   if(name==='move_character'){if(!vector(args.position))throw Error('Invalid position');await this.adapter.moveCharacter(args);}
   if(name==='rotate_character'){if(!vector(args.rotation))throw Error('Invalid rotation');await this.adapter.rotateCharacter(args);}
   return {actor:args.actor,frame:args.frame};
