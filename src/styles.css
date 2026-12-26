@@ -19,3 +19,18 @@
 .asset-workbench select,.asset-workbench input,.asset-workbench button{min-height:32px}
 .asset-workbench .asset-preview canvas{width:100%;height:100%;display:block}
 .timeline h2{margin:8px 0}
+
+/* Workspace docking: fixed panels, no viewport overlay from the asset browser. */
+.studio{grid-template-rows:48px 38px minmax(0,1fr);grid-template-columns:minmax(150px,22%) minmax(240px,1fr) minmax(180px,24%)}
+.workspace-tabs{grid-column:1/-1;display:flex;gap:3px;overflow:auto;padding:3px 8px;background:#101820;border-bottom:1px solid var(--line)}
+.workspace-tabs button{white-space:nowrap;padding:3px 10px}
+.workspace-tabs button[aria-pressed=true],.viewport-tools button[aria-pressed=true]{background:#244969;border-color:#65a9ff}
+.viewport-tools{position:absolute;z-index:3;top:6px;right:8px;display:flex;gap:4px;max-width:calc(100% - 16px);overflow:auto}
+.viewport-tools button,.viewport-tools select{padding:4px 7px;white-space:nowrap}
+#viewport-status{top:auto;bottom:8px}
+.workbench-host{position:static;grid-column:1/-1;width:100%;max-height:45vh;box-shadow:none;border:1px solid var(--line)}
+.studio:has(+.workbench-host:not([hidden])){height:55dvh}
+aside, .timeline{resize:horizontal;min-width:0}
+.timeline{resize:vertical;min-height:120px;max-height:65vh}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+@media(max-width:700px){.studio{grid-template:48px 38px auto 65vh auto/1fr}.workspace-tabs{grid-column:1}.viewport-tools{position:relative;top:auto;right:auto}.studio:has(+.workbench-host:not([hidden])){height:auto}.workbench-host{max-height:none}}
