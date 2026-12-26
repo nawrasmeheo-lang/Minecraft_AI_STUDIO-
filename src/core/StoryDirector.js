@@ -5,6 +5,7 @@ import {environmentFor} from './StoryEnvironment.js';
 import {environmentLayout} from './StoryEnvironment.js';
 import {generateChapters} from './LongStory.js';
 import {semanticMotion,mergeMotionTracks} from './CharacterMotion.js';
+import {recommendMineImatorMotion,applyMineImatorMotion} from './MineImatorMotion.js';
 import {attachDialogue,dialogueTracks} from './StoryDialogue.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {character,block,rigIndex,disposeAsset} from './AssetLibrary.js';
@@ -97,9 +98,16 @@ export function boneAction(rig,action,start,end){
  }
  return tracks;
 }
+export function sampleLibraryMotion(model,data,rig,start,end,fps){
+ const duration=Math.max(1,end-start),sourceLength=Math.max(1,Number(data.length)||1),sourceFps=Math.max(1,Number(data.tempo)||24);
+ const nodes=new Map();model.traverse(o=>{if(o.userData.modelId)nodes.set(o.userData.modelId,o);});
+ const tracks=rig.map(b=>({id:b.id,name:b.name,keys:[]}));
+ for(let frame=start;frame<=end;frame++){const source=Math.min(sourceLength,(frame-start)*sourceFps/fps);applyMineImatorMotion(model,data,source);for(let i=0;i<rig.length;i++){const node=nodes.get(rig[i].id);if(node)tracks[i].keys.push({frame,position:node.position.toArray(),rotation:[node.rotation.x,node.rotation.y,node.rotation.z].map(v=>v*180/Math.PI)});}}
+ return tracks.filter(t=>t.keys.length);
+}
 async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
 export async function compileStory(plan,library,blenderScript,{signal,lecx={},lecxContext=null}={}){
- plan=attachDialogue(validatePlan(plan));const charList=library.list('character'),blockList=library.list('block');
+ plan=attachDialogue(validatePlan(plan));const charList=library.list('character'),blockList=library.list('block'),motionList=library.list('motion');
  const timeline=indexStory(plan);const {default:JSZip}=await import('jszip');const zip=new JSZip();
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[],dialogue:dialogueTracks(plan),environments:[]};
  const actorMap=new Map(),blockMap=new Map();let offset=0;
@@ -119,7 +127,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={},le
      const binary=await glb(model);
      const path='models/'+a.id+'.glb';zip.file(path,binary);
      actor={id:a.id,asset,glb:path,keys:[],bones:[],face:[],semantic:[]};actorMap.set(a.id,actor);out.actors.push(actor);
-     actor._rig=rigIndex(model);
+     actor._rig=rigIndex(model);actor._model=await character(library,asset);
     }finally{disposeAsset(model);}}
    }
    for(const f of (a.face||[]))actor.face.push({frame:offset+Math.round(f.time*duration),controls:f.controls});
@@ -127,7 +135,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={},le
    const dest=a.target?[...a.target]:[...a.position];if(!a.target&&(a.action==='walk'||a.action==='run'))dest[2]-=a.action==='run'?3:1.5;
    actor.keys.push(key(end,dest,a.rotation||[0,0,0]));
    if(a.action==='jump')actor.keys.push(key(offset+Math.floor(duration/2),[(a.position[0]+dest[0])/2,(a.position[1]+dest[1])/2+1,(a.position[2]+dest[2])/2],a.rotation||[0,0,0]));
-   const motion=semanticMotion(a.action,offset,end,plan.fps,a.intensity??1,a.motionProfile||'biped');actor.semantic.push(...motion);const tracks=actor.rig==='lecx'?[]:boneAction(actor._rig,a.action,offset,end);
+   const motion=semanticMotion(a.action,offset,end,plan.fps,a.intensity??1,a.motionProfile||'biped');actor.semantic.push(...motion);let tracks=[];if(actor.rig!=='lecx'){const selected=a.action==='idle'?null:recommendMineImatorMotion(motionList,{action:a.action,character:a.asset});if(selected){try{const data=await library.json(selected);tracks=sampleLibraryMotion(actor._model,data,actor._rig,offset,end,plan.fps);actor.motionSources??=[];actor.motionSources.push({start:offset,end,path:selected});}catch(e){actor.motionWarnings??=[];actor.motionWarnings.push(String(e.message));}}if(!tracks.length)tracks=boneAction(actor._rig,a.action,offset,end);}
    for(const t of tracks){let existing=actor.bones.find(b=>b.id===t.id);if(!existing){existing={id:t.id,name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
   }
   for(const b of shot.blocks){const asset=resolve(blockList,b.asset);let path=blockMap.get(asset);if(!path){const model=await block(library,asset);try{path='models/block_'+blockMap.size+'.glb';zip.file(path,await glb(model));blockMap.set(asset,path);}finally{disposeAsset(model);}}out.blocks.push({id:b.asset+'_'+out.blocks.length,asset:b.asset,glb:path,position:b.position,scale:[1,1,1]});}
@@ -140,7 +148,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={},le
  const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  out.camera=dedupe(out.camera);
  const uniqueFace=keys=>{const m=new Map();for(const k of keys){m.set(k.frame,{frame:k.frame,controls:{...(m.get(k.frame)?.controls||{}),...k.controls}});}return [...m.values()].sort((a,b)=>a.frame-b.frame);};
- for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);a.semantic=mergeMotionTracks(a.semantic);}
+ for(const a of out.actors){delete a._rig;if(a._model){disposeAsset(a._model);delete a._model;}a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);a.semantic=mergeMotionTracks(a.semantic);}
  if(Object.keys(lecx).length){zip.file('rig_mapping.json',JSON.stringify(lecx));if(lecxContext)zip.file('lecx_context.py',lecxContext);else if(Object.values(lecx).some(c=>c.skin_operator))throw Error('Lecx context helper required for skin operator');}zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
  zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
  return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:1},streamFiles:true})};
