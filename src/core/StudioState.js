@@ -39,3 +39,12 @@ export function snapshotCommand(type,nodes,operation){
  const restore=state=>{if(!state)return;for(const s of state){s.o.position.fromArray(s.position);s.o.rotation.set(...s.rotation);s.o.scale.fromArray(s.scale);if(s.keys===null)delete s.o.userData.aiKeys;else s.o.userData.aiKeys=copy(s.keys);s.o.updateMatrixWorld?.(true);}};
  return {type,execute:async()=>{if(after){restore(after);return result;}before=capture();result=await operation();after=capture();return result;},undo:async()=>restore(before)};
 }
+
+// Reversible scene insertion adapter. Only objects created by this operation
+// are removed; unrelated scene changes are never replaced by a full snapshot.
+export function sceneInsertionCommand(type,root,registry,operation){
+ let additions=null,result;
+ const remove=()=>{if(!additions)return;for(const {node,entries} of additions){node.removeFromParent();for(const [key,value] of entries)if(registry.get(key)===value)registry.delete(key);}};
+ return {type,execute:async()=>{if(additions){for(const {node,entries} of additions){root.add(node);for(const [key,value] of entries)registry.set(key,value);}return result;}
+ const before=new Set(root.children),oldKeys=new Set(registry.keys());try{result=await operation();additions=root.children.filter(node=>!before.has(node)).map(node=>({node,entries:[...registry].filter(([key,value])=>!oldKeys.has(key)&&value===node)}));return result;}catch(error){for(const node of [...root.children])if(!before.has(node))node.removeFromParent();for(const key of [...registry.keys()])if(!oldKeys.has(key))registry.delete(key);throw error;}},undo:remove};
+}
