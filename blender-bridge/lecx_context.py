@@ -27,7 +27,7 @@ def apply_lecx_operator(armature, operator_id, bone_name=None, properties=None):
         bpy.context.view_layer.objects.active = armature
         with bpy.context.temp_override(window=window, area=area, region=region,
                                        active_object=armature, object=armature):
-            bpy.ops.object.mode_set(mode='POSE')
+            # Lecx activates from armature selection; do not force Pose Mode.
             if bone_name:
                 bone = armature.data.bones.get(bone_name)
                 if bone is None:
