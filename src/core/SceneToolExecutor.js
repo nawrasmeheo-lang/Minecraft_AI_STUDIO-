@@ -1,0 +1,32 @@
+const vector=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
+const id=v=>typeof v==='string'&&/^[\w.-]{1,64}$/.test(v);
+const tools={
+ create_block:{type:'object',properties:{asset:{type:'string'},position:{type:'array',items:{type:'number'}},id:{type:'string'}},required:['asset','position','id']},
+ clone_axis:{type:'object',properties:{source:{type:'string'},axis:{type:'string',enum:['x','y','z']},count:{type:'integer'},step:{type:'number'}},required:['source','axis','count','step']},
+ move_character:{type:'object',properties:{actor:{type:'string'},position:{type:'array',items:{type:'number'}},frame:{type:'integer'}},required:['actor','position','frame']},
+ rotate_character:{type:'object',properties:{actor:{type:'string'},rotation:{type:'array',items:{type:'number'}},frame:{type:'integer'}},required:['actor','rotation','frame']}
+};
+export const sceneToolDeclarations=Object.entries(tools).map(([name,parameters])=>({name,description:name.replaceAll('_',' '),parameters}));
+export class SceneToolExecutor{
+ constructor(adapter,{limit=1000}={}){this.adapter=adapter;this.limit=limit;this.used=0;}
+ async execute(name,args){
+  if(!tools[name]||!args||typeof args!=='object')throw Error('Unknown scene tool');
+  if(name==='create_block'){if(!id(args.id)||!id(args.asset)||!vector(args.position))throw Error('Invalid block');this.reserve(1);await this.adapter.createBlock(args);return {id:args.id};}
+  if(name==='clone_axis'){if(!id(args.source)||!['x','y','z'].includes(args.axis)||!Number.isInteger(args.count)||args.count<1||args.count>256||!Number.isFinite(args.step)||Math.abs(args.step)>128)throw Error('Invalid clone');this.reserve(args.count);await this.adapter.cloneAxis(args);return {count:args.count};}
+  if(!id(args.actor)||!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid actor or frame');
+  if(name==='move_character'){if(!vector(args.position))throw Error('Invalid position');await this.adapter.moveCharacter(args);}
+  if(name==='rotate_character'){if(!vector(args.rotation))throw Error('Invalid rotation');await this.adapter.rotateCharacter(args);}
+  return {actor:args.actor,frame:args.frame};
+ }
+ reserve(n){if(this.used+n>this.limit)throw Error('Scene operation limit');this.used+=n;}
+}
+export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal}){
+ const url=new URL(endpoint);if(url.protocol!=='https:')throw Error('HTTPS required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0;
+ for(let turn=0;turn<20;turn++){
+  const response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:messages,tools:[{functionDeclarations:sceneToolDeclarations}]}),signal});if(!response.ok)throw Error('Gemini HTTP '+response.status);
+  const data=await response.json(),parts=data.candidates?.[0]?.content?.parts||[];messages.push({role:'model',parts});const results=[];
+  for(const part of parts){const call=part.functionCall;if(!call)continue;if(++calls>100)throw Error('Tool call limit');try{results.push({functionResponse:{name:call.name,response:{result:await executor.execute(call.name,call.args)}}});}catch(e){results.push({functionResponse:{name:call.name,response:{error:e.message}}});}}
+  if(!results.length)return parts.map(p=>p.text||'').join('');messages.push({role:'user',parts:results});
+ }
+ throw Error('Tool turn limit');
+}
