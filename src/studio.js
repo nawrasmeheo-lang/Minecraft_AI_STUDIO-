@@ -1,3 +1,4 @@
+import {installEditor} from './core/EditorExtras.js';
 import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand,sceneInsertionCommand} from './core/StudioState.js';
 import {observeActor,solveCCD} from './core/CharacterControlTools.js';
 import {SceneToolExecutor,runGeminiTools} from './core/SceneToolExecutor.js';
@@ -62,6 +63,7 @@ function selectViewportObject(event){if(!renderer)return;const rect=renderer.dom
 let workspace=null;let pointerStart=null;renderer?.domElement.addEventListener('pointerdown',e=>{pointerStart=[e.clientX,e.clientY];});renderer?.domElement.addEventListener('pointerup',e=>{if(!workspace?.dragging&&pointerStart&&Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])<4)selectViewportObject(e);pointerStart=null;});
 if(renderer&&controls)workspace=mountWorkspace({host:$('#app'),scene,camera,renderer,orbit:controls,store:projectStore,bus:commandBus,draw:()=>window.draw(),select:selectViewportObject,getSelected:()=>selectedObject,refresh:refreshEditor});
 $('#apply-transform').onclick=async()=>{if(!selectedObject)return;try{const fields=['x','y','z'].map(axis=>$('#edit-'+axis));if(fields.some(field=>field.value.trim()===''))throw Error('أدخل جميع الإحداثيات');const position=fields.map(field=>Number(field.value));if(!root.getObjectByProperty('uuid',selectedObject.uuid))throw Error('العنصر المحدد لم يعد في المشهد');await commandBus.execute(new SetTransformCommand(selectedObject.uuid,{position}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
+const editorExtras=installEditor({root,scene,host:$('#app'),camera,orbit:controls,workspace,bus:commandBus,draw:()=>window.draw(),refresh:refreshEditor,frame:()=>frame});
 const undoButton=document.createElement('button');undoButton.textContent='تراجع';undoButton.onclick=()=>commandBus.undo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
 const redoButton=document.createElement('button');redoButton.textContent='إعادة';redoButton.onclick=()=>commandBus.redo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
 $('#stop').after(undoButton,redoButton);
