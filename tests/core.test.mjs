@@ -58,3 +58,8 @@ test('long text segmentation preserves ordered content',()=>{
  const chunks=splitStoryText(text,128);
  assert.ok(chunks.length>1);assert.ok(chunks.every(c=>c.length<=128));assert.equal(chunks.join(' '),text);
 });
+
+import {scanPageSize,createTextureBudget,performanceReport} from '../src/core/Performance.js';
+test('low-memory scan pages are bounded',()=>{assert.equal(scanPageSize(100),32);assert.equal(scanPageSize(2),2);assert.throws(()=>scanPageSize(0));});
+test('texture budget evicts least recently used entries and disposes them',()=>{let disposed=0;const texture=()=>({image:{width:2,height:2},dispose(){disposed++;}});const b=createTextureBudget({maxEntries:2,maxBytes:32});b.add('a',texture());b.add('b',texture());b.touch('a');b.add('c',texture());assert.equal(b.has('b'),false);assert.equal(b.bytes,32);b.clear();assert.equal(disposed,3);assert.equal(b.bytes,0);});
+test('frame timing report calculates p95',()=>{assert.equal(performanceReport([1,2,3,4]).p95,4);assert.throws(()=>performanceReport([]));});
