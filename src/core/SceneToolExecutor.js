@@ -3,6 +3,12 @@ const vector=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const id=v=>typeof v==='string'&&/^[\w.-]{1,64}$/.test(v);
 const xyz={type:'array',items:{type:'number'}};
 const tools={
+ get_timeline_state:{type:'object',properties:{},required:[]},
+ get_scene_summary:{type:'object',properties:{},required:[]},
+ inspect_object:{type:'object',properties:{id:{type:'string'}},required:['id']},
+ get_world_position:{type:'object',properties:{id:{type:'string'}},required:['id']},
+ get_character_direction:{type:'object',properties:{id:{type:'string'}},required:['id']},
+ find_object:{type:'object',properties:{query:{type:'string'}},required:['query']},
  create_world_block:{type:'object',properties:{position:xyz,size:xyz,color:{type:'string'}},required:['position']},
  create_camera:{type:'object',properties:{position:xyz,target:xyz,fov:{type:'number'}},required:['position']},
  move_camera:{type:'object',properties:{id:{type:'string'},position:xyz,target:xyz,frame:{type:'integer'}},required:['id','position','frame']},
@@ -17,6 +23,7 @@ export class SceneToolExecutor{
  constructor(adapter,{limit=1000}={}){this.adapter=adapter;this.limit=limit;this.used=0;}
  async execute(name,args){
   if(!tools[name]||!args||typeof args!=='object')throw Error('Unknown scene tool');
+  if(['get_timeline_state','get_scene_summary','inspect_object','get_world_position','get_character_direction','find_object'].includes(name)){if(Object.keys(args).some(k=>!tools[name].required.includes(k))||tools[name].required.some(k=>typeof args[k]!=='string'||!args[k]))throw Error('Invalid observation');return this.adapter[name](args);}
   if(name==='create_world_block'){if(!vector(args.position)||(args.size&&!vector(args.size)))throw Error('Invalid block');this.reserve(1);return this.adapter[name](args);}
   if(name==='create_camera'){if(!vector(args.position)||(args.target&&!vector(args.target)))throw Error('Invalid camera');this.reserve(1);return this.adapter[name](args);}
   if(name==='move_camera'){if(typeof args.id!=='string'||!vector(args.position)||(args.target&&!vector(args.target))||!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid camera move');return this.adapter[name](args);}
