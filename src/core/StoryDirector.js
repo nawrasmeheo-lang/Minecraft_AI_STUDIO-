@@ -39,11 +39,22 @@ export function sliceStory(plan,first,last){
  const index=indexStory(plan);if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last>index.shots.length||first>=last)throw Error('Invalid shot range');
  return {...plan,shots:plan.shots.slice(first,last)};
 }
-export function createStoryWorkspace(plan){
+export function createStoryWorkspace(plan,{historyLimit=20}={}){
+ if(!Number.isInteger(historyLimit)||historyLimit<0||historyLimit>50)throw Error('Invalid history limit');
  let current=structuredClone(validatePlan(plan)),undo=[],redo=[];
- const snapshot=()=>structuredClone(current);
- const edit=fn=>{const next=snapshot();fn(next);validatePlan(next);undo.push(snapshot());if(undo.length>50)undo.shift();current=next;redo=[];return snapshot();};
- return {read:snapshot,replaceShot:(i,shot)=>edit(p=>{if(!Number.isInteger(i)||i<0||i>=p.shots.length)throw Error('Invalid shot');p.shots[i]=structuredClone(shot);}),moveShot:(from,to)=>edit(p=>{if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=p.shots.length||to>=p.shots.length)throw Error('Invalid shot');const [shot]=p.shots.splice(from,1);p.shots.splice(to,0,shot);}),undo:()=>{if(undo.length){redo.push(snapshot());current=undo.pop();}return snapshot();},redo:()=>{if(redo.length){undo.push(snapshot());current=redo.pop();}return snapshot();}};
+ const clone=structuredClone,read=()=>clone(current);
+ const check=i=>{if(!Number.isInteger(i)||i<0||i>=current.shots.length)throw Error('Invalid shot');};
+ const save=(stack,value)=>{if(historyLimit){stack.push(clone(value));if(stack.length>historyLimit)stack.shift();}};
+ const edit=fn=>{const next=read();fn(next);validatePlan(next);save(undo,current);current=next;redo=[];return read();};
+ return {read,index:()=>indexStory(current),canUndo:()=>!!undo.length,canRedo:()=>!!redo.length,
+ replaceShot:(i,shot)=>{check(i);return edit(p=>{p.shots[i]=clone(shot);});},
+ insertShot:(i,shot)=>{if(!Number.isInteger(i)||i<0||i>current.shots.length)throw Error('Invalid insertion');return edit(p=>p.shots.splice(i,0,clone(shot)));},
+ removeShot:i=>{check(i);return edit(p=>p.shots.splice(i,1));},
+ duplicateShot:i=>{check(i);return edit(p=>p.shots.splice(i+1,0,clone(p.shots[i])));},
+ moveShot:(from,to)=>{check(from);check(to);return edit(p=>{const [shot]=p.shots.splice(from,1);p.shots.splice(to,0,shot);});},
+ undo:()=>{if(undo.length){save(redo,current);current=undo.pop();}return read();},
+ redo:()=>{if(redo.length){save(undo,current);current=redo.pop();}return read();}
+ };
 }
 export function splitStoryText(text,maxChars=12000){
  if(typeof text!=='string'||!text.trim()||!Number.isInteger(maxChars)||maxChars<128||maxChars>12000)throw Error('Invalid story text or chunk size');
