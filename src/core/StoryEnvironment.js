@@ -5,7 +5,7 @@ export function environmentFor(input){
  if(!Array.isArray(origin)||origin.length!==3||origin.some(n=>!Number.isFinite(n)||Math.abs(n)>100000))throw Error('Invalid environment origin');
  if(!Number.isInteger(size)||size<4||size>64||!Number.isInteger(seed)||seed<0||seed>2147483647)throw Error('Invalid environment size or seed');
  const custom=input.custom??'';if(typeof custom!=='string'||custom.length>120||(input.type==='custom'&&!custom.trim()))throw Error('Invalid custom environment');
- return {type:input.type,origin:[...origin],size,seed,custom};
+ if(input.useLibrary!==undefined&&typeof input.useLibrary!=='boolean')throw Error('Invalid library option');return {type:input.type,origin:[...origin],size,seed,custom,useLibrary:input.useLibrary??false};
 }
 function noise(x,z,seed){let n=Math.imul(x,374761393)+Math.imul(z,668265263)+Math.imul(seed,144269);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
 export function environmentLayout(input){
