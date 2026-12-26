@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseArabicStory,compileArabicStory,gaitRotation} from '../src/core/OfflineMinutePlanner.js';
+import {planOfflineWorld,applyOfflineWorld} from '../src/core/OfflineWorldBuilder.js';
+test('offline context follows named actor and recognizes punctuation idle',()=>{
+ const actors=[{id:'a',name:'البطل',position:[0,0,0],bones:[{id:'leg',name:'Left Leg'}]},{id:'b',name:'الحارس',position:[0,0,0],bones:[]}];
+ const result=compileArabicStory('البطل يمشي. الحارس يركض. ثم يقف.',actors);
+ assert.ok(result.motion.bones.find(t=>t.id==='b').keys.some(k=>k.position?.[0]>0));
+ assert.equal(parseArabicStory('يقف.').events[0].action,'idle');
+ assert.equal(parseArabicStory('يقفز.').events.some(e=>e.action==='idle'),false);
+});
+test('gait alternates limbs and excludes IK controls',()=>{
+ assert.ok(gaitRotation('leg',1,Math.PI/2)[0]>0);
+ assert.ok(gaitRotation('leg',-1,Math.PI/2)[0]<0);
+ const actor={id:'a',name:'البطل',position:[0,0,0],bones:[{id:'ik',name:'L Arm IK'},{id:'leg',name:'Left Leg'}]};
+ const result=compileArabicStory('البطل يمشي.',[actor]);
+ assert.equal(result.motion.bones.some(t=>t.id==='ik'),false);
+ assert.ok(result.motion.bones.find(t=>t.id==='leg').keys.length>5);
+});
+test('offline builder respects bounds, color and explicit confirmation',async()=>{
+ const plan=planOfflineWorld('ابن عدد 3 مكعبات حمراء حجم 2x3x4 يمين تباعد 5');
+ assert.equal(plan.blocks.length,3);assert.deepEqual(plan.blocks[2].position,[10,0,0]);assert.equal(plan.blocks[0].color,'#b83b3b');
+ let calls=0;const tools={create_world_block:async()=>({id:String(++calls)})};
+ assert.equal((await applyOfflineWorld(plan,tools)).cancelled,true);
+ assert.equal(calls,0);assert.equal((await applyOfflineWorld(plan,tools,{confirm:async()=>true})).created,3);
+ assert.throws(()=>planOfflineWorld('ابن عدد 101 مكعب'),/100/);
+ await assert.rejects(()=>applyOfflineWorld(planOfflineWorld('ابن قلعة'),tools,{confirm:async()=>true}),/المبنى المعقد/);
+});
