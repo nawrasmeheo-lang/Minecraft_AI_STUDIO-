@@ -44,7 +44,7 @@ function boneAction(rig,action,start,end){
   if(axis<0)continue;
   const keys=[];const period=action==='run'?8:action==='wave'?12:16;
   for(let f=start;f<=end;f+=period/2){const r=[0,0,0];r[axis]=keys.length%2?amp:-amp;keys.push(key(Math.round(f),[0,0,0],r));}
-  if(keys.length)tracks.push({name:b.name,keys});
+  if(keys.length)tracks.push({id:b.id,name:b.name,keys});
  }
  return tracks;
 }
@@ -75,7 +75,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
    actor.keys.push(key(end,dest));
    if(a.action==='jump')actor.keys.push(key(offset+Math.floor(duration/2),[a.position[0],a.position[1]+1,a.position[2]]));
    const tracks=boneAction(actor._rig,a.action,offset,end);
-   for(const t of tracks){let existing=actor.bones.find(b=>b.name===t.name);if(!existing){existing={name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
+   for(const t of tracks){let existing=actor.bones.find(b=>b.id===t.id);if(!existing){existing={id:t.id,name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
   }
   for(const b of shot.blocks){const asset=resolve(blockList,b.asset);let path=blockMap.get(asset);if(!path){const model=await block(library,asset);try{path='models/block_'+blockMap.size+'.glb';zip.file(path,await glb(model));blockMap.set(asset,path);}finally{disposeAsset(model);}}out.blocks.push({id:b.asset+'_'+out.blocks.length,asset:b.asset,glb:path,position:b.position,scale:[1,1,1]});}
   for(const c of shot.camera)out.camera.push(key(offset+Math.round(c.time*duration),c.position,c.rotation));
