@@ -1,0 +1,14 @@
+import {normalizeTrack,evaluateTrack} from './AnimationKernel.js';
+export function mountGraphEditor(host,{getTrack,setTrack,getFrame}){
+ const canvas=document.createElement('canvas'),channel=document.createElement('select'),reset=document.createElement('button');reset.textContent='إعادة العرض';host.append(channel,reset,canvas);canvas.style.width='100%';canvas.style.height='220px';canvas.tabIndex=0;
+ let track=null,axis=0,zoom=8,pan=0,drag=null;const ctx=canvas.getContext('2d');
+ function fit(){if(!track?.keys.length)return;pan=track.keys[0].frame;zoom=Math.max(1,(canvas.clientWidth-40)/Math.max(1,track.keys.at(-1).frame-pan));draw();}
+ function point(frame,value){return [30+(frame-pan)*zoom,canvas.clientHeight/2-value*20];}
+ function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);ctx.clearRect(0,0,w,h);ctx.strokeStyle='#888';ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();if(!track)return;ctx.strokeStyle='#55aaff';ctx.beginPath();for(let x=30;x<w;x++){const v=evaluateTrack(track,pan+(x-30)/zoom)?.[axis];if(v===undefined)continue;const [,y]=point(0,v);if(x===30)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();for(const k of track.keys){const [x,y]=point(k.frame,k.value[axis]);ctx.fillStyle='#ffcc66';ctx.fillRect(x-4,y-4,8,8);}const [x]=point(getFrame(),0);ctx.strokeStyle='#ff5555';ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+ function refresh(){const raw=getTrack();track=raw?normalizeTrack(raw):null;channel.replaceChildren();if(track?.keys.length)for(let i=0;i<track.keys[0].value.length;i++){const o=document.createElement('option');o.value=i;o.textContent=['X','Y','Z','W'][i]||String(i);channel.append(o);}axis=Math.min(axis,Math.max(0,(track?.keys[0]?.value.length||1)-1));channel.value=String(axis);draw();}
+ channel.onchange=()=>{axis=Number(channel.value);draw();};reset.onclick=fit;
+ canvas.onwheel=e=>{e.preventDefault();if(e.shiftKey)pan+=e.deltaY/zoom;else zoom=Math.max(.1,Math.min(100,zoom*Math.exp(-e.deltaY*.002)));draw();};
+ canvas.onpointerdown=e=>{if(!track)return;const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;let index=-1,best=100;track.keys.forEach((k,i)=>{const [a,b]=point(k.frame,k.value[axis]);const d=(a-x)**2+(b-y)**2;if(d<best){best=d;index=i;}});if(index<0)return;drag={index,rect};canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointermove=e=>{if(!drag)return;const value=(canvas.clientHeight/2-(e.clientY-drag.rect.top))/20;track.keys[drag.index].value[axis]=value;draw();};
+ canvas.onpointerup=async()=>{if(!drag)return;drag=null;await setTrack(track);draw();};new ResizeObserver(draw).observe(canvas);refresh();return {refresh,draw,dispose(){canvas.remove();channel.remove();reset.remove();}};
+}
