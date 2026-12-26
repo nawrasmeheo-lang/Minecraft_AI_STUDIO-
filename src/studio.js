@@ -60,9 +60,19 @@ skinInput.onchange=async()=>{
   try{texture=await new THREE.TextureLoader().loadAsync(url);}finally{URL.revokeObjectURL(url);}
   if(![64,128,256,512].includes(texture.image.width)||texture.image.width!==texture.image.height)throw Error('Expected square 64, 128, 256 or 512 PNG');
   texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=true;texture.needsUpdate=true;
-  const changes=[];actor.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;const next=[].concat(old).map(m=>{const copy=m.clone();copy.map=texture;copy.needsUpdate=true;return copy;});changes.push({o,old,next:Array.isArray(old)?next:next[0]});});
-  if(!changes.length)throw Error('Character has no mesh materials');
-  for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))m.dispose();}
+  // Stage every cloned material before touching the live actor.
+  const changes=[],clones=[];
+  try{
+   actor.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;
+    const next=[].concat(old).map(m=>{const copy=m.clone();clones.push(copy);copy.map=texture;copy.needsUpdate=true;return copy;});
+    changes.push({o,old,next:Array.isArray(old)?next:next[0]});
+   });
+   if(!changes.length)throw Error('Character has no mesh materials');
+  }catch(error){for(const m of clones)m.dispose();throw error;}
+  if(assetRoot!==actor||!root.children.includes(actor)){for(const m of clones)m.dispose();throw Error('Selected character changed during skin loading');}
+  const oldMaterials=new Set();
+  for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))oldMaterials.add(m);}
+  for(const m of oldMaterials)m.dispose();
   if(actor.userData.customSkinTexture)actor.userData.customSkinTexture.dispose();actor.userData.customSkinTexture=texture;texture=null;
   window.draw();status('#viewport-status','Skin applied to selected preview; UV layout must match model.');
  }catch(e){texture?.dispose();status('#viewport-status',e);}finally{skinInput.value='';}
