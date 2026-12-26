@@ -1,3 +1,4 @@
+import {attachmentCommand,verifiedRig} from './core/AnimationKernel.js';
 import {installEditor} from './core/EditorExtras.js';
 import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand,sceneInsertionCommand} from './core/StudioState.js';
 import {observeActor,solveCCD} from './core/CharacterControlTools.js';
@@ -64,6 +65,18 @@ let workspace=null;let pointerStart=null;renderer?.domElement.addEventListener('
 if(renderer&&controls)workspace=mountWorkspace({host:$('#app'),scene,camera,renderer,orbit:controls,store:projectStore,bus:commandBus,draw:()=>window.draw(),select:selectViewportObject,getSelected:()=>selectedObject,refresh:refreshEditor});
 $('#apply-transform').onclick=async()=>{if(!selectedObject)return;try{const fields=['x','y','z'].map(axis=>$('#edit-'+axis));if(fields.some(field=>field.value.trim()===''))throw Error('أدخل جميع الإحداثيات');const position=fields.map(field=>Number(field.value));if(!root.getObjectByProperty('uuid',selectedObject.uuid))throw Error('العنصر المحدد لم يعد في المشهد');await commandBus.execute(new SetTransformCommand(selectedObject.uuid,{position}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
 const editorExtras=installEditor({root,scene,host:$('#app'),camera,orbit:controls,workspace,bus:commandBus,draw:()=>window.draw(),refresh:refreshEditor,frame:()=>frame,setViewportCamera,onSelect:o=>{selectedObject=o;status('#selected-object',o?.name||o?.uuid||'');}});
+
+// Explicit parent selection avoids guessing Lecx bone or socket names.
+let attachmentParent=null;
+const markParent=document.createElement('button');markParent.textContent='تحديد أب المرفق';
+markParent.onclick=()=>{attachmentParent=selectedObject;status('#viewport-status',attachmentParent?'أب المرفق: '+(attachmentParent.name||attachmentParent.uuid):'اختر أب المرفق أولاً');};
+const attachButton=document.createElement('button');attachButton.textContent='إرفاق مع حفظ التحويل';
+attachButton.onclick=async()=>{try{if(!selectedObject||!attachmentParent)throw Error('حدد الأب ثم العنصر');await commandBus.execute(attachmentCommand(selectedObject,attachmentParent,{keepWorld:true}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
+const detachButton=document.createElement('button');detachButton.textContent='فصل مع حفظ التحويل';
+detachButton.onclick=async()=>{try{if(!selectedObject)throw Error('اختر العنصر');await commandBus.execute(attachmentCommand(selectedObject,root,{keepWorld:true}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
+document.querySelector('.studio>aside:last-of-type').append(markParent,attachButton,detachButton);
+// Lecx semantic controls are exposed only after explicit versioned metadata validation.
+projectStore.loadRigMetadata=(actor,metadata)=>verifiedRig(actor,metadata);
 const undoButton=document.createElement('button');undoButton.textContent='تراجع';undoButton.onclick=()=>commandBus.undo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
 const redoButton=document.createElement('button');redoButton.textContent='إعادة';redoButton.onclick=()=>commandBus.redo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
 $('#stop').after(undoButton,redoButton);
