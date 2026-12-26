@@ -128,12 +128,30 @@ def main():
                 armatures=[o for o in imported if o.type=='ARMATURE']
                 if len(armatures)!=1: raise ValueError('Expected exactly one Lecx armature')
                 pose_rig=armatures[0]
+                skin_nodes=rig_config[actor['id']].get('skin_nodes')
+                if skin_nodes:
+                    addon_path=rig_config[actor['id']].get('addon')
+                    if not addon_path or not os.path.isfile(addon_path):
+                        raise ValueError('Explicit Lecx addon path required for skin replacement')
+                    import importlib.util
+                    spec=importlib.util.spec_from_file_location('mc_lecx_skin_bridge',addon_path)
+                    addon=importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(addon)
+                    pose_rig.select_set(True)
+                    bpy.context.view_layer.objects.active=pose_rig
+                    previous_nodes=getattr(scene,'lm_skin_nodes',None)
+                    if previous_nodes is None: raise ValueError('Lecx addon must be registered')
+                    try:
+                        scene.lm_target_rig=pose_rig
+                        scene.lm_skin_nodes=json.dumps(skin_nodes)
+                        result=addon.POSELIB_OT_apply_skin.execute(addon.POSELIB_OT_apply_skin(),bpy.context)
+                        if 'FINISHED' not in result: raise ValueError('Lecx skin replacement failed')
+                    finally:
+                        scene.lm_skin_nodes=previous_nodes
                 # Explicit operator configuration only: never guess or replace Lecx's skin mechanism.
                 skin_cfg=rig_config[actor['id']].get('skin_operator')
                 if skin_cfg:
                     from lecx_context import apply_lecx_operator
-                    import inspect
-                    import os
                     skin_path=skin_cfg.get('path')
                     if not isinstance(skin_path,str) or not os.path.isfile(skin_path):
                         raise ValueError('Configured Lecx skin path is missing')
