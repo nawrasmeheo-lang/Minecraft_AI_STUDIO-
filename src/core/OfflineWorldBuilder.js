@@ -7,7 +7,7 @@ export function planOfflineWorld(text){
  const size=sizeMatch?sizeMatch.slice(1).map(Number):[2,2,2];if(!size.every(x=>finite(x)&&x>0))throw Error('أبعاد غير صالحة');
  const countMatch=n.match(/(?:عدد|كرر)\s*(\d+)/),count=countMatch?Number(countMatch[1]):1;if(count<1||count>100)throw Error('عدد القطع يتجاوز 100');
  const stepMatch=n.match(/(?:تباعد|مسافه)\s*(\d+(?:\.\d+)?)/),step=stepMatch?Number(stepMatch[1]):size[0];if(!finite(step)||step<0)throw Error('تباعد غير صالح');
- const colors=[['احمر','#b83b3b'],['ازرق','#3978b8'],['اخضر','#4c8b4c'],['اسود','#252525'],['ابيض','#eeeeee'],['بني','#79563a']];const color=colors.find(([word])=>new RegExp(word+'(?:[اوي]|ين)?(?:ات)?').test(n))?.[1]||'#8b6a46';
+ const colors=[['(?:احمر|حمر)','#b83b3b'],['(?:ازرق|زرق)','#3978b8'],['(?:اخضر|خضر)','#4c8b4c'],['اسود','#252525'],['ابيض','#eeeeee'],['بني','#79563a']];const color=colors.find(([word])=>new RegExp(word+'(?:[اوي]|ين)?(?:ات)?').test(n))?.[1]||'#8b6a46';
  const axis=/يسار|يمين/.test(n)?0:/فوق|اعلى/.test(n)?1:2;const sign=/يسار|خلف/.test(n)?-1:1;
  const blocks=[];for(let i=0;i<count;i++){const position=[0,0,0];position[axis]=i*step*sign;blocks.push({position,size:[...size],color});}
  return {blocks,assumptions:sizeMatch?[]:['لم تحدد الأبعاد؛ استخدمت 2×2×2'],unsupported:/جزيره|مدينه|قلعه|قصر|حصان|شخصيه|سفينه|منزل|بيت|شجره|جبل|نهر|بحر/.test(n)?['المبنى المعقد يحتاج مخططاً وأصولاً؛ لم أعتبره منجزاً']:[]};
