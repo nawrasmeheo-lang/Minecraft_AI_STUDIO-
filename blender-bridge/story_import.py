@@ -47,22 +47,27 @@ def apply_face(actor, rig, mapping, imported):
                     print('FACE unsupported target:', kind)
 
 def apply_part_animation(actor, imported):
-    # Mine-imator GLB models use object groups, not necessarily armatures.
+    # GLTFExporter preserves Three.js userData as glTF extras.
+    # Match the complete model path, not Blender's auto-renamed display name.
+    index = {}
+    for obj in imported:
+        part_id = obj.get('modelId')
+        if isinstance(part_id, str):
+            index.setdefault(part_id, []).append(obj)
     for track in actor.get('bones', []):
-        name=track.get('name')
-        matches=[o for o in imported if o.name==name]
-        if not matches:
-            matches=[o for o in imported if o.name.rsplit('.',1)[0]==name and o.name.rsplit('.',1)[-1].isdigit()]
-        if len(matches)!=1:
-            print('PART unresolved or ambiguous:', actor['id'], name)
-            continue
-        obj=matches[0]
-        obj.rotation_mode='XYZ'
-        rest=obj.rotation_euler.copy()
-        for key in track.get('keys',[]):
-            delta=key.get('rotation',[0,0,0])
-            obj.rotation_euler=[rest[i]+math.radians(delta[i]) for i in range(3)]
-            obj.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+        part_id = track.get('id')
+        if part_id is None:
+            continue  # legacy tracks remain eligible for armature fallback
+        matches = index.get(part_id, [])
+        if len(matches) != 1:
+            raise ValueError('Mine-imator part missing or ambiguous: ' + str(part_id))
+        obj = matches[0]
+        obj.rotation_mode = 'XYZ'
+        rest = obj.rotation_euler.copy()
+        for key in track.get('keys', []):
+            delta = key.get('rotation', [0, 0, 0])
+            obj.rotation_euler = [rest[i] + math.radians(delta[i]) for i in range(3)]
+            obj.keyframe_insert(data_path='rotation_euler', frame=key['frame'])
 
 def append_lecx(actor_id, config, collection):
     """Append an explicitly inspected collection without modifying the source blend."""
@@ -167,10 +172,10 @@ def main():
                 rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
                 rig.keyframe_insert(data_path='location',frame=key['frame'])
                 rig.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
-            if rig.type!='ARMATURE':
-                apply_part_animation(actor, imported)
+            apply_part_animation(actor, imported)
             if rig.type=='ARMATURE':
                 for track in actor.get('bones',[]):
+                    if track.get('id') is not None: continue
                     bone=rig.pose.bones.get(track['name'])
                     if not bone: continue
                     bone.rotation_mode='XYZ'
