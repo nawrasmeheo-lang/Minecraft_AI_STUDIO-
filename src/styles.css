@@ -11,3 +11,11 @@
 .asset-workbench button{margin:0}
 .asset-workbench pre{max-height:120px;overflow:auto}
 @media(max-width:700px){.workbench-host{top:48px;width:100%;bottom:0}}
+
+#app{position:relative;overflow:hidden}
+#app>canvas{position:absolute;inset:0;z-index:0}
+.workbench-host{z-index:20}
+#viewport-status{z-index:2}
+.asset-workbench select,.asset-workbench input,.asset-workbench button{min-height:32px}
+.asset-workbench .asset-preview canvas{width:100%;height:100%;display:block}
+.timeline h2{margin:8px 0}
