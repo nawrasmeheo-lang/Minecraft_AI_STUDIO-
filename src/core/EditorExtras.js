@@ -41,3 +41,16 @@ export function chunkWorld(world,size=32){
  for(const chunk of groups.values()){world.add(chunk);chunk.frustumCulled=true;}
  world.userData.chunkCount=groups.size;return groups.size;
 }
+
+// Batch only direct, static meshes sharing exact geometry and material. Preserve source
+// names in instance metadata; leave unique or animated meshes untouched.
+export function optimizeInstances(world){
+ const batches=new Map();let saved=0;
+ world.traverse(parent=>{const groups=new Map();for(const o of [...parent.children]){
+  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.geometry||!o.material||o.children.length||Object.keys(o.userData).length||o.morphTargetInfluences)continue;
+  const key=o.geometry.uuid+':'+[].concat(o.material).map(m=>m.uuid).join(',');
+  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
+ }
+ for(const group of groups.values()){if(group.length<2)continue;const first=group[0],mesh=new THREE.InstancedMesh(first.geometry,first.material,group.length);mesh.name='Shared block instances';mesh.userData.instanceNames=group.map(o=>o.name);mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;group.forEach((o,i)=>{o.updateMatrix();mesh.setMatrixAt(i,o.matrix);parent.remove(o);});mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();parent.add(mesh);saved+=group.length-1;batches.set(mesh.uuid,group.length);}
+ });world.userData.instancedDrawCallsSaved=saved;return saved;
+}
