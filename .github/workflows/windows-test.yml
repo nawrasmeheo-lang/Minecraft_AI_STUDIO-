@@ -21,6 +21,8 @@ jobs:
         run: node --test tests/*.test.mjs
       - name: Build frontend
         run: npm run build
+      - name: Generate required Windows icon
+        run: python scripts/generate_windows_icon.py
       - name: Build Windows application
         run: npx tauri build
       - name: Upload installers
