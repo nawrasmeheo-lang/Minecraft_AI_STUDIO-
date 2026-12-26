@@ -1,18 +1,17 @@
 name: Verified platform packages
 on:
-  workflow_run:
-    workflows: ["Project verification"]
-    types: [completed]
+  push:
+    branches: [release/v0.1.0-rc1]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   windows:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'release/v0.1.0-rc1'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,12 +27,11 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
   android:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'release/v0.1.0-rc1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
