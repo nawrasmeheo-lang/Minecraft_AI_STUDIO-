@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {yieldToUI} from './Performance.js';
 import {compactCatalog} from './DirectorAssets.js';
 import {environmentFor} from './StoryEnvironment.js';
+import {environmentLayout} from './StoryEnvironment.js';
 import {generateChapters} from './LongStory.js';
 import {semanticMotion,mergeMotionTracks} from './CharacterMotion.js';
 import {attachDialogue,dialogueTracks} from './StoryDialogue.js';
@@ -12,7 +13,7 @@ const vec=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
 const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const key=(frame,position,rotation=[0,0,0])=>({frame,position,rotation});
-const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"face":[{"time":0,"controls":{"blink":0,"smile":0}}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Face controls blink,smile,mouthOpen,browRaise values 0..1. Actor optional target [x,y,z], rotation [x,y,z], motionProfile biped/quadruped, intensity 0..2. Dialogue [{actor,text,start,end}] per shot. Environment per shot {type:beach|ocean|city|forest|cave|plains|custom,origin:[x,y,z],size:4..64,seed:integer,custom?:string}. Change environment when the story changes location. Lecx asset name lecx when configured. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
+const SYSTEM='You are a Minecraft story director. Return ONLY JSON: {"fps":24,"shots":[{"seconds":4,"actors":[{"id":"hero","asset":"alex","position":[0,0,0],"action":"walk"}],"face":[{"time":0,"controls":{"blink":0,"smile":0}}],"camera":[{"time":0,"position":[4,3,6],"rotation":[-10,30,0]}],"blocks":[{"asset":"grass_block","position":[0,-1,0]}]}]}. Use only asset names from catalog. Actions idle,walk,run,jump,wave. Reuse actor IDs across shots. Positions XYZ in meters, rotations degrees XYZ. Face controls blink,smile,mouthOpen,browRaise values 0..1. Actor optional target [x,y,z], rotation [x,y,z], motionProfile biped/quadruped, intensity 0..2. Dialogue [{actor,text,start,end}] per shot. Environment per shot {type:beach|ocean|city|forest|cave|plains|custom,origin:[x,y,z],size:4..64,seed:integer,custom?:string,useLibrary?:boolean}. Change environment when the story changes location. Lecx asset name lecx when configured. Camera time 0..1. Max 100 shots, 32 actors total, 1000 blocks. Return no code or markdown.';
 export function validatePlan(p){
  if(!p||!Number.isInteger(p.fps)||p.fps<1||p.fps>60||!Array.isArray(p.shots)||!p.shots.length||p.shots.length>100)throw Error('Invalid story plan');
  const actors=new Set();let blocks=0,frames=0;
@@ -106,7 +107,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={},le
   await yieldToUI(signal);
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const duration=Math.max(1,Math.round(shot.seconds*plan.fps)),end=offset+duration;
-  if(shot.environment)out.environments.push({...environmentFor(shot.environment),start:offset,end});
+  if(shot.environment){const env=environmentFor(shot.environment);out.environments.push({...env,start:offset,end});if(env.useLibrary){const instances=environmentLayout(env);if(instances.length>12000)throw Error('Environment instance limit');const groups=new Map();for(const b of instances){const path=resolve(blockList,b.asset);if(!groups.has(path))groups.set(path,[]);groups.get(path).push(b.position);}out.environments[out.environments.length-1].resources=[];for(const [asset,positions] of groups){let path=blockMap.get(asset);if(!path){const model=await block(library,asset);try{path='models/block_'+blockMap.size+'.glb';zip.file(path,await glb(model));blockMap.set(asset,path);}finally{disposeAsset(model);}}out.environments[out.environments.length-1].resources.push({glb:path,positions});}}}
   for(const a of shot.actors){
    const config=lecx[a.id];if(config&&(!config.bones||typeof config.bones!=='object'||Array.isArray(config.bones)))throw Error('Invalid Lecx mapping');const asset=config?'Lecx':resolve(charList,a.asset);let actor=actorMap.get(a.id);
    if(actor&&actor.asset!==asset)throw Error('Actor changes model: '+a.id);
