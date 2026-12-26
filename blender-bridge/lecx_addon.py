@@ -1487,6 +1487,63 @@ class POSELIB_OT_inspect_rig(bpy.types.Operator):
 # ------------------------------------------------------------------------
 # Clean, Simple Mocap Panel (Only 5 Steps!)
 # ------------------------------------------------------------------------
+
+def _sync_lecx_selection(scene):
+    obj = bpy.context.view_layer.objects.active
+    if obj and obj.type == 'ARMATURE' and obj != getattr(scene, "lm_src", None):
+        if getattr(scene, "lm_target_rig", None) != obj:
+            scene.lm_target_rig = obj
+
+
+class POSELIB_OT_apply_skin(bpy.types.Operator):
+    bl_idname = "pose_lib.apply_skin"
+    bl_label = "Apply Minecraft Skin"
+    bl_options = {'REGISTER', 'UNDO'}
+    filepath: bpy.props.StringProperty(subtype='FILE_PATH')
+    filter_glob: bpy.props.StringProperty(default="*.png", options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        rig = _get_active_rig(context)
+        if rig is None:
+            self.report({'ERROR'}, "Select a Lecx armature")
+            return {'CANCELLED'}
+        changes = []
+        try:
+            image = bpy.data.images.load(bpy.path.abspath(self.filepath), check_existing=True)
+            w, h = image.size
+            if w != h or w < 64 or w % 64:
+                raise ValueError("Expected a square Minecraft skin of at least 64 pixels")
+            mapping = json.loads(context.scene.lm_skin_nodes)
+            if not isinstance(mapping, dict) or not mapping:
+                raise ValueError("Configure material and image-node names first")
+            for obj in _get_rig_meshes(rig):
+                for slot in obj.material_slots:
+                    mat = slot.material
+                    if not mat or mat.name not in mapping or not mat.use_nodes:
+                        continue
+                    node = mat.node_tree.nodes.get(mapping[mat.name])
+                    if node is None or node.type != 'TEX_IMAGE':
+                        raise ValueError("Missing image node on " + mat.name)
+                    changes.append((node, node.image, node.interpolation))
+            if not changes:
+                raise ValueError("No configured Lecx skin nodes found")
+            for node, old_image, interpolation in changes:
+                node.image = image
+                node.interpolation = 'Closest'
+        except Exception as exc:
+            for node, old_image, interpolation in changes:
+                node.image = old_image
+                node.interpolation = interpolation
+            self.report({'ERROR'}, str(exc))
+            return {'CANCELLED'}
+        self.report({'INFO'}, "Applied skin to %d texture nodes" % len(changes))
+        return {'FINISHED'}
+
+
 class POSELIB_PT_mocap(bpy.types.Panel):
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
@@ -1529,6 +1586,8 @@ class POSELIB_PT_mocap(bpy.types.Panel):
         row_jb = box4.row(align=True)
         row_jb.prop(sc, "lm_face_jaw_bone", text="Jaw Bone")
         row_jb.operator("pose_lib.set_jaw_bone", text="Pick", icon='BONE_DATA')
+        box4.prop(sc, "lm_skin_nodes", text="Skin material/node map")
+        box4.operator("pose_lib.apply_skin", text="Apply Skin PNG", icon="IMAGE_DATA")
         box4.operator("pose_lib.import_look", text="Apply look.json (Face)", icon='MOD_SMOOTH')
 
         # Step 5: Bake & Export
@@ -1561,6 +1620,7 @@ classes = (
     POSELIB_OT_clear_mocap,
     POSELIB_OT_export_fbx,
     POSELIB_OT_inspect_rig,
+    POSELIB_OT_apply_skin,
     POSELIB_PT_mocap,
     POSELIB_PT_panel,
 )
@@ -1586,13 +1646,19 @@ def register():
     bpy.types.Scene.lm_allow_hip_bob = bpy.props.BoolProperty(name="Hip Bob", default=False, description="Allow slight up/down hip motion while locked in X/Y")
     bpy.types.Scene.lm_bind_torso_rot = bpy.props.BoolProperty(name="Torso Rot", default=True, description="Follow Pelvis/Torso orientation")
     bpy.types.Scene.lm_face_strength = bpy.props.FloatProperty(name="Face Strength", default=1.0, min=0.2, max=2.5)
+    bpy.types.Scene.lm_skin_nodes = bpy.props.StringProperty(name="Skin nodes (JSON)", default="{}")
+    if _sync_lecx_selection not in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.append(_sync_lecx_selection)
     bpy.types.Scene.lm_apply_colors = bpy.props.BoolProperty(name="Apply Colors", default=False, description="Off by default to keep your Minecraft Skin texture")
     bpy.types.Scene.lm_face_jaw_bone = bpy.props.StringProperty(name="Jaw Bone", default="", description="Optional bone name inside Lecx rig to move on jawOpen")
     mark_dirty()
 
 
 def unregister():
+    if _sync_lecx_selection in bpy.app.handlers.depsgraph_update_post:
+        bpy.app.handlers.depsgraph_update_post.remove(_sync_lecx_selection)
     for attr in (
+        "lm_skin_nodes",
         "lm_face_jaw_bone", "lm_apply_colors", "lm_face_strength",
         "lm_bind_torso_rot", "lm_allow_hip_bob", "lm_lock_root",
         "lm_ikfk", "lm_src", "lm_target_rig",
