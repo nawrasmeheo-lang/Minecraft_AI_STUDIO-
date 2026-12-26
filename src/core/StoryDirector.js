@@ -58,6 +58,23 @@ export async function requestStory({endpoint,model,key,direction,catalog,signal}
  if(typeof answer!=='string')throw Error('Missing AI plan');
  return validatePlan(JSON.parse(answer));
 }
+
+// Generate sequential chapters with explicit continuity and bounded aggregate validation.
+export async function requestLongStory(options){
+ const chunks=splitStoryText(options.direction,options.chunkSize||10000),plans=[];
+ const ids=new Map();let frames=0;
+ for(let i=0;i<chunks.length;i++){
+  if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');
+  const continuity=[...ids].map(([id,a])=>({id,asset:a.asset,position:a.position,action:a.action}));
+  const plan=await requestStory({...options,direction:JSON.stringify({chapter:i+1,total:chunks.length,text:chunks[i],continuity,instruction:'Return shots for this chapter only. Preserve existing actor IDs and assets.'})});
+  if(plans.length&&plan.fps!==plans[0].fps)throw Error('Chapter FPS mismatch');
+  for(const shot of plan.shots)for(const actor of shot.actors){const old=ids.get(actor.id);if(old&&old.asset!==actor.asset)throw Error('Actor changes model: '+actor.id);ids.set(actor.id,actor);}
+  plans.push(plan);frames+=indexStory(plan).frames;
+  if(frames>36000||plans.reduce((n,p)=>n+p.shots.length,0)>100||ids.size>32)throw Error('Combined story exceeds limits');
+  options.onProgress?.({completed:i+1,total:chunks.length});
+ }
+ return validatePlan({fps:plans[0].fps,shots:plans.flatMap(p=>p.shots)});
+}
 function resolve(list,name){const n=name.toLowerCase();const exact=list.filter(p=>p.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase()===n);if(exact.length!==1)throw Error('Asset not found or ambiguous: '+name);return exact[0];}
 export function boneAction(rig,action,start,end){
  const tracks=[];if(action==='idle')return tracks;
