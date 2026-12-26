@@ -19,3 +19,13 @@ export function editPlanarFace(geometry,faceIndex,{distance=0,inset=0}={}){
  const result=new THREE.BufferGeometry();result.setAttribute('position',new THREE.Float32BufferAttribute(out,3));result.computeVertexNormals();result.computeBoundingBox();result.computeBoundingSphere();g.dispose();return result;
 }
 export function weldGeometry(geometry,tolerance=.0001){if(!Number.isFinite(tolerance)||tolerance<=0)throw Error('Invalid weld tolerance');const g=geometry.clone();g.deleteAttribute('normal');g.deleteAttribute('uv');const result=mergeVertices(g,tolerance);result.computeVertexNormals();result.computeBoundingBox();result.computeBoundingSphere();g.dispose();return result;}
+
+export function extractPlanarFace(geometry,faceIndex){
+ const g=geometry.index?geometry.toNonIndexed():geometry.clone(),p=g.getAttribute('position');
+ if(!p||!Number.isInteger(faceIndex)||faceIndex<0||faceIndex>=p.count/3)throw Error('Invalid face');
+ const triangles=[];for(let i=0;i<p.count;i+=3){const v=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(p,i+j));triangles.push({v,n:new THREE.Triangle(...v).getNormal(new THREE.Vector3()),keys:v.map(a=>key(a.toArray()))});}
+ const seed=triangles[faceIndex],plane=seed.n.dot(seed.v[0]),selected=new Set([faceIndex]);let changed=true;
+ while(changed){changed=false;for(let i=0;i<triangles.length;i++){const t=triangles[i];if(selected.has(i)||t.n.dot(seed.n)<.99999||t.v.some(v=>Math.abs(seed.n.dot(v)-plane)>1e-5))continue;if([...selected].some(j=>t.keys.filter(k=>triangles[j].keys.includes(k)).length>=2)){selected.add(i);changed=true;}}}
+ const build=keep=>{const out=[];for(let i=0;i<triangles.length;i++)if(keep(i))for(const v of triangles[i].v)out.push(...v.toArray());const result=new THREE.BufferGeometry();result.setAttribute('position',new THREE.Float32BufferAttribute(out,3));result.computeVertexNormals();result.computeBoundingBox();result.computeBoundingSphere();return result;};g.dispose();return {remaining:build(i=>!selected.has(i)),extracted:build(i=>selected.has(i))};
+}
+export function bevelPlanarFace(geometry,faceIndex,amount){if(!Number.isFinite(amount)||amount<=0||amount>=1)throw Error('Invalid bevel');return editPlanarFace(geometry,faceIndex,{inset:amount,distance:-amount});}
