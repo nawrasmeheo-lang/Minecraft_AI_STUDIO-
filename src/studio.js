@@ -1,3 +1,4 @@
+import {mountGraphEditor} from './core/GraphEditor.js';
 import lecMeta from '../lecx_rig.json?raw';
 import lecFull from '../lecx_rig_full.json?raw';
 import {createLecxAdapter} from './core/LecxAdapter.js';
@@ -86,6 +87,9 @@ projectStore.loadRigMetadata=(actor,metadata)=>verifiedRig(actor,metadata);
 const lecAdapter=createLecxAdapter(JSON.parse(lecMeta),JSON.parse(lecFull));
 projectStore.lecx=lecAdapter;
 window.lecxAdapter=lecAdapter;
+const graphHost=document.createElement('section');const graphTitle=document.createElement('h3');graphTitle.textContent='Graph Editor — Position';graphHost.append(graphTitle);document.querySelector('.studio>aside:last-of-type').append(graphHost);
+const graphEditor=mountGraphEditor(graphHost,{getFrame:()=>frame,getTrack:()=>{if(!selectedObject)return null;return {id:selectedObject.uuid,keys:(selectedObject.userData.aiKeys||[]).filter(k=>Array.isArray(k.position)).map(k=>({frame:k.frame,value:k.position,interpolation:k.interpolation}))};},setTrack:async t=>{const o=selectedObject;if(!o||o.uuid!==t.id)throw Error('Selection changed');const before=structuredClone(o.userData.aiKeys||[]),after=before.map(k=>{const edited=t.keys.find(v=>v.frame===k.frame);return edited?{...k,position:edited.value}:k;});await commandBus.execute({type:'graph-edit',execute(){o.userData.aiKeys=structuredClone(after);},undo(){o.userData.aiKeys=structuredClone(before);}});setFrame(frame);refreshEditor();}});
+projectStore.addEventListener('change',()=>graphEditor.refresh());
 const facePanel=document.createElement('section');const faceTitle=document.createElement('h3');faceTitle.textContent='Lecx — خصائص أصلية';facePanel.append(faceTitle);
 const faceFields=new Map();
 for(const key of ['Eye_Size','Eye_position','Eye_Position','Pupil_Size','Eye_Highlight','Eyebrow_Movement','Mouth_Type','Mouth_Jaws','Emotion','Eye_Fullbone','IKFK']){
