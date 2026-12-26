@@ -2,13 +2,26 @@ import JSZip from 'jszip';
 import * as THREE from 'three';
 const PREFIX='assets/minecraft/';
 export class AssetLibrary{
- constructor(zip){this.zip=zip;this.cache=new Map();}
+ constructor(zip){this.zip=zip;this.cache=new Map();this.closed=false;}
+ assertOpen(){if(this.closed)throw Error('Asset library is closed');}
+ catalog(query='',kind='character'){const q=String(query).trim().toLowerCase();return this.list(kind).filter(path=>path.toLowerCase().includes(q));}
+ async describe(path){this.assertOpen();const data=await this.json(path);return {path,name:data.name||path.split('/').pop(),kind:path.endsWith('.mimodel')?'character':'block',parts:Array.isArray(data.parts)?data.parts.length:0,texture:data.texture||null};}
  static async open(file){if(file.size>128*1024*1024)throw Error('Archive too large');const zip=await JSZip.loadAsync(file);let count=0,total=0;for(const e of Object.values(zip.files)){if(++count>20000)throw Error('Too many archive entries');if(e.name.includes('..')||e.name.startsWith('/')||e.unsafeOriginalName&&e.unsafeOriginalName!==e.name)throw Error('Unsafe archive path');total+=e._data?.uncompressedSize||0;if(total>512*1024*1024)throw Error('Archive expands beyond limit');}return new AssetLibrary(zip);}
- list(kind='character'){const prefix=PREFIX+'models/'+(kind==='character'?'character/':'block/');return Object.keys(this.zip.files).filter(n=>n.startsWith(prefix)&&n.endsWith(kind==='character'?'.mimodel':'.json')).sort();}
- async json(path){const f=this.zip.file(path);if(!f)throw Error('Missing asset: '+path);if((f._data?.uncompressedSize||0)>4*1024*1024)throw Error('Asset too large');return JSON.parse(await f.async('string'));}
- async texture(id){id=id.replace(/^minecraft:/,'');if(!/^[a-z0-9_./-]+$/.test(id))throw Error('Invalid texture id');const path=PREFIX+'textures/'+id+'.png';if(!this.cache.has(path)){const f=this.zip.file(path);if(!f)throw Error('Missing texture: '+id);const blob=await f.async('blob');const url=URL.createObjectURL(blob);try{const t=await new THREE.TextureLoader().loadAsync(url);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;this.cache.set(path,t);}finally{URL.revokeObjectURL(url);}}return this.cache.get(path);}
- dispose(){for(const t of this.cache.values())t.dispose();this.cache.clear();}
- async block(path,seen=new Set()){if(seen.has(path)||seen.size>32)throw Error('Cyclic block parent');seen.add(path);const d=await this.json(path);let parent={textures:{},elements:[]};if(d.parent&&!d.parent.startsWith('builtin/')){const id=d.parent.replace(/^minecraft:/,'');const p=PREFIX+'models/'+id+'.json';if(this.zip.file(p))parent=await this.block(p,seen);}return {textures:{...parent.textures,...d.textures},elements:d.elements??parent.elements};}
+ list(kind='character'){this.assertOpen();if(!['character','block'].includes(kind))throw Error('Unknown asset kind');const prefix=PREFIX+'models/'+(kind==='character'?'character/':'block/');return Object.keys(this.zip.files).filter(n=>n.startsWith(prefix)&&n.endsWith(kind==='character'?'.mimodel':'.json')).sort();}
+ async json(path){this.assertOpen();const f=this.zip.file(path);if(!f)throw Error('Missing asset: '+path);if((f._data?.uncompressedSize||0)>4*1024*1024)throw Error('Asset too large');return JSON.parse(await f.async('string'));}
+
+ async texture(id){
+  this.assertOpen();if(typeof id!=='string')throw Error('Invalid texture id');
+  id=id.replace(/^minecraft:/,'');if(!/^[a-z0-9_./-]+$/.test(id)||id.split('/').includes('..'))throw Error('Invalid texture id');
+  const path=PREFIX+'textures/'+id+'.png';
+  if(!this.cache.has(path)){
+   const pending=(async()=>{const f=this.zip.file(path);if(!f)throw Error('Missing texture: '+id);if((f._data?.uncompressedSize||0)>16*1024*1024)throw Error('Texture too large');const blob=await f.async('blob');const url=URL.createObjectURL(blob);try{const t=await new THREE.TextureLoader().loadAsync(url);if(this.closed){t.dispose();throw Error('Asset library closed during texture loading');}t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;}finally{URL.revokeObjectURL(url);}})();
+   this.cache.set(path,pending);
+  }
+  const pending=this.cache.get(path);try{return await pending;}catch(e){if(this.cache.get(path)===pending)this.cache.delete(path);throw e;}
+ }
+ dispose(){if(this.closed)return;this.closed=true;for(const pending of this.cache.values())Promise.resolve(pending).then(t=>t.dispose()).catch(()=>{});this.cache.clear();}
+ async block(path,seen=new Set()){if(seen.has(path)||seen.size>=32)throw Error('Cyclic or excessively deep block parent');seen.add(path);const d=await this.json(path);let parent={textures:{},elements:[]};if(d.parent&&!d.parent.startsWith('builtin/')){const id=d.parent.replace(/^minecraft:/,'');const p=PREFIX+'models/'+id+'.json';if(this.zip.file(p))parent=await this.block(p,seen);}return {textures:{...parent.textures,...d.textures},elements:d.elements??parent.elements};}
 }
 const V=v=>Array.isArray(v)?v:[0,0,0];
 const resolve=(textures,key)=>{const seen=new Set();while(key?.startsWith('#')){key=key.slice(1);if(seen.has(key))throw Error('Texture cycle');seen.add(key);key=textures[key];}return key;};
