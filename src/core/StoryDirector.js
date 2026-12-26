@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {yieldToUI} from './Performance.js';
 import {generateChapters} from './LongStory.js';
+import {attachDialogue,dialogueTracks} from './StoryDialogue.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {character,block,rigIndex,disposeAsset} from './AssetLibrary.js';
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100000;
@@ -93,9 +94,9 @@ export function boneAction(rig,action,start,end){
 }
 async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
 export async function compileStory(plan,library,blenderScript,{signal}={}){
- validatePlan(plan);const charList=library.list('character'),blockList=library.list('block');
+ plan=attachDialogue(validatePlan(plan));const charList=library.list('character'),blockList=library.list('block');
  const timeline=indexStory(plan);const {default:JSZip}=await import('jszip');const zip=new JSZip();
- const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[]};
+ const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[],dialogue:dialogueTracks(plan)};
  const actorMap=new Map(),blockMap=new Map();let offset=0;
  for(const shot of plan.shots){
   await yieldToUI(signal);
