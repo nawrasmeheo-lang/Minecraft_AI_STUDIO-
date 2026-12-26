@@ -95,7 +95,7 @@ export function boneAction(rig,action,start,end){
  return tracks;
 }
 async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
-export async function compileStory(plan,library,blenderScript,{signal,lecx={}}={}){
+export async function compileStory(plan,library,blenderScript,{signal,lecx={},lecxContext=null}={}){
  plan=attachDialogue(validatePlan(plan));const charList=library.list('character'),blockList=library.list('block');
  const timeline=indexStory(plan);const {default:JSZip}=await import('jszip');const zip=new JSZip();
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[],dialogue:dialogueTracks(plan)};
@@ -136,7 +136,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={}}={
  out.camera=dedupe(out.camera);
  const uniqueFace=keys=>{const m=new Map();for(const k of keys){m.set(k.frame,{frame:k.frame,controls:{...(m.get(k.frame)?.controls||{}),...k.controls}});}return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  for(const a of out.actors){delete a._rig;a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);a.semantic=mergeMotionTracks(a.semantic);}
- if(Object.keys(lecx).length)zip.file('rig_mapping.json',JSON.stringify(lecx));zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
+ if(Object.keys(lecx).length){zip.file('rig_mapping.json',JSON.stringify(lecx));if(lecxContext)zip.file('lecx_context.py',lecxContext);else if(Object.values(lecx).some(c=>c.skin_operator))throw Error('Lecx context helper required for skin operator');}zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
  zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
  return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:1},streamFiles:true})};
 }
