@@ -46,6 +46,24 @@ def apply_face(actor, rig, mapping, imported):
                 else:
                     print('FACE unsupported target:', kind)
 
+def apply_part_animation(actor, imported):
+    # Mine-imator GLB models use object groups, not necessarily armatures.
+    for track in actor.get('bones', []):
+        name=track.get('name')
+        matches=[o for o in imported if o.name==name]
+        if not matches:
+            matches=[o for o in imported if o.name.rsplit('.',1)[0]==name and o.name.rsplit('.',1)[-1].isdigit()]
+        if len(matches)!=1:
+            print('PART unresolved or ambiguous:', actor['id'], name)
+            continue
+        obj=matches[0]
+        obj.rotation_mode='XYZ'
+        rest=obj.rotation_euler.copy()
+        for key in track.get('keys',[]):
+            delta=key.get('rotation',[0,0,0])
+            obj.rotation_euler=[rest[i]+math.radians(delta[i]) for i in range(3)]
+            obj.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+
 def append_lecx(actor_id, config, collection):
     """Append an explicitly inspected collection without modifying the source blend."""
     source=os.path.abspath(config['blend'])
@@ -119,8 +137,10 @@ def main():
                     bone=pose_rig.pose.bones.get(target)
                     if not bone: raise ValueError('Mapped Lecx bone missing: '+target)
                     bone.rotation_mode='XYZ'
+                    rest=bone.rotation_euler.copy()
                     for key in track['keys']:
-                        bone.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
+                        delta=key.get('rotation',[0,0,0])
+                        bone.rotation_euler=[rest[i]+math.radians(delta[i]) for i in range(3)]
                         bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
                 continue
             if not path: continue
@@ -147,6 +167,8 @@ def main():
                 rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
                 rig.keyframe_insert(data_path='location',frame=key['frame'])
                 rig.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+            if rig.type!='ARMATURE':
+                apply_part_animation(actor, imported)
             if rig.type=='ARMATURE':
                 for track in actor.get('bones',[]):
                     bone=rig.pose.bones.get(track['name'])
