@@ -22,7 +22,8 @@ export const sceneToolDeclarations=Object.entries(tools).map(([name,parameters])
 export class SceneToolExecutor{
  constructor(adapter,{limit=1000}={}){this.adapter=adapter;this.limit=limit;this.used=0;}
  async execute(name,args){
-  if(!tools[name]||!args||typeof args!=='object')throw Error('Unknown scene tool');
+  if(!Object.hasOwn(tools,name)||!args||typeof args!=='object'||Array.isArray(args))throw Error('Unknown scene tool');
+  const schema=tools[name];if(Object.keys(args).some(k=>!Object.hasOwn(schema.properties,k))||schema.required.some(k=>args[k]===undefined))throw Error('Invalid tool arguments');
   if(['get_timeline_state','get_scene_summary','inspect_object','get_world_position','get_character_direction','find_object'].includes(name)){if(Object.keys(args).some(k=>!tools[name].required.includes(k))||tools[name].required.some(k=>typeof args[k]!=='string'||!args[k]))throw Error('Invalid observation');return this.adapter[name](args);}
   if(name==='create_world_block'){if(!vector(args.position)||(args.size&&!vector(args.size)))throw Error('Invalid block');this.reserve(1);return this.adapter[name](args);}
   if(name==='create_camera'){if(!vector(args.position)||(args.target&&!vector(args.target)))throw Error('Invalid camera');this.reserve(1);return this.adapter[name](args);}
