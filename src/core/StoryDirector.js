@@ -23,6 +23,31 @@ export function validatePlan(p){
  }
  if(frames>36000)throw Error('Story frame limit');return p;
 }
+
+// Pure timeline index: frame ranges are half-open, including the final frame only as an endpoint.
+export function indexStory(plan){
+ validatePlan(plan);let cursor=0;
+ const shots=plan.shots.map((shot,i)=>{const frames=Math.max(1,Math.round(shot.seconds*plan.fps));const entry={index:i,start:cursor,end:cursor+frames,frames,actors:shot.actors.map(a=>a.id)};cursor+=frames;return entry;});
+ return {fps:plan.fps,frames:cursor,shots};
+}
+export function shotAtFrame(index,frame){
+ if(!Number.isInteger(frame)||frame<0||frame>=index.frames)return null;
+ let lo=0,hi=index.shots.length-1;while(lo<=hi){const mid=(lo+hi)>>1,s=index.shots[mid];if(frame<s.start)hi=mid-1;else if(frame>=s.end)lo=mid+1;else return s;}return null;
+}
+export function sliceStory(plan,first,last){
+ const index=indexStory(plan);if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||last>index.shots.length||first>=last)throw Error('Invalid shot range');
+ return {...plan,shots:plan.shots.slice(first,last)};
+}
+export function createStoryWorkspace(plan){
+ let current=structuredClone(validatePlan(plan)),undo=[],redo=[];
+ const snapshot=()=>structuredClone(current);
+ const edit=fn=>{const next=snapshot();fn(next);validatePlan(next);undo.push(snapshot());if(undo.length>50)undo.shift();current=next;redo=[];return snapshot();};
+ return {read:snapshot,replaceShot:(i,shot)=>edit(p=>{if(!Number.isInteger(i)||i<0||i>=p.shots.length)throw Error('Invalid shot');p.shots[i]=structuredClone(shot);}),moveShot:(from,to)=>edit(p=>{if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=p.shots.length||to>=p.shots.length)throw Error('Invalid shot');const [shot]=p.shots.splice(from,1);p.shots.splice(to,0,shot);}),undo:()=>{if(undo.length){redo.push(snapshot());current=undo.pop();}return snapshot();},redo:()=>{if(redo.length){undo.push(snapshot());current=redo.pop();}return snapshot();}};
+}
+export function splitStoryText(text,maxChars=12000){
+ if(typeof text!=='string'||!text.trim()||!Number.isInteger(maxChars)||maxChars<128||maxChars>12000)throw Error('Invalid story text or chunk size');
+ const chunks=[];let rest=text.trim();while(rest.length){if(chunks.length>=100)throw Error('Story text exceeds chunk limit');if(rest.length<=maxChars){chunks.push(rest);break;}let cut=rest.lastIndexOf('\n',maxChars);if(cut<maxChars/3)cut=rest.lastIndexOf(' ',maxChars);if(cut<maxChars/3)cut=maxChars;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim();}return chunks;
+}
 export async function requestStory({endpoint,model,key,direction,catalog,signal}){
  const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password)throw Error('HTTPS endpoint required');
  if(typeof model!=='string'||!model.trim()||typeof key!=='string'||!key||typeof direction!=='string'||!direction.trim()||!Array.isArray(catalog))throw Error('Model, API key and direction required');
@@ -51,7 +76,7 @@ export function boneAction(rig,action,start,end){
 async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
 export async function compileStory(plan,library,blenderScript,{signal}={}){
  validatePlan(plan);const charList=library.list('character'),blockList=library.list('block');
- const {default:JSZip}=await import('jszip');const zip=new JSZip();
+ const timeline=indexStory(plan);const {default:JSZip}=await import('jszip');const zip=new JSZip();
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[]};
  const actorMap=new Map(),blockMap=new Map();let offset=0;
  for(const shot of plan.shots){
@@ -82,7 +107,7 @@ export async function compileStory(plan,library,blenderScript,{signal}={}){
   offset=end;
  }
  out.frames=offset;
- out.shots=plan.shots.map((shot,i)=>({index:i+1,start:plan.shots.slice(0,i).reduce((n,s)=>n+Math.max(1,Math.round(s.seconds*plan.fps)),0),frames:Math.max(1,Math.round(shot.seconds*plan.fps)),actors:shot.actors.map(a=>a.id)}));
+ out.shots=timeline.shots.map(({index,start,frames,actors})=>({index:index+1,start,frames,actors}));
  if(!out.camera.length)out.camera.push(key(0,[4,3,6],[-10,30,0]));
  const dedupe=keys=>{const m=new Map(keys.map(k=>[k.frame,k]));return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  out.camera=dedupe(out.camera);
