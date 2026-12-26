@@ -1,3 +1,4 @@
+import {validatedChain,ikCommand} from './core/AnimationKernel.js';
 import {mountGraphEditor} from './core/GraphEditor.js';
 import lecMeta from '../lecx_rig.json?raw';
 import lecFull from '../lecx_rig_full.json?raw';
@@ -87,6 +88,7 @@ projectStore.loadRigMetadata=(actor,metadata)=>verifiedRig(actor,metadata);
 const lecAdapter=createLecxAdapter(JSON.parse(lecMeta),JSON.parse(lecFull));
 projectStore.lecx=lecAdapter;
 window.lecxAdapter=lecAdapter;
+const ikPanel=document.createElement('section'),ikNames=document.createElement('input'),ikTarget=document.createElement('input'),ikButton=document.createElement('button');ikNames.placeholder='عظام الجذر,عظام المفصل,عظام الطرف';ikTarget.placeholder='X,Y,Z';ikButton.textContent='حل IK';ikPanel.append(ikNames,ikTarget,ikButton);document.querySelector('.studio>aside:last-of-type').append(ikPanel);ikButton.onclick=async()=>{try{const actor=lecAdapter.actorFor(root,selectedObject),names=ikNames.value.split(',').map(x=>x.trim()).filter(Boolean),xyz=ikTarget.value.split(',').map(Number);if(xyz.length!==3||xyz.some(v=>!Number.isFinite(v)))throw Error('أدخل هدف XYZ صالح');const chain=validatedChain(lecAdapter,actor,names);const result=await commandBus.execute(ikCommand(chain,new THREE.Vector3(...xyz),{iterations:12,tolerance:.01}));refreshEditor();status('#viewport-status',result.converged?'تم الوصول':'الهدف خارج دقة الحل: '+result.residual.toFixed(4));}catch(e){status('#viewport-status',e.message);}};
 const graphHost=document.createElement('section');const graphTitle=document.createElement('h3');graphTitle.textContent='Graph Editor — Position';graphHost.append(graphTitle);document.querySelector('.studio>aside:last-of-type').append(graphHost);
 const graphEditor=mountGraphEditor(graphHost,{getFrame:()=>frame,getTrack:()=>{if(!selectedObject)return null;return {id:selectedObject.uuid,keys:(selectedObject.userData.aiKeys||[]).filter(k=>Array.isArray(k.position)).map(k=>({frame:k.frame,value:k.position,interpolation:k.interpolation}))};},setTrack:async t=>{const o=selectedObject;if(!o||o.uuid!==t.id)throw Error('Selection changed');const before=structuredClone(o.userData.aiKeys||[]),after=before.map(k=>{const edited=t.keys.find(v=>v.frame===k.frame);return edited?{...k,position:edited.value}:k;});await commandBus.execute({type:'graph-edit',execute(){o.userData.aiKeys=structuredClone(after);},undo(){o.userData.aiKeys=structuredClone(before);}});setFrame(frame);refreshEditor();}});
 projectStore.addEventListener('change',()=>graphEditor.refresh());
