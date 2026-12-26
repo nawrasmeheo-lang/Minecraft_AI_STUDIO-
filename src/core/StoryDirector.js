@@ -104,7 +104,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={}}={
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const duration=Math.max(1,Math.round(shot.seconds*plan.fps)),end=offset+duration;
   for(const a of shot.actors){
-   const config=lecx[a.id];const asset=config?'Lecx':resolve(charList,a.asset);let actor=actorMap.get(a.id);
+   const config=lecx[a.id];if(config&&(!config.bones||typeof config.bones!=='object'||Array.isArray(config.bones)))throw Error('Invalid Lecx mapping');const asset=config?'Lecx':resolve(charList,a.asset);let actor=actorMap.get(a.id);
    if(actor&&actor.asset!==asset)throw Error('Actor changes model: '+a.id);
    if(!actor){
     if(config){if(!config.blend||!config.collection||!config.bones)throw Error('Explicit Lecx blend, collection and bones required: '+a.id);actor={id:a.id,asset,keys:[],bones:[],face:[],semantic:[],rig:'lecx'};actorMap.set(a.id,actor);out.actors.push(actor);}else{
@@ -112,7 +112,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={}}={
     try{
      const binary=await glb(model);
      const path='models/'+a.id+'.glb';zip.file(path,binary);
-     actor={id:a.id,asset,glb:path,keys:[],bones:[],face:[]};actorMap.set(a.id,actor);out.actors.push(actor);
+     actor={id:a.id,asset,glb:path,keys:[],bones:[],face:[],semantic:[]};actorMap.set(a.id,actor);out.actors.push(actor);
      actor._rig=rigIndex(model);
     }finally{disposeAsset(model);}}
    }
@@ -120,7 +120,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={}}={
    actor.keys.push(key(offset,a.position,a.rotation||[0,0,0]));
    const dest=a.target?[...a.target]:[...a.position];if(!a.target&&(a.action==='walk'||a.action==='run'))dest[2]-=a.action==='run'?3:1.5;
    actor.keys.push(key(end,dest,a.rotation||[0,0,0]));
-   if(a.action==='jump')actor.keys.push(key(offset+Math.floor(duration/2),[a.position[0],a.position[1]+1,a.position[2]]));
+   if(a.action==='jump')actor.keys.push(key(offset+Math.floor(duration/2),[(a.position[0]+dest[0])/2,(a.position[1]+dest[1])/2+1,(a.position[2]+dest[2])/2],a.rotation||[0,0,0]));
    const motion=semanticMotion(a.action,offset,end,plan.fps,a.intensity??1,a.motionProfile||'biped');actor.semantic.push(...motion);const tracks=actor.rig==='lecx'?[]:boneAction(actor._rig,a.action,offset,end);
    for(const t of tracks){let existing=actor.bones.find(b=>b.id===t.id);if(!existing){existing={id:t.id,name:t.name,keys:[]};actor.bones.push(existing);}existing.keys.push(...t.keys);}
   }

@@ -165,8 +165,10 @@ def main():
                     previous_nodes=scene.lm_skin_nodes
                     previous_target=scene.lm_target_rig
                     previous_active=bpy.context.view_layer.objects.active
+                    previous_selected=list(bpy.context.selected_objects)
                     try:
                         scene.lm_target_rig=pose_rig
+                        if not hasattr(bpy.types.Scene,'lm_target_rig'): raise ValueError('Lecx target property unavailable')
                         scene.lm_skin_nodes=json.dumps(skin_nodes)
                         result=bpy.ops.pose_lib.apply_skin(filepath=skin_path)
                         if 'FINISHED' not in result: raise ValueError('Lecx skin replacement failed')
@@ -174,6 +176,8 @@ def main():
                         scene.lm_skin_nodes=previous_nodes
                         scene.lm_target_rig=previous_target
                         bpy.context.view_layer.objects.active=previous_active
+                        for obj in list(bpy.context.selected_objects): obj.select_set(False)
+                        for obj in previous_selected: obj.select_set(True)
                 # Explicit operator configuration only: never guess or replace Lecx's skin mechanism.
                 skin_cfg=rig_config[actor['id']].get('skin_operator')
                 if skin_cfg:
