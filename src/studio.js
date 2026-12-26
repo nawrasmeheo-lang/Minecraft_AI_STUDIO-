@@ -1,3 +1,6 @@
+import lecMeta from '../lecx_rig.json?raw';
+import lecFull from '../lecx_rig_full.json?raw';
+import {createLecxAdapter} from './core/LecxAdapter.js';
 import {attachmentCommand,verifiedRig} from './core/AnimationKernel.js';
 import {installEditor} from './core/EditorExtras.js';
 import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand,sceneInsertionCommand} from './core/StudioState.js';
@@ -79,6 +82,9 @@ detachButton.onclick=async()=>{try{if(!selectedObject)throw Error('اختر ال
 document.querySelector('.studio>aside:last-of-type').append(markParent,attachButton,detachButton);
 // Lecx semantic controls are exposed only after explicit versioned metadata validation.
 projectStore.loadRigMetadata=(actor,metadata)=>verifiedRig(actor,metadata);
+const lecAdapter=createLecxAdapter(JSON.parse(lecMeta),JSON.parse(lecFull));
+projectStore.lecx=lecAdapter;
+window.lecxAdapter=lecAdapter;
 const undoButton=document.createElement('button');undoButton.textContent='تراجع';undoButton.onclick=()=>commandBus.undo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
 const redoButton=document.createElement('button');redoButton.textContent='إعادة';redoButton.onclick=()=>commandBus.redo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
 $('#stop').after(undoButton,redoButton);
