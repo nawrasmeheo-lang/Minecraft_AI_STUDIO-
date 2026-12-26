@@ -34,12 +34,12 @@ export async function requestStory({endpoint,model,key,direction,catalog,signal}
  return validatePlan(JSON.parse(answer));
 }
 function resolve(list,name){const n=name.toLowerCase();const exact=list.filter(p=>p.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase()===n);if(exact.length!==1)throw Error('Asset not found or ambiguous: '+name);return exact[0];}
-function boneAction(rig,action,start,end){
+export function boneAction(rig,action,start,end){
  const tracks=[];if(action==='idle')return tracks;
  for(const b of rig){
   const n=b.name.toLowerCase();let axis=-1,amp=0;
-  if(/leg|foot/.test(n)){axis=0;amp=/right/.test(n)?-30:30;}
-  else if(/arm|wing/.test(n)){axis=0;amp=/right/.test(n)?30:-30;}
+  if(/leg|foot|paw/.test(n)){axis=0;const side=/right/.test(n)?-1:/left/.test(n)?1:(b.position?.[0]<0?-1:1);const depth=b.position?.[2]<0?-1:1;amp=30*side*depth;}
+  else if(/arm|wing/.test(n)){axis=0;amp=/right/.test(n)?30:/left/.test(n)?-30:(b.position?.[0]<0?30:-30);}else if(/tail/.test(n)){axis=1;amp=action==='run'?18:10;}
   if(action==='wave'){if(!/right.*arm|arm.*right/.test(n))continue;axis=2;amp=55;}
   if(axis<0)continue;
   const keys=[];const period=action==='run'?8:action==='wave'?12:16;
