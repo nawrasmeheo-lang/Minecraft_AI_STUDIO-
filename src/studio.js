@@ -1,3 +1,4 @@
+import {generateLocalMotion} from './core/LocalDirector.js';
 import {mountAssetWorkbench} from './core/AssetWorkbench.js';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
@@ -35,6 +36,7 @@ $('#scan').onclick=async()=>{try{if(scanId!=null)await invoke('close_scan',{scan
 $('#more').onclick=()=>page().catch(e=>status('#viewport-status',e));
 const file=document.createElement('input');file.type='file';file.accept='.mimodel,application/json';file.hidden=true;document.body.append(file);const importButton=document.createElement('button');importButton.textContent='Import .mimodel';$('#scan').after(importButton);importButton.onclick=()=>file.click();
 file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>32*1024*1024)throw Error('File exceeds 32 MB');const parsed=await parseMimodel(await f.text());const actorId=crypto.randomUUID();parsed.root.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});root.add(parsed.root);motion=null;tracks();tree();setFrame(0);}catch(e){status('#viewport-status',e);}finally{file.value='';}};
+const localButton=document.createElement('button');localButton.textContent='تحريك محلي بدون إنترنت';$('#generate').after(localButton);localButton.onclick=()=>{try{motion=generateLocalMotion(rigIndex(root),$('#direction').value,Number($('#fps').value)||24);tracks();setFrame(0);status('#viewport-status','تم إنشاء حركة '+motion.action+' محلياً — اضغط تشغيل');}catch(e){status('#viewport-status',e.message);}};
 $('#generate').onclick=async()=>{if(controller)return;controller=new AbortController();try{const director=new AIDirector({getKey:()=>invoke('load_api_key'),endpoint:$('#endpoint').value,model:$('#model').value});motion=await director.generate(root,$('#direction').value,controller.signal);$('#fps').value=motion.fps;tracks();setFrame(0);status('#ai-status','Motion applied.');}catch(e){status('#ai-status',e);}finally{controller=null;}};
 $('#cancel-ai').onclick=()=>controller?.abort();$('#frame').oninput=e=>setFrame(Number(e.target.value));$('#stop').onclick=()=>{playing=false;cancelAnimationFrame(raf);setFrame(0);};
 $('#play').onclick=()=>{if(playing||!motion)return;playing=true;if(frame>=motion.durationFrames)setFrame(0);const start=performance.now(),initial=frame;function tick(now){if(!playing)return;setFrame(Math.min(motion.durationFrames,initial+(now-start)*motion.fps/1000));if(frame>=motion.durationFrames){playing=false;return;}raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);};tree();
