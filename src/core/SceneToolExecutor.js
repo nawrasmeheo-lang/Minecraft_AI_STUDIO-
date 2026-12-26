@@ -23,11 +23,11 @@ export class SceneToolExecutor{
  reserve(n){if(this.used+n>this.limit)throw Error('Scene operation limit');this.used+=n;}
 }
 function compactResult(r){if(!r||typeof r!=='object')return r;const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
-export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal}){
+export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{}}){
  const url=new URL(endpoint);if(url.protocol!=='https:')throw Error('HTTPS required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0;
  for(let turn=0;turn<8;turn++){
   const response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:messages,tools:[{functionDeclarations:sceneToolDeclarations}],generationConfig:{maxOutputTokens:768,temperature:0}}),signal});if(!response.ok)throw Error('Gemini HTTP '+response.status);
-  const data=await response.json(),parts=data.candidates?.[0]?.content?.parts||[];messages.push({role:'model',parts});const results=[];
+  const data=await response.json();onUsage(data.usageMetadata||{});const parts=data.candidates?.[0]?.content?.parts||[];messages.push({role:'model',parts});const results=[];
   for(const part of parts){const call=part.functionCall;if(!call)continue;if(++calls>32)throw Error('Tool call limit');try{const result=await executor.execute(call.name,call.args);results.push({functionResponse:{name:call.name,response:{result:compactResult(result)}}});}catch(e){results.push({functionResponse:{name:call.name,response:{error:e.message}}});}}
   if(!results.length)return parts.map(p=>p.text||'').join('');messages.push({role:'user',parts:results});
  }
