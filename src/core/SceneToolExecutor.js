@@ -4,7 +4,7 @@ const id=v=>typeof v==='string'&&/^[\w.-]{1,64}$/.test(v);
 const xyz={type:'array',items:{type:'number'}};
 const tools={
  model_create:{type:'object',properties:{name:{type:'string'},size:xyz,color:{type:'string'}},required:['name','size','color']},
- model_edit:{type:'object',properties:{id:{type:'string'},operation:{type:'string',enum:['extrude','inset','weld']},face:{type:'integer'},distance:{type:'number'}},required:['id','operation','face','distance']},
+ model_edit:{type:'object',properties:{id:{type:'string'},operation:{type:'string',enum:['extrude','inset','weld','bevel','extract']},face:{type:'integer'},distance:{type:'number'}},required:['id','operation','face','distance']},
  get_timeline_state:{type:'object',properties:{},required:[]},
  get_scene_summary:{type:'object',properties:{},required:[]},
  inspect_object:{type:'object',properties:{id:{type:'string'}},required:['id']},
@@ -27,7 +27,7 @@ export class SceneToolExecutor{
   if(!Object.hasOwn(tools,name)||!args||typeof args!=='object'||Array.isArray(args))throw Error('Unknown scene tool');
   const schema=tools[name];if(Object.keys(args).some(k=>!Object.hasOwn(schema.properties,k))||schema.required.some(k=>args[k]===undefined))throw Error('Invalid tool arguments');
   if(name==='model_create'){if(!vector(args.size)||typeof args.name!=='string'||!/^#[0-9a-f]{6}$/i.test(args.color))throw Error('Invalid model');this.reserve(1);return this.adapter.model_create(args);}
-  if(name==='model_edit'){if(typeof args.id!=='string'||!['extrude','inset','weld'].includes(args.operation)||!Number.isInteger(args.face)||args.face<0||!Number.isFinite(args.distance))throw Error('Invalid model edit');this.reserve(1);return this.adapter.model_edit(args);}
+  if(name==='model_edit'){if(typeof args.id!=='string'||!['extrude','inset','weld','bevel','extract'].includes(args.operation)||!Number.isInteger(args.face)||args.face<0||!Number.isFinite(args.distance))throw Error('Invalid model edit');this.reserve(1);return this.adapter.model_edit(args);}
   if(['get_timeline_state','get_scene_summary','inspect_object','get_world_position','get_character_direction','find_object'].includes(name)){if(Object.keys(args).some(k=>!tools[name].required.includes(k))||tools[name].required.some(k=>typeof args[k]!=='string'||!args[k]))throw Error('Invalid observation');return this.adapter[name](args);}
   if(name==='create_world_block'){if(!vector(args.position)||(args.size&&!vector(args.size)))throw Error('Invalid block');this.reserve(1);return this.adapter[name](args);}
   if(name==='create_camera'){if(!vector(args.position)||(args.target&&!vector(args.target)))throw Error('Invalid camera');this.reserve(1);return this.adapter[name](args);}
