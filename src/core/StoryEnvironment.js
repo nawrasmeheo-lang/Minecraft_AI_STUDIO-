@@ -60,6 +60,16 @@ export function environmentLayout(input){
   if(e.type==='city'&&x%6===1&&z%6===1&&n>.3){for(let y=h+1;y<=h+2+Math.floor(n*4);y++)add('stone',X,y,Z);}
  }
  for(const [i,name] of e.structures.entries())structureBlocks(name,add,half,e.seed+i*31);
+ for(const [i,detail] of e.details.entries()){
+  const n=detail.normalize('NFKC').toLowerCase(),x=Math.floor((noise(i,e.seed,e.seed+13)*2-1)*Math.max(1,half-2)),z=Math.floor((noise(e.seed,i,e.seed+29)*2-1)*Math.max(1,half-2));
+  if(/lamp|lantern|light|مصابيح|فوانيس|اضاءه/.test(n))add('glowstone',x,2,z);
+  if(/flower|garden|زهور|حديقه|حدائق/.test(n))for(let j=-1;j<=1;j++)add('poppy',x+j,1,z);
+  if(/fence|سياج|سور خشبي/.test(n))for(let j=-2;j<=2;j++)add('oak_fence',x+j,1,z);
+  if(/road|path|طريق|ممر/.test(n))for(let j=-half;j<=half;j++)add('cobblestone',j,1,z);
+  if(/rock|boulder|صخور|صخر/.test(n))for(let j=0;j<3;j++)add('stone',x+j,1,z);
+  if(/moss|طحلب/.test(n))add('moss_block',x,1,z);
+  if(/waterfall|river|stream|نهر|شلال|جدول/.test(n))for(let j=-2;j<=2;j++)add('water',x,0,z+j);
+ }
  return blocks;
 }
 export function editEnvironment(plan,shotIndex,patch){
