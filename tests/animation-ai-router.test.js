@@ -244,3 +244,24 @@ test('vision rejects missing motion, invalid duration and blank identifiers',asy
  const report=inspectMotion({durationFrames:2,bones:[{id:' ',keys:[{frame:0,position:[0,0,0],rotation:[0,0,0]}]}]});
  assert.equal(report.accepted,false);assert.ok(report.issues.includes('invalid track'));
 });
+
+test('motion resource limits reject malformed and excessive inputs',async()=>{
+ const {blendPose,resampleArc,inertialRecovery,measureFootSlip,estimateSupportCenter,sampleTrack}=await import('../src/core/MotionTiming.js');
+ const {buildMotion,parseLocalMotionPlan}=await import('../src/core/MotionCreator.js');
+ const pose={position:[0,0,0],rotation:[0,0,0]};
+ const key={frame:0,...pose};
+ const rig=[{id:'a',name:'body',...pose}];
+ const stage={action:'idle',seconds:1};
+ assert.throws(()=>blendPose(pose,pose,.5,3));
+ assert.throws(()=>resampleArc([key],-1,2));
+ assert.throws(()=>inertialRecovery([key],0,601));
+ assert.throws(()=>measureFootSlip(Array(602).fill({contact:true,position:[0,0,0]})));
+ assert.throws(()=>estimateSupportCenter(Array(257).fill([0,0,0])));
+ assert.throws(()=>sampleTrack(Array(602).fill(key),0));
+ assert.equal(parseLocalMotionPlan('x'.repeat(1025)),null);
+ assert.throws(()=>buildMotion([{...rig[0],id:' '}],[stage]),/rig/);
+ assert.throws(()=>buildMotion(rig,[{...stage,footConstraints:Array(17).fill({})}]),/constraints/);
+ assert.throws(()=>buildMotion(rig,[{...stage,footConstraints:[{chain:['a','a'],cycles:0}]}]),/chain/);
+ assert.throws(()=>buildMotion(rig,[{...stage,footConstraints:[{chain:Array(17).fill('a')}]}]),/chain/);
+ assert.ok(buildMotion(rig,[stage]).bones.length);
+});
