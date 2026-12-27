@@ -20,7 +20,7 @@ test('director refuses untrusted endpoint before loading secret',async()=>{
 test('director does not fetch if cancelled while loading key',async()=>{
  const c=new AbortController();let fetched=false;
  const d=new AIDirector({getKey:async()=>{c.abort();return 'secret';},endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'test',fetchImpl:()=>{fetched=true;}});
- await assert.rejects(d.generate({traverse(){}},'walk',c.signal),{name:'AbortError'});assert.equal(fetched,false);
+ await assert.rejects(d.generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'walk',c.signal),{name:'AbortError'});assert.equal(fetched,false);
 });
 
 import {shouldUseLocalAnimation,localDirection,generateLocalMotion} from '../src/core/LocalDirector.js';
@@ -46,18 +46,18 @@ test('animation director retries transient errors only and preserves bone names'
 });
 test('animation director does not retry authorization or invalid output',async()=>{
  let calls=0;const make=fetchImpl=>new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b'],fetchImpl});
- await assert.rejects(make(async()=>{calls++;return {ok:false,status:401};}).generate({traverse(){}},'animate'),/401/);assert.equal(calls,1);
- calls=0;await assert.rejects(make(async()=>{calls++;return {ok:true,text:async()=>'{bad'};}).generate({traverse(){}},'animate'));assert.equal(calls,1);
+ await assert.rejects(make(async()=>{calls++;return {ok:false,status:401};}).generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'animate'),/401/);assert.equal(calls,1);
+ calls=0;await assert.rejects(make(async()=>{calls++;return {ok:true,text:async()=>'{bad'};}).generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'animate'));assert.equal(calls,1);
 });
 
 test('network failures retry once per distinct model; cancellation never retries',async()=>{
  const make=fetchImpl=>new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b','b'],fetchImpl});
- let calls=0;await assert.rejects(make(async()=>{calls++;throw new TypeError('network');}).generate({traverse(){}},'animate'),/network/);assert.equal(calls,2);
- calls=0;const controller=new AbortController();await assert.rejects(make(async()=>{calls++;controller.abort();return {ok:false,status:503};}).generate({traverse(){}},'animate',controller.signal),{name:'AbortError'});assert.equal(calls,1);
+ let calls=0;await assert.rejects(make(async()=>{calls++;throw new TypeError('network');}).generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'animate'),/network/);assert.equal(calls,2);
+ calls=0;const controller=new AbortController();await assert.rejects(make(async()=>{calls++;controller.abort();return {ok:false,status:503};}).generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'animate',controller.signal),{name:'AbortError'});assert.equal(calls,1);
 });
 test('truncated animation output is rejected',async()=>{
  const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'a',fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify({choices:[{finish_reason:'length',message:{content:'{}'}}]})})});
- await assert.rejects(d.generate({traverse(){}},'animate'),/incomplete: length/);
+ await assert.rejects(d.generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'animate'),/incomplete: length/);
 });
 
 test('AI pose interpolation uses shortest rotation and preserves exact endpoints',async()=>{
@@ -72,12 +72,12 @@ test('AI pose interpolation uses shortest rotation and preserves exact endpoints
 test('failed Gemini response body is released before fallback',async()=>{
  let calls=0,released=0;
  const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b'],fetchImpl:async()=>{calls++;if(calls===1)return {ok:false,status:429,body:{cancel:async()=>{released++;}}};assert.equal(released,1);return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify({fps:24,durationFrames:1,bones:[],camera:{keys:[]}})}}]})};}});
- await d.generate({traverse(){}},'animate');assert.equal(calls,2);
+ await d.generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'animate');assert.equal(calls,2);
 });
 
 test('Gemini rejects incomplete reasons, malformed envelopes and blank credentials',async()=>{
  const make=(key,payload)=>new AIDirector({getKey:async()=>key,endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'a',fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify(payload)})});
- const root={traverse(){}};
+ const root={traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}};
  await assert.rejects(make('  ',{}).generate(root,'walk'),/API key/);
  await assert.rejects(make('key',null).generate(root,'walk'),/envelope/);
  await assert.rejects(make('key',{choices:[{finish_reason:'content_filter',message:{content:'{}'}}]}).generate(root,'walk'),/incomplete: content_filter/);
@@ -93,7 +93,7 @@ test('AI motion rejects malformed containers and bone tracks',()=>{
 });
 test('AI director rejects missing endpoint explicitly',async()=>{
  const d=new AIDirector({getKey:async()=> 'key',model:'a'});
- await assert.rejects(d.generate({traverse(){}},'walk'),/endpoint required/);
+ await assert.rejects(d.generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'walk'),/endpoint required/);
 });
 
 test('Gemini tool calls execute before final text and return timeline state',async()=>{
