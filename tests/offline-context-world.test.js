@@ -26,3 +26,5 @@ test('offline builder respects bounds, color and explicit confirmation',async()=
  assert.throws(()=>planOfflineWorld('ابن عدد 101 مكعب'),/100/);
  await assert.rejects(()=>applyOfflineWorld(planOfflineWorld('ابن قلعة'),tools,{confirm:async()=>true}),/المبنى المعقد/);
 });
+
+test('story movement follows heading and jump lands',()=>{const a={id:'hero',name:'البطل',position:[0,2,0],rotation:[0,90,0],bones:[]};const m=compileArabicStory('البطل يمشي. ثم يقفز.',[a]).motion.bones[0];assert.ok(m.keys.some(k=>k.position[2]<-1));assert.equal(m.keys.at(-1).position[1],2);assert.ok(m.keys.some(k=>k.position[1]>2));});
