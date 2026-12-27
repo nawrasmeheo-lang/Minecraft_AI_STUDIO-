@@ -68,3 +68,9 @@ test('AI pose interpolation uses shortest rotation and preserves exact endpoints
  applyPose(target,track,0);assert.ok(Math.abs(target.rotation.values[1]-179*Math.PI/180)<1e-10);
  applyPose(target,track,10);assert.ok(Math.abs(target.rotation.values[1]+179*Math.PI/180)<1e-10);
 });
+
+test('failed Gemini response body is released before fallback',async()=>{
+ let calls=0,released=0;
+ const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b'],fetchImpl:async()=>{calls++;if(calls===1)return {ok:false,status:429,body:{cancel:async()=>{released++;}}};assert.equal(released,1);return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify({fps:24,durationFrames:1,bones:[],camera:{keys:[]}})}}]})};}});
+ await d.generate({traverse(){}},'animate');assert.equal(calls,2);
+});
