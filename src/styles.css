@@ -258,3 +258,10 @@ html,body{width:100%;height:100%;overflow:hidden}
  .asset-workbench button{min-width:0}
  .viewport-tools{top:4px!important;right:4px!important;left:4px!important;max-width:none!important}
 }
+
+
+/* Direct manipulation first; numeric transforms are an optional precision drawer. */
+.precision-controls{margin:8px 0;border:1px solid var(--line);border-radius:4px;padding:7px;background:#14161b}
+.precision-controls>summary{cursor:pointer;color:#aeb8c8;font-size:12px;padding:4px}
+.precision-controls:not([open])>section{display:none}
+.precision-controls[open]>section{padding:8px 2px}
