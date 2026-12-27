@@ -207,3 +207,10 @@ html,body{background:#101116;color:var(--text)}
 .assistant-actions button{flex:1 1 110px}
 button:disabled{pointer-events:none}
 @media(max-width:800px){.studio>header .brand small{display:none}.studio>header button{padding:4px}.editor-extra{bottom:34px}}
+
+/* Batch 1: overlays never block header controls and hidden pagination stays hidden. */
+#more[hidden],.workbench-host[hidden]{display:none!important}
+.studio>header{position:relative;z-index:30}
+.studio>header .header-actions{position:relative;z-index:31;pointer-events:auto}
+#assets{list-style:none;padding-inline:4px;margin:0}
+@media(max-width:700px){.studio>header{position:relative}.workbench-host:not([hidden]){width:100%}}
