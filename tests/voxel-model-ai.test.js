@@ -43,7 +43,7 @@ test('Gemini function-call loop creates then edits a live scene mesh',async()=>{
   else parts=[{text:'Model created and edited'}];
   return {ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts}}]})};
  };
- assert.equal(await runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'test',prompt:'Create a mesh and extrude a face',executor,fetchImpl}),'Model created and edited');
+ assert.equal(await runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',key:'test',model:'test',prompt:'Create a mesh and extrude a face',executor,fetchImpl}),'Model created and edited');
  assert.equal(turn,3);assert.ok(createdId);assert.equal(root.children.length,1);
  assert.ok(objects.get(createdId).geometry.getAttribute('position').count>36);
  assert.equal(stack.length,2);
