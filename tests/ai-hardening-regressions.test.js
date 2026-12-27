@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {createGateway} from '../src/core/ToolGateway.js';
+import {SceneToolExecutor} from '../src/core/SceneToolExecutor.js';
+import {characterTools,solveCCD} from '../src/core/CharacterControlTools.js';
+import {createWorldCameraTools} from '../src/core/WorldCameraTools.js';
+import {parseMinuteRequest,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
+
+test('gateway requires declared mandatory arguments and respects project frame limit',async()=>{
+ const o=new THREE.Object3D(),store={registry:{objects:new Map([[o.uuid,o]])},fps:24};
+ let frame=0;const call=createGateway({store,bus:{execute:async c=>c.execute()},setFrame:f=>frame=f,getFrame:()=>frame});
+ await assert.rejects(call({name:'set_current_frame'}),/Invalid arguments/);
+ await assert.rejects(call({name:'set_current_frame',arguments:{frame:36001}}),/Invalid frame/);
+ await assert.rejects(call({name:'set_transform',arguments:{position:[1,2,3]}}),/Invalid arguments/);
+ await call({name:'set_current_frame',arguments:{frame:36000}});
+ assert.equal(frame,36000);
+});
+
+test('camera keyframes cannot exceed the studio timeline',async()=>{
+ const root=new THREE.Group(),objects=new Map(),registry={objects,register:(id,o)=>objects.set(id,o)};
+ const bus={execute:async command=>{await command.execute();}};
+ const tools=createWorldCameraTools({root,registry,bus});
+ const {id}=await tools.create_camera({position:[0,2,5]});
+ await assert.rejects(tools.move_camera({id,position:[1,2,3],frame:36001}),/Invalid frame/);
+});
+
+test('character inspection rejects missing and out-of-range frames',async()=>{
+ const inspect=characterTools({observe:(actor,frame)=>({actor,frame})}).inspect_character.run;
+ await assert.rejects(inspect({actor:'hero'}),/Invalid inspection request/);
+ await assert.rejects(inspect({actor:'hero',frame:36001}),/Invalid inspection request/);
+ assert.deepEqual(await inspect({actor:'hero',frame:24}),{actor:'hero',frame:24});
+});
+
+test('IK solver rejects malformed chains and unsafe iteration counts',()=>{
+ assert.throws(()=>solveCCD([],new THREE.Vector3()),/IK chain/);
+ const a=new THREE.Object3D(),b=new THREE.Object3D();a.add(b);
+ assert.throws(()=>solveCCD([a,b],new THREE.Vector3(),{iterations:1000}),/IK chain/);
+ assert.throws(()=>solveCCD([a,b],new THREE.Vector3(NaN,0,0)),/IK chain/);
+});
+
+test('scene executor validates its budget configuration',()=>{
+ assert.throws(()=>new SceneToolExecutor({}, {limit:0}),/configuration/);
+ assert.throws(()=>new SceneToolExecutor({}, {limit:1.5}),/configuration/);
+});
+
+test('failed scene mutations do not consume the operation budget',async()=>{
+ let fail=true,calls=0;
+ const executor=new SceneToolExecutor({create_camera:async()=>{calls++;if(fail)throw Error('camera failure');return {id:'camera'};}},{limit:1});
+ await assert.rejects(executor.execute('create_camera',{position:[0,2,5]}),/camera failure/);
+ assert.equal(executor.used,0);
+ fail=false;
+ assert.deepEqual(await executor.execute('create_camera',{position:[0,2,5]}),{id:'camera'});
+ assert.equal(executor.used,1);
+ assert.equal(calls,2);
+});
+
+test('camera and character mutations consume the same bounded operation budget',async()=>{
+ let cameraMoves=0;
+ const executor=new SceneToolExecutor({move_camera:async()=>{cameraMoves++;},moveCharacter:async()=>{}},{limit:1});
+ await executor.execute('move_camera',{id:'cam-1',position:[1,2,3],frame:0});
+ assert.equal(executor.used,1);
+ await assert.rejects(executor.execute('move_camera',{id:'cam-1',position:[2,2,3],frame:1}),/operation limit/);
+ assert.equal(cameraMoves,1);
+});
+
+test('Arabic and Persian numerals are parsed in offline minute requests',()=>{
+ assert.equal(parseMinuteRequest('مشهد دقيقة كل ١٠ ثواني').segmentFrames,240);
+ assert.equal(parseMinuteRequest('مشهد دقيقة كل ۱۰ ثواني').segmentFrames,240);
+});
+
+test('offline minute rejects duplicate actor identifiers',()=>{
+ assert.throws(()=>compileOfflineMinute('مشهد دقيقة امش',[{id:'hero',position:[0,0,0]},{id:'hero',position:[1,0,0]}]),/مكررة/);
+});
+
+test('Arabic story rejects duplicate actor identifiers instead of overwriting tracks',()=>{
+ assert.throws(()=>compileArabicStory('البطل يمشي.',[{id:'hero',name:'البطل',position:[0,0,0]},{id:'hero',name:'الصديق',position:[1,0,0]}]),/مكررة/);
+});
