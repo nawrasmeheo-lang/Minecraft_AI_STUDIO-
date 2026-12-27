@@ -303,14 +303,11 @@ const worldButton=document.createElement('button');worldButton.textContent='Impo
 let activeWorld=null;
 worldInput.onchange=async()=>{try{status('#viewport-status','Reading world…');const result=await importWorld([...worldInput.files]);if(activeWorld){root.remove(activeWorld);disposeAsset(activeWorld);}activeWorld=result.world;root.add(activeWorld);const center=result.box.getCenter(new THREE.Vector3()),size=result.box.getSize(new THREE.Vector3()),distance=Math.max(size.x,size.y,size.z,1);controls?.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(distance,distance*.65,distance));camera.far=Math.max(1000,distance*20);camera.updateProjectionMatrix();controls?.update();tree();window.draw();status('#viewport-status',result.missing||'World loaded: '+activeWorld.name);}catch(e){status('#viewport-status',e);}finally{worldInput.value='';}};
 
-const aiModelTools=createAIModelTools({root,store:projectStore,bus:commandBus,refresh:refreshEditor});
-window.studioToolGateway=createGateway({store:projectStore,bus:commandBus,setFrame,getFrame:()=>frame,worldTools:createWorldCameraTools({root,registry:projectStore.registry,bus:commandBus,refresh:refreshEditor}),modelTools:aiModelTools});
+window.studioToolGateway=createGateway({store:projectStore,bus:commandBus,setFrame,getFrame:()=>frame,worldTools:createWorldCameraTools({root,registry:projectStore.registry,bus:commandBus,refresh:refreshEditor})});
 for(const name of ['get_timeline_state','get_scene_summary','inspect_object','get_world_position','get_character_direction','find_object'])commandAdapter[name]=a=>window.studioToolGateway({name,arguments:a});
 commandAdapter.create_world_block=a=>window.studioToolGateway({name:'create_world_block',arguments:a});
 commandAdapter.create_camera=a=>window.studioToolGateway({name:'create_camera',arguments:a});
 commandAdapter.move_camera=a=>window.studioToolGateway({name:'move_camera',arguments:a});
-commandAdapter.model_create=a=>window.studioToolGateway({name:'model_create',arguments:a});
-commandAdapter.model_edit=a=>window.studioToolGateway({name:'model_edit',arguments:a});
 
 // Initial hierarchy is rendered after all editor controls have been initialized.
 tree();
