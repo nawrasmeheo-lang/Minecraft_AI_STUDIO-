@@ -24,7 +24,7 @@ export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
  button('Inset الوجه',async()=>{const m=current();await replaceGeometry(m,editPlanarFace(m.geometry,Number(face.value),{inset:Number(amount.value)}));});
  button('Weld الرؤوس',async()=>{const m=current();await replaceGeometry(m,weldGeometry(m.geometry,Number(amount.value)));});
  button('Bevel الوجه',async()=>{const m=current();await replaceGeometry(m,bevelPlanarFace(m.geometry,Number(face.value),Number(amount.value)));});
- button('Extract الوجه',()=>{const m=draft?current():editable(),result=extractPlanarFace(m.geometry,Number(face.value));const before=m.geometry;const part=new THREE.Mesh(result.extracted,m.material.clone());part.name=m.name+' extracted';await bus.execute({type:'model:extract',execute(){m.geometry=result.remaining;m.add(part);},undo(){part.removeFromParent();m.geometry=before;}});selectedMesh=part;});
+ button('Extract الوجه',async()=>{const m=draft?current():editable(),result=extractPlanarFace(m.geometry,Number(face.value));const before=m.geometry;const part=new THREE.Mesh(result.extracted,m.material.clone());part.name=m.name+' extracted';await bus.execute({type:'model:extract',execute(){m.geometry=result.remaining;m.add(part);},undo(){part.removeFromParent();m.geometry=before;}});selectedMesh=part;});
  button('تراجع عن تعديل',()=>bus.undo());
  button('دمج القطع',()=>{if(!draft||draft.children.length<2)throw Error('أضف قطعتين');const group=new THREE.Group();group.name=name.value+' • merged';for(const m of [...draft.children])group.add(m);draft.add(group);});
  
