@@ -9,3 +9,13 @@ test('observation tools execute and reject undeclared arguments',async()=>{
  await assert.rejects(()=>e.execute('toString',{}));
  assert.ok(sceneToolDeclarations.some(x=>x.name==='get_world_position'));
 });
+
+test('model weld does not require a face selection',async()=>{
+ let received=null;
+ const executor=new SceneToolExecutor({model_edit:async args=>{received=args;return {id:args.id,operation:args.operation};}});
+ const declaration=sceneToolDeclarations.find(tool=>tool.name==='model_edit');
+ assert.ok(!declaration.parameters.required.includes('face'));
+ assert.deepEqual(await executor.execute('model_edit',{id:'mesh-1',operation:'weld',distance:0.001}),{id:'mesh-1',operation:'weld'});
+ assert.deepEqual(received,{id:'mesh-1',operation:'weld',distance:0.001});
+ await assert.rejects(executor.execute('model_edit',{id:'mesh-1',operation:'extrude',distance:0.1}),/Invalid model edit/);
+});
