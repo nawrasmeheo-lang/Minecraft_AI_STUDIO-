@@ -43,7 +43,7 @@ function structureBlocks(name,add,half,seed){
 }
 export function environmentLayout(input){
  const e=environmentFor(input),blocks=[],half=Math.floor(e.size/2);
- const add=(asset,x,y,z)=>blocks.push({asset,position:[e.origin[0]+x,e.origin[1]+y,e.origin[2]+z]});
+ const add=(asset,x,y,z)=>{if(blocks.length<12000)blocks.push({asset,position:[e.origin[0]+x,e.origin[1]+y,e.origin[2]+z]});};
  const top=e.type==='beach'||e.type==='ocean'?'sand':e.type==='city'||e.type==='cave'?'stone':'grass_block';
  for(let x=0;x<e.size;x++)for(let z=0;z<e.size;z++){
   const X=x-half,Z=z-half,n=noise(x,z,e.seed),distance=Math.sqrt(X*X+Z*Z);
