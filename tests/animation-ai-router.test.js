@@ -107,12 +107,12 @@ test('Gemini fallback uses next independent key only before tool execution',asyn
  const {runGeminiToolFallback}=await import('../src/core/SceneToolExecutor.js');
  const keys=[];
  const fetchImpl=async(url,opts)=>{keys.push(opts.headers['x-goog-api-key']);if(keys.length===1)return {ok:false,status:429};return {ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:[{text:'done'}]}}]})};};
- const result=await runGeminiToolFallback({keys:['k1','k2','k2'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{execute(){}},fetchImpl});
+ const result=await runGeminiToolFallback({keys:['k1','k2','k2'],models:['m'],endpoint:'https://generativelanguage.googleapis.com/v1beta/models',prompt:'x',executor:{execute(){}},fetchImpl});
  assert.equal(result,'done');assert.deepEqual(keys,['k1','k2']);
 });
 test('Gemini fallback never repeats potentially mutated scene',async()=>{
  const {runGeminiToolFallback}=await import('../src/core/SceneToolExecutor.js');let requests=0;
- await assert.rejects(runGeminiToolFallback({keys:['k1','k2'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{execute(){}},fetchImpl:async()=>{requests++;return requests===1?{ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:[{functionCall:{name:'get_timeline_state',args:{}}}]}}]})}:{ok:false,status:503};}}),/503/);
+ await assert.rejects(runGeminiToolFallback({keys:['k1','k2'],models:['m'],endpoint:'https://generativelanguage.googleapis.com/v1beta/models',prompt:'x',executor:{execute(){}},fetchImpl:async()=>{requests++;return requests===1?{ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:[{functionCall:{name:'get_timeline_state',args:{}}}]}}]})}:{ok:false,status:503};}}),/503/);
  assert.equal(requests,2);
 });
 
@@ -127,4 +127,10 @@ test('Gemini tool runner releases rejected HTTP response body',async()=>{
  const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');let released=0;
  await assert.rejects(runGeminiTools({endpoint:'https://example.test',key:'test',model:'test',prompt:'x',executor:{},fetchImpl:async()=>({ok:false,status:429,body:{async cancel(){released++;}}})}),/429/);
  assert.equal(released,1);
+});
+
+test('Gemini fallback refuses untrusted credential destination',async()=>{
+ const {runGeminiToolFallback}=await import('../src/core/SceneToolExecutor.js');let fetched=false;
+ await assert.rejects(runGeminiToolFallback({keys:['secret'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{},fetchImpl:()=>{fetched=true;}}),/Trusted Gemini endpoint/);
+ assert.equal(fetched,false);
 });
