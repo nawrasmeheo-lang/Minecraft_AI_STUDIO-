@@ -1,3 +1,4 @@
+import {installPanelResize} from './core/PanelResize.js';
 import {moveKeyCommand,bindKeyDrag} from './core/TimelineEdit.js';
 import {renderSceneOutliner} from './core/SceneOutliner.js';
 import {createAIModelTools} from './core/AIModelTools.js';
@@ -225,3 +226,5 @@ commandAdapter.move_camera=a=>window.studioToolGateway({name:'move_camera',argum
 
 // Initial hierarchy is rendered after all editor controls have been initialized.
 tree();
+
+installPanelResize(document.querySelector('.studio'));
