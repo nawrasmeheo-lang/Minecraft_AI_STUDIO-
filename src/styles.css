@@ -319,3 +319,9 @@ html,body{width:100%;height:100%;overflow:hidden}
  .studio[data-workspace=camera] .editor-main{grid-row:3!important;grid-column:1!important}
  .studio[data-workspace=camera] .viewport{min-height:0}
 }
+
+@media(max-width:800px){
+ .studio[data-workspace=assets]{grid-template-columns:minmax(0,1fr)!important}
+ .studio[data-workspace=assets] .editor-main>.viewport{grid-column:1!important}
+ .studio[data-workspace=assets] .scene-panel{grid-column:1!important}
+}
