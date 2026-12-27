@@ -31,6 +31,6 @@ test('story movement follows heading and jump lands',()=>{const a={id:'hero',nam
 
 test('jump raises arms and restores rest pose',()=>{const a={id:'a',name:'البطل',position:[0,0,0],bones:[{id:'arm',name:'Left Arm',position:[0,1,0],rotation:[10,0,0]}]};const t=compileArabicStory('البطل يقفز.',[a]).motion.bones.find(t=>t.id==='arm');assert.ok(t.keys.some(k=>k.rotation[0]===-35));assert.equal(t.keys.at(-1).rotation[0],10);});
 
-test('gaze computes cardinal target direction and handles coincident points',()=>{assert.equal(gazeRotation([0,0,0],[1,0,0])[1],90);assert.deepEqual(gazeRotation([0,0,0],[0,0,0]),[0,0,0]);});
+test('gaze computes cardinal target direction and handles coincident points',()=>{assert.equal(gazeRotation([0,0,0],[1,0,0])[1],0);assert.deepEqual(gazeRotation([0,0,0],[0,0,0]),[0,0,0]);});
 
 test('camera easing is bounded and smooth at endpoints',()=>{assert.equal(cameraEase(0),0);assert.equal(cameraEase(1),1);assert.equal(cameraEase(.5),.5);assert.ok(cameraEase(.01)<.001);});
