@@ -102,3 +102,16 @@ test('Gemini tool calls execute before final text and return timeline state',asy
  const result=await runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'test',prompt:'move',executor:{async execute(name,args){calls.push([name,args]);return {frame:args.frame};}},fetchImpl:async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:turn++===0?[{functionCall:{name:'move_character',args:{actor:'a',position:[1,0,0],frame:12}}}]:[{text:'done'}]}}]})})});
  assert.equal(result,'done');assert.equal(calls.length,1);assert.equal(calls[0][1].frame,12);
 });
+
+test('Gemini fallback uses next independent key only before tool execution',async()=>{
+ const {runGeminiToolFallback}=await import('../src/core/SceneToolExecutor.js');
+ const keys=[];
+ const fetchImpl=async(url,opts)=>{keys.push(opts.headers['x-goog-api-key']);if(keys.length===1)return {ok:false,status:429};return {ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:[{text:'done'}]}}]})};};
+ const result=await runGeminiToolFallback({keys:['k1','k2','k2'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{execute(){}},fetchImpl});
+ assert.equal(result,'done');assert.deepEqual(keys,['k1','k2']);
+});
+test('Gemini fallback never repeats potentially mutated scene',async()=>{
+ const {runGeminiToolFallback}=await import('../src/core/SceneToolExecutor.js');let requests=0;
+ await assert.rejects(runGeminiToolFallback({keys:['k1','k2'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{execute(){}},fetchImpl:async()=>{requests++;return requests===1?{ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:[{functionCall:{name:'get_timeline_state',args:{}}}]}}]})}:{ok:false,status:503};}}),/503/);
+ assert.equal(requests,2);
+});
