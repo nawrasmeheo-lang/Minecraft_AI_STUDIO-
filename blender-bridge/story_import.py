@@ -168,7 +168,7 @@ def create_environment(scene, parent, spec):
     size=spec['size']
     kind=spec['type']
     ox,oy,oz=spec['origin']
-    palette={'sand':(0.76,0.63,0.38,1),'water':(0.08,0.30,0.55,1),'grass':(0.25,0.48,0.12,1),'stone':(0.38,0.39,0.42,1),'wood':(0.32,0.18,0.07,1),'leaves':(0.12,0.38,0.12,1)}
+    palette={'sand':(0.76,0.63,0.38,1),'water':(0.08,0.30,0.55,1),'grass':(0.25,0.48,0.12,1),'stone':(0.38,0.39,0.42,1),'wood':(0.32,0.18,0.07,1),'leaves':(0.12,0.38,0.12,1),'snow':(0.88,0.93,0.98,1)}
     materials={}
     root=bpy.data.objects.new('Environment_'+kind,None)
     parent.objects.link(root)
@@ -212,7 +212,7 @@ def create_environment(scene, parent, spec):
         for obj in list(root.children):
             obj.scale.x=size/2
     elif kind=='ocean': slab('water',0,0)
-    elif kind in ('forest','plains'): slab('grass',0,0)
+    elif kind in ('forest','plains','swamp','village'): slab('grass',0,0)
     elif kind in ('city','cave'): slab('stone',0,0)
     if kind in ('forest','city'):
         for x in range(-size//2,size//2,4 if kind=='forest' else 6):
