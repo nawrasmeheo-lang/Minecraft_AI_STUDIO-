@@ -179,3 +179,10 @@ html,body{background:#101116;color:var(--text)}
 #viewport-status{overflow-wrap:anywhere;max-width:calc(100% - 12px)}
 @media(max-width:800px){.viewport-tools{left:4px;right:4px;max-width:none}.viewport-heading{top:38px}.panel-resize{display:none}.studio>aside button{min-height:36px}}
 @media(prefers-reduced-motion:reduce){.studio button{transition:none}}
+
+/* AI animation result remains readable in the inspector. */
+#ai-status{margin-top:8px;min-height:32px;padding:7px 9px;border:1px solid var(--line);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);background:var(--field);line-height:1.5}
+#ai-status[data-state=working]{border-color:#668bc4;color:#b8d4ff}
+#ai-status[data-state=success]{border-color:#559b77;color:#b8e5ca}
+#ai-status[data-state=error]{border-color:#b96b72;color:#ffc3c7}
+#cancel-ai:disabled{opacity:.5}
