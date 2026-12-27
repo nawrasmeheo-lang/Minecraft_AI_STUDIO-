@@ -15,7 +15,9 @@ on:
     paths:
       - 'src-tauri/**'
       - 'src/**'
+      - 'tests/**'
       - 'index.html'
+      - 'vite.config.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/desktop-build.yml'
@@ -39,12 +41,14 @@ jobs:
           npx playwright install chromium
       - name: Start frontend for interaction smoke test
         shell: pwsh
-        run: Start-Process npm.cmd -ArgumentList 'run','dev','--','--host','127.0.0.1' -RedirectStandardOutput vite.log -RedirectStandardError vite-error.log
+        run: |
+          $node=(Get-Command node).Source
+          Start-Process -FilePath $node -ArgumentList 'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','1420','--strictPort' -WorkingDirectory $PWD -RedirectStandardOutput vite.log -RedirectStandardError vite-error.log | Out-Null
       - name: Test interface interactions in Chromium
         shell: pwsh
         run: |
           $ready=$false
-          for($i=0;$i -lt 60;$i++){try{$r=Invoke-WebRequest http://127.0.0.1:1420 -UseBasicParsing;if($r.StatusCode -eq 200){$ready=$true;break}}catch{};Start-Sleep 2}
+          for($i=0;$i -lt 45;$i++){try{$r=Invoke-WebRequest http://127.0.0.1:1420 -UseBasicParsing -TimeoutSec 3;if($r.StatusCode -eq 200){$ready=$true;break}}catch{};Start-Sleep 1}
           if(!$ready){Get-Content vite.log,vite-error.log -ErrorAction SilentlyContinue;throw 'Frontend did not start'}
           node tests/ui-smoke.mjs
           if($LASTEXITCODE -ne 0){throw 'UI interaction test failed'}
