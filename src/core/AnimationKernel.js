@@ -82,7 +82,7 @@ export function createGaitFootController(chain,{contact=0,toeOff=.6,fade=.1,...o
   update(phase,{enabled=true,weight=1}={}){
    if(!Number.isFinite(phase)||!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid gait update');
    const p=((phase%1)+1)%1,d=(p-contact+1)%1;
-   if(!enabled||weight===0||d>=stance){plant.release();return {applied:false,active:false};}
+   if(!enabled||weight===0||d+1e-12>=stance){plant.release();return {applied:false,active:false};}
    if(!plant.active)plant.capture();
    const blend=fade===0?1:Math.min(1,d/fade,(stance-d)/fade);
    return {...plant.apply(weight*blend),active:true};
