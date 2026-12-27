@@ -18,10 +18,11 @@ export function resampleArc(keys,start,end,arc=0){
  for(let frame=start;frame<=end;frame++)out.push({frame,...blendPose(a,b,(frame-start)/(end-start),arc)});
  return out;
 }
-export function inertialRecovery(keys,start,end){
+export function inertialRecovery(keys,start,end,rest={position:[0,0,0],rotation:[0,0,0]}){
  if(!Number.isInteger(start)||!Number.isInteger(end)||end<=start)throw Error('Invalid recovery interval');
  const a=sampleTrack(keys,start),out=[];
- for(let frame=start;frame<=end;frame++){const w=1-ease((frame-start)/(end-start));out.push({frame,position:a.position.map(v=>v*w),rotation:a.rotation.map(v=>v*w)});}
+ if(!rest||!Array.isArray(rest.position)||rest.position.length!==3||!rest.position.every(Number.isFinite)||!Array.isArray(rest.rotation)||rest.rotation.length!==3||!rest.rotation.every(Number.isFinite))throw Error('Invalid rest pose');
+ for(let frame=start;frame<=end;frame++)out.push({frame,...blendPose(a,rest,(frame-start)/(end-start))});
  return out;
 }
 
