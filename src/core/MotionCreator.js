@@ -1,3 +1,4 @@
+import {blendPose,sampleTrack} from './MotionTiming.js';
 import {generateLocalMotion} from './LocalDirector.js';
 const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'وقوف'};
 export function createMotionPlan(steps,fps=24){
@@ -7,6 +8,6 @@ export function createMotionPlan(steps,fps=24){
 }
 export function buildMotion(rig,steps,fps=24){
  const plan=createMotionPlan(steps,fps),map=new Map();
- for(const step of plan){const clip=generateLocalMotion(rig,step.action,fps,(step.end-step.start)/fps);for(const bone of clip.bones){let track=map.get(bone.id);if(!track){track={id:bone.id,keys:[]};map.set(bone.id,track);}for(const key of bone.keys){const shifted={...key,frame:step.start+key.frame,position:[...key.position],rotation:[...key.rotation]};const last=track.keys.at(-1);if(last?.frame===shifted.frame)track.keys[track.keys.length-1]=shifted;else track.keys.push(shifted);}}}
+ for(const [index,step] of plan.entries()){const clip=generateLocalMotion(rig,step.action,fps,(step.end-step.start)/fps);for(const bone of clip.bones){let track=map.get(bone.id);if(!track){track={id:bone.id,keys:[]};map.set(bone.id,track);}const shifted=bone.keys.map(key=>({...key,frame:step.start+key.frame,position:[...key.position],rotation:[...key.rotation]}));const previous=track.keys.at(-1);if(index>0&&previous){const end=Math.min(step.end,step.start+Math.max(1,Math.round(fps*.2))),target=sampleTrack(shifted,end),blended=[];for(let frame=step.start;frame<=end;frame++){const pose=blendPose(previous,target,(frame-step.start)/(end-step.start));blended.push({frame,...pose});}shifted.splice(0,shifted.length,...blended,...shifted.filter(k=>k.frame>end));}for(const key of shifted){const last=track.keys.at(-1);if(last?.frame===key.frame)track.keys[track.keys.length-1]=key;else track.keys.push(key);}}}
  return {fps,durationFrames:plan.at(-1).end,bones:[...map.values()],camera:{keys:[]},plan};
 }
