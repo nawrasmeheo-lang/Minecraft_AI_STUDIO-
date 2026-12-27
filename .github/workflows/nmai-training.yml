@@ -17,12 +17,15 @@ jobs:
       - run: python -m pip install -r training/requirements.txt
       - run: python training/train_motion.py --check-data
       - run: python training/train_motion.py --epochs 8
-      - run: python training/evaluate_motion.py --model training/output/nmai-nano | tee training/output/evaluation.json
+      - run: python training/evaluate_motion.py --model training/output/nmai-nano > training/output/evaluation.json
+      - name: Validate evaluation report
+        run: python -c "import json; d=json.load(open('training/output/evaluation.json')); assert d['samples']>0; print(d)"
       - uses: actions/upload-artifact@v4
         with:
           name: nmai-nano-weights
           path: training/output/nmai-nano
           if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: nmai-evaluation
