@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 // Canonical time: zero-based integer frames. Canonical rotation: local quaternion [x,y,z,w].
-export const frameAt=(seconds,fps)=>{if(!Number.isFinite(seconds)||!Number.isFinite(fps)||fps<=0)throw Error('Invalid time');return Math.round(seconds*fps);};
+export const frameAt=(seconds,fps)=>{if(!Number.isFinite(seconds)||seconds<0||!Number.isFinite(fps)||fps<=0||!Number.isSafeInteger(Math.round(seconds*fps)))throw Error('Invalid time');return Math.round(seconds*fps);};
 export function normalizeTrack(track){
  if(!track.id||!Array.isArray(track.keys))throw Error('Invalid track');
- const keys=track.keys.map(k=>{if(!Number.isInteger(k.frame)||k.frame<0||!Array.isArray(k.value)||k.value.some(v=>!Number.isFinite(v)))throw Error('Invalid key');return {...k,value:[...k.value]};}).sort((a,b)=>a.frame-b.frame);
+ let dimension;const keys=track.keys.map(k=>{if(!Number.isSafeInteger(k.frame)||k.frame<0||!Array.isArray(k.value)||!k.value.length||k.value.some(v=>!Number.isFinite(v))||(dimension!==undefined&&dimension!==k.value.length))throw Error('Invalid key');dimension=k.value.length;if(track.type==='quaternion'&&(dimension!==4||Math.hypot(...k.value)<1e-12))throw Error('Invalid quaternion');return {...k,value:track.type==='quaternion'?new THREE.Quaternion().fromArray(k.value).normalize().toArray():[...k.value]};}).sort((a,b)=>a.frame-b.frame);
  if(keys.some((k,i)=>i&&keys[i-1].frame===k.frame))throw Error('Duplicate frame');return {...track,keys};
 }
 export function evaluateTrack(track,frame){
- const keys=track.keys;if(!keys.length)return null;let lo=0,hi=keys.length;
+ if(!Number.isFinite(frame))throw Error('Invalid evaluation frame');const keys=track.keys;if(!keys.length)return null;let lo=0,hi=keys.length;
  while(lo<hi){const m=(lo+hi)>>1;if(keys[m].frame<=frame)lo=m+1;else hi=m;}
  const a=keys[Math.max(0,lo-1)],b=keys[Math.min(keys.length-1,lo)];if(a===b||a.interpolation==='step')return [...a.value];
  let t=Math.max(0,Math.min(1,(frame-a.frame)/(b.frame-a.frame)));
@@ -16,8 +16,8 @@ export function evaluateTrack(track,frame){
  return a.value.map((v,i)=>v+(b.value[i]-v)*t);
 }
 export function editKeys(track,operation,selection,amount=0){
- const ids=new Set(selection);const keys=track.keys.filter(k=>operation!=='delete'||!ids.has(k.frame)).map(k=>({...k,frame:ids.has(k.frame)&&operation==='move'?k.frame+amount:k.frame}));
- if(operation==='reverse'){const selected=keys.filter(k=>ids.has(k.frame));if(selected.length){const a=selected[0].frame,b=selected.at(-1).frame;selected.forEach(k=>k.frame=a+b-k.frame);}}
+ if(!['delete','move','reverse'].includes(operation))throw Error('Invalid key operation');const ids=new Set(selection);const keys=track.keys.filter(k=>operation!=='delete'||!ids.has(k.frame)).map(k=>({...k,frame:ids.has(k.frame)&&operation==='move'?k.frame+amount:k.frame}));
+ if(operation==='reverse'){const selected=keys.filter(k=>ids.has(k.frame));if(selected.length){const a=Math.min(...selected.map(k=>k.frame)),b=Math.max(...selected.map(k=>k.frame));selected.forEach(k=>k.frame=a+(b-k.frame));}}
  return normalizeTrack({...track,keys});
 }
 export function captureRest(root){const map={};root.traverse(o=>{map[o.userData.modelId||o.uuid]={position:o.position.toArray(),quaternion:o.quaternion.toArray(),scale:o.scale.toArray(),name:o.name};});return map;}
