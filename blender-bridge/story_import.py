@@ -35,6 +35,7 @@ def apply_face(actor, rig, mapping, imported):
                     if bone and prop in bone:
                         bone[prop] = v
                         bone.keyframe_insert(data_path='["' + bpy.utils.escape_identifier(prop) + '"]', frame=frame)
+                        resolved.add(semantic)
                     else:
                         print('FACE unresolved bone property:', target.get('bone'), prop)
                 elif kind == 'object_property':
@@ -42,6 +43,7 @@ def apply_face(actor, rig, mapping, imported):
                     if prop in obj:
                         obj[prop] = v
                         obj.keyframe_insert(data_path='["' + bpy.utils.escape_identifier(prop) + '"]', frame=frame)
+                        resolved.add(semantic)
                     else:
                         print('FACE unresolved object property:', prop)
                 else:
