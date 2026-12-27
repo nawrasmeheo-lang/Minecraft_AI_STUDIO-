@@ -5,9 +5,20 @@ const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'و
 const localWords={walk:'walk',run:'run',jump:'jump',wave:'wave',idle:'idle','يمشي':'walk','امش':'walk','مشي':'walk','يركض':'run','يجري':'run','ركض':'run','جري':'run','يقفز':'jump','اقفز':'jump','قفز':'jump','يلوح':'wave','لوح':'wave','تحية':'wave','يقف':'idle','ثابت':'idle'};
 export function parseLocalMotionPlan(text){
  if(typeof text!=='string'||text.length>1024)return null;
- const parts=text.trim().toLowerCase().split(/(?:\s*[،,]\s*|\s+(?:ثم|then)\s+)/u).map(s=>s.trim().replace(/[.!؟]+$/u,'').trim());
- if(!parts.length||parts.length>32||parts.some(s=>!Object.hasOwn(localWords,s)))return null;
- return parts.map(s=>({action:localWords[s],seconds:2}));
+ const normalize=s=>s.toLowerCase().replace(/[أإآ]/gu,'ا').replace(/ى/gu,'ي').replace(/[^\p{L}\p{N}.\s]/gu,' ').trim();
+ const aliases=Object.entries(localWords).map(([word,action])=>[normalize(word),action]).sort((a,b)=>b[0].length-a[0].length);
+ const segments=normalize(text).split(/\s+(?:ثم|then|وبعدها|بعدها)\s+/u).filter(Boolean);
+ const steps=[];
+ for(const segment of segments){
+  const matches=[];for(const [word,action] of aliases){const re=new RegExp('(?:^|\\s)('+word+')(?:$|\\s)','gu');for(const m of segment.matchAll(re))matches.push({index:m.index,action,length:word.length});}
+  matches.sort((a,b)=>a.index-b.index||b.length-a.length);
+  const ordered=[];for(const m of matches)if(!ordered.some(x=>m.index<x.index+x.length&&x.index<m.index+m.length))ordered.push(m);
+  if(!ordered.length)return null;
+  const duration=segment.match(/(\d+(?:\.\d+)?)\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u);const seconds=duration?Number(duration[1]):2;
+  if(!Number.isFinite(seconds)||seconds<=0||seconds>10)return null;
+  for(const m of ordered){steps.push({action:m.action,seconds});if(steps.length>32)return null;}
+ }
+ return steps.length?steps:null;
 }
 export function createMotionPlan(steps,fps=24){
  if(!Array.isArray(steps)||!steps.length||steps.length>32||!Number.isInteger(fps)||fps<1||fps>60)throw Error('خطة الحركة غير صالحة.');
