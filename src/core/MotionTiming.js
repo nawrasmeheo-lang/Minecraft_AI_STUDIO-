@@ -7,3 +7,16 @@ export function sampleTrack(keys,frame){
  const t=ease((frame-a.frame)/(b.frame-a.frame));return {frame,position:a.position.map((v,i)=>v+(b.position[i]-v)*t),rotation:a.rotation.map((v,i)=>v+(((b.rotation[i]-v+180)%360+360)%360-180)*t)};
 }
 export function blendPose(a,b,t,arc=0){const u=ease(t);if(!Number.isFinite(arc))throw Error('Invalid arc');return {position:a.position.map((v,i)=>v+(b.position[i]-v)*u+(i===1?4*arc*u*(1-u):0)),rotation:a.rotation.map((v,i)=>v+(((b.rotation[i]-v+180)%360+360)%360-180)*u)};}
+
+export function resampleArc(keys,start,end,arc=0){
+ if(!Number.isInteger(start)||!Number.isInteger(end)||end<=start)throw Error('Invalid arc interval');
+ const a=sampleTrack(keys,start),b=sampleTrack(keys,end),out=[];
+ for(let frame=start;frame<=end;frame++)out.push({frame,...blendPose(a,b,(frame-start)/(end-start),arc)});
+ return out;
+}
+export function inertialRecovery(keys,start,end){
+ if(!Number.isInteger(start)||!Number.isInteger(end)||end<=start)throw Error('Invalid recovery interval');
+ const a=sampleTrack(keys,start),out=[];
+ for(let frame=start;frame<=end;frame++){const w=1-ease((frame-start)/(end-start));out.push({frame,position:a.position.map(v=>v*w),rotation:a.rotation.map(v=>v*w)});}
+ return out;
+}
