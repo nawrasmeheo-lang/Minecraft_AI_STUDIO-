@@ -2,7 +2,18 @@ import * as THREE from 'three';
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {SetTransformCommand} from './StudioState.js';
 export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,select,getSelected,refresh}){
+ const studio=host.closest('.studio');
+ const nav=document.createElement('nav');nav.className='workspace-tabs';nav.setAttribute('aria-label','مساحات العمل');
  const tools=document.createElement('div');tools.className='viewport-tools';host.parentElement.append(tools);
+ const modes=[['scene','المشهد'],['animation','التحريك'],['rig','الهيكل'],['assets','مكتبة الأصول'],['camera','الكاميرا']];
+ const cameraShelf=document.createElement('div');cameraShelf.className='camera-shelf';cameraShelf.setAttribute('aria-label','زوايا الكاميرا');
+ const cameraViews=[['perspective','منظور'],['front','أمامي'],['side','جانبي'],['top','علوي']];
+ const viewButtons=[];
+ for(const [id,label] of cameraViews){const b=document.createElement('button');b.textContent=label;b.type='button';b.onclick=()=>{const target=orbit.target.clone();const distance=Math.max(4,camera.position.distanceTo(target));const offsets={perspective:new THREE.Vector3(1,0.8,1).normalize(),front:new THREE.Vector3(0,0,1),side:new THREE.Vector3(1,0,0),top:new THREE.Vector3(0,1,0)};camera.position.copy(target).add(offsets[id].clone().multiplyScalar(distance));camera.up.copy(id==='top'?new THREE.Vector3(0,0,-1):new THREE.Vector3(0,1,0));camera.lookAt(target);orbit.update();draw();for(const [key,button] of viewButtons)button.setAttribute('aria-pressed',String(key===id));};cameraShelf.append(b);viewButtons.push([id,b]);}
+ tools.after(cameraShelf);
+ function setWorkspace(id){studio.dataset.workspace=id;for(const button of nav.children)button.setAttribute('aria-pressed',String(button.dataset.workspace===id));}
+ for(const [id,label] of modes){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.workspace=id;b.setAttribute('aria-pressed','false');b.onclick=()=>setWorkspace(id);nav.append(b);}
+ studio.querySelector('header').after(nav);setWorkspace('scene');
  const gizmo=new TransformControls(camera,renderer.domElement);const helper=gizmo.getHelper();scene.add(helper);gizmo.enabled=false;
  let before=null,dragging=false;const read=o=>({position:o.position.toArray(),rotation:o.rotation.toArray().slice(0,3),scale:o.scale.toArray()});
  const apply=(o,v)=>{o.position.fromArray(v.position);o.rotation.set(...v.rotation);o.scale.fromArray(v.scale);};
@@ -23,5 +34,5 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  const axis=new THREE.AxesHelper(1.5);scene.add(axis);button('المحاور','إظهار أو إخفاء المحاور',()=>{axis.visible=!axis.visible;draw();});
  function keyboard(e){if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;if(e.key==='w')mode('translate');if(e.key==='e')mode('rotate');if(e.key==='r')mode('scale');if(e.key==='Escape'&&dragging&&before&&gizmo.object){apply(gizmo.object,before);gizmo.detach();attach(getSelected());before=null;draw();}if(e.ctrlKey&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?bus.redo():bus.undo()).then(refresh).catch(console.error);}}
  window.addEventListener('keydown',keyboard);
- return {attach,setCamera(next){gizmo.camera=next;gizmo.raycaster.camera=next;},get dragging(){return dragging;},dispose(){window.removeEventListener('keydown',keyboard);gizmo.dispose();scene.remove(helper,axis);axis.geometry.dispose();axis.material.dispose();tools.remove();}};
+ return {attach,setCamera(next){gizmo.camera=next;gizmo.raycaster.camera=next;},get dragging(){return dragging;},dispose(){window.removeEventListener('keydown',keyboard);gizmo.dispose();scene.remove(helper,axis);axis.geometry.dispose();axis.material.dispose();nav.remove();cameraShelf.remove();tools.remove();}};
 }
