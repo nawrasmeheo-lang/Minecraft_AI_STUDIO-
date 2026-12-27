@@ -1,7 +1,7 @@
 import {assessMotion} from './AnimationQuality.js';
 export function inspectMotion(motion){
- const report=assessMotion(motion);
- const messages={'invalid track':'مسار مفصل غير صالح','duplicate track':'مفصل مكرر','invalid key':'إطار أو وضعية غير صالحة','angular jump':'قفزة زاوية كبيرة','empty motion':'لا توجد حركة'};
+ const report=assessMotion(motion&&Array.isArray(motion.bones)?motion:{bones:[]});
+ const messages={'invalid duration':'مدة الحركة غير صالحة','invalid track':'مسار مفصل غير صالح','duplicate track':'مفصل مكرر','invalid key':'إطار أو وضعية غير صالحة','angular jump':'قفزة زاوية كبيرة','empty motion':'لا توجد حركة'};
  return {...report,diagnostics:[...new Set(report.issues)].map(code=>({code,message:messages[code]||code})),local:true};
 }
 export function createVisionMonitor({inspect=inspectMotion,onReport=()=>{}}={}){
