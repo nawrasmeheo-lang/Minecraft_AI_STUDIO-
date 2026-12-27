@@ -5,3 +5,9 @@ const keys=[{frame:0,position:[0,0,0]},{frame:10,position:[1,2,3]}];
 test('moves a key without mutating source',()=>{const out=moveDirectKey(keys,10,5);assert.deepEqual(out.map(k=>k.frame),[0,5]);assert.equal(keys[1].frame,10);});
 test('rejects collision and invalid frames',()=>{assert.throws(()=>moveDirectKey(keys,10,0));assert.throws(()=>moveDirectKey(keys,10,-1));assert.throws(()=>moveDirectKey(keys,10,1.5));});
 test('command supports undo and redo',()=>{const object={userData:{aiKeys:structuredClone(keys)}};const c=moveKeyCommand(object,10,5);c.execute();assert.equal(object.userData.aiKeys[1].frame,5);c.undo();assert.deepEqual(object.userData.aiKeys,keys);c.execute();assert.equal(object.userData.aiKeys[1].frame,5);});
+
+import {editDirectKeys,pasteDirectKeys,replaceKeysCommand} from '../src/core/TimelineEdit.js';
+test('group move preserves relative spacing and source',()=>{const keys=[{frame:2},{frame:5},{frame:12}];assert.deepEqual(editDirectKeys(keys,[2,5],{offset:3}).map(k=>k.frame),[5,8,12]);assert.equal(keys[0].frame,2);});
+test('group move rejects collisions atomically',()=>{const keys=[{frame:2},{frame:5},{frame:12}];assert.throws(()=>editDirectKeys(keys,[2,5],{offset:7}));assert.deepEqual(keys.map(k=>k.frame),[2,5,12]);});
+test('clipboard preserves relative spacing and rejects occupied targets',()=>{const keys=[{frame:2},{frame:5}];assert.deepEqual(pasteDirectKeys(keys,keys,10).map(k=>k.frame),[2,5,10,13]);assert.throws(()=>pasteDirectKeys(keys,keys,2));});
+test('replacement undo restores original keys',()=>{const o={userData:{aiKeys:[{frame:1}]}};const c=replaceKeysCommand(o,[{frame:8}]);c.execute();assert.equal(o.userData.aiKeys[0].frame,8);c.undo();assert.equal(o.userData.aiKeys[0].frame,1);});
