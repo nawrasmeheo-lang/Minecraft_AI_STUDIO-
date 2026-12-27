@@ -173,3 +173,12 @@ test('motion arcs and recovery preserve endpoints',async()=>{
  assert.equal(measureFootSlip([{contact:true,position:[0,0,0]},{contact:true,position:[.1,0,0]}]),.1);
  assert.throws(()=>measureFootSlip([{contact:true,position:[NaN,0,0]}]));
 });
+
+test('support correction preserves height and validates contacts',async()=>{
+ const {estimateSupportCenter,stabilizeSupport}=await import('../src/core/MotionTiming.js');
+ const contacts=[[0,0,0],[2,0,4]];
+ assert.deepEqual(estimateSupportCenter(contacts),[1,0,2]);
+ assert.deepEqual(stabilizeSupport([3,5,4],contacts,.5),[2,5,3]);
+ assert.throws(()=>estimateSupportCenter([]));
+ assert.throws(()=>stabilizeSupport([0,0,0],contacts,2));
+});
