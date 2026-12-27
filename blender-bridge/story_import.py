@@ -385,6 +385,8 @@ def main():
             env_root['weather']=spec.get('weather','clear')
             env_root['timeOfDay']=spec.get('timeOfDay','day')
             env_root['terrain']=spec.get('terrain','flat')
+            env_root['missingResources']=json.dumps(spec.get('missingResources',[]),ensure_ascii=False)
+            env_root['terrain']=spec.get('terrain','flat')
         actors={}
         actor_armatures={}
         attachable_objects={}
