@@ -133,3 +133,20 @@ html,body{background:#101116;color:var(--text)}
  .studio>aside section{padding:6px}.viewport-tools{top:4px;right:4px;max-width:72%;scrollbar-width:none}.viewport-tools button,.viewport-tools select{font-size:11px;padding:3px 5px}.viewport-heading{font-size:10px;left:4px;top:4px}
  .track{grid-template-columns:90px minmax(180px,1fr)}.transport button{min-height:30px}
 }
+
+
+/* Hierarchical outliner */
+#scene-tree,#scene-tree ul{list-style:none;margin:0;padding:0}
+#scene-tree ul{padding-inline-start:13px;border-inline-start:1px solid #303541}
+#scene-tree .outliner-node{margin:0;min-width:0}
+#scene-tree summary,#scene-tree .outliner-leaf{display:flex;align-items:center;gap:2px;min-width:0;min-height:25px}
+#scene-tree summary{cursor:pointer;list-style:none}
+#scene-tree summary::-webkit-details-marker{display:none}
+#scene-tree summary::before{content:'▸';font-size:10px;color:#9298a5;flex:0 0 12px}
+#scene-tree details[open]>summary::before{content:'▾'}
+#scene-tree .outliner-leaf{padding-inline-start:14px}
+#scene-tree button{margin:0;min-height:23px;padding:2px 4px;border:0;background:transparent;font-size:12px}
+#scene-tree .outliner-select{flex:1;min-width:0;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scene-tree .outliner-select[aria-pressed=true]{background:#293d58;outline:1px solid #5279aa}
+#scene-tree .outliner-visibility{flex:0 0 24px;color:#9ca6b6}
+#inspector section{padding:0}.inspector-heading{border-bottom:1px solid var(--line)}
