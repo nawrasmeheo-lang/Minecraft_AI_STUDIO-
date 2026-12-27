@@ -475,5 +475,20 @@ def main():
         os.makedirs(os.path.dirname(output),exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=output)
         print('Saved '+output)
+        # Rendering is opt-in: the second CLI output path triggers an Eevee video render.
+        if len(args)>2 and args[2]:
+            render_path=os.path.abspath(args[2])
+            os.makedirs(os.path.dirname(render_path),exist_ok=True)
+            scene.render.image_settings.file_format='FFMPEG'
+            scene.render.ffmpeg.format='MPEG4'
+            scene.render.ffmpeg.codec='H264'
+            scene.render.ffmpeg.constant_rate_factor='MEDIUM'
+            scene.render.resolution_x=1920
+            scene.render.resolution_y=1080
+            scene.render.resolution_percentage=100
+            scene.render.filepath=render_path
+            scene.render.use_file_extension=True
+            bpy.ops.render.render(animation=True)
+            print('Rendered '+scene.render.filepath)
 
 if __name__=='__main__': main()
