@@ -213,3 +213,15 @@ test('offline vision detects invalid motion and skips unchanged inputs',async()=
  monitor.reset();monitor.check(motion);assert.equal(calls,2);
  monitor.setEnabled(false);monitor.check({});assert.equal(calls,2);
 });
+
+test('recovery returns to the rig rest transform and static tracks survive arcs',async()=>{
+ const {inertialRecovery}=await import('../src/core/MotionTiming.js');
+ const {buildMotion}=await import('../src/core/MotionCreator.js');
+ const rest={position:[2,3,4],rotation:[10,20,30]};
+ const keys=[{frame:0,position:[5,6,7],rotation:[40,50,60]}];
+ const recovery=inertialRecovery(keys,0,2,rest);
+ assert.deepEqual(recovery.at(-1).position,rest.position);assert.deepEqual(recovery.at(-1).rotation,rest.rotation);
+ const rig=[{id:'a',name:'unknown',...rest}];
+ const motion=buildMotion(rig,[{action:'idle',seconds:1,arc:1,followThrough:2}],24);
+ assert.ok(motion.bones[0].keys.length);assert.deepEqual(motion.bones[0].keys.at(-1).position,rest.position);
+});
