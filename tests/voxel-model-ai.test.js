@@ -6,23 +6,25 @@ test('AI creates and extrudes a mesh with undo',async()=>{const root=new THREE.G
 
 test('AI extracts and bevels a face with undo and redo',async()=>{const root=new THREE.Group(),objects=new Map(),stack=[];const bus={async execute(c){await c.execute();stack.push(c);}};const api=createAIModelTools({root,store:{registry:{objects,register:(id,o)=>objects.set(id,o)}},bus,refresh(){}});const {id}=await api.model_create({name:'block',size:[1,1,1],color:'#abcdef'});const mesh=objects.get(id),original=mesh.geometry;const result=await api.model_edit({id,operation:'extract',face:0,distance:0});const command=stack.pop();assert.ok(objects.has(result.extractedId));assert.equal(mesh.children.length,1);await command.undo();assert.equal(mesh.geometry,original);assert.equal(mesh.children.length,0);await command.execute();assert.equal(mesh.children.length,1);await command.undo();const bevel=await api.model_edit({id,operation:'bevel',face:0,distance:.1});assert.ok(bevel.triangles>12);await stack.pop().undo();assert.equal(mesh.geometry,original);});
 
-import {createGateway} from '../src/core/ToolGateway.js';
+import {SceneToolExecutor,sceneToolDeclarations} from '../src/core/SceneToolExecutor.js';
 
-test('studio gateway exposes AI model create/edit and registers created meshes',async()=>{
+test('Gemini scene executor routes model create/edit into the studio model tools',async()=>{
  const root=new THREE.Group(),objects=new Map(),stack=[];
  const registry={objects,register(id,o){objects.set(id,o);}};
  const store={registry,fps:24};
  const bus={async execute(command){await command.execute();stack.push(command);}};
- const refresh=()=>{};
- const modelTools=createAIModelTools({root,store,bus,refresh});
- const gateway=createGateway({store,bus,setFrame(){},getFrame:()=>0,modelTools});
- const created=await gateway({name:'model_create',arguments:{name:'AI prop',size:[1,2,1],color:'#aabbcc'}});
+ const modelTools=createAIModelTools({root,store,bus,refresh(){}});
+ const executor=new SceneToolExecutor(modelTools);
+ const declared=sceneToolDeclarations.map(tool=>tool.name);
+ assert.ok(declared.includes('model_create'));
+ assert.ok(declared.includes('model_edit'));
+ const created=await executor.execute('model_create',{name:'AI prop',size:[1,2,1],color:'#aabbcc'});
  assert.ok(created.id);
  assert.equal(root.children.length,1);
  assert.equal(registry.objects.get(created.id).name,'AI prop');
- const edited=await gateway({name:'model_edit',arguments:{id:created.id,operation:'extrude',face:0,distance:.2}});
+ const edited=await executor.execute('model_edit',{id:created.id,operation:'extrude',face:0,distance:.2});
  assert.equal(edited.id,created.id);
  assert.ok(edited.triangles>12);
- await assert.rejects(gateway({name:'model_create',arguments:{name:'bad',size:[-1,1,1],color:'#ffffff'}}));
- await assert.rejects(gateway({name:'model_edit',arguments:{id:created.id,operation:'delete',face:0,distance:1}}));
+ await assert.rejects(executor.execute('model_create',{name:'bad',size:[-1,1,1],color:'#ffffff'}));
+ await assert.rejects(executor.execute('model_edit',{id:created.id,operation:'delete',face:0,distance:1}));
 });
