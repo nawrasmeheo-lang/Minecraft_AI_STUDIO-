@@ -522,6 +522,34 @@ def main():
         collection.objects.link(light)
         light.rotation_euler=(0.4,-0.6,-0.3)
         light_data.energy=3
+        world=scene.world or bpy.data.worlds.new('MCStudioWorld')
+        scene.world=world
+        world.use_nodes=True
+        background=world.node_tree.nodes.get('Background')
+        if background:
+            color_socket=background.inputs.get('Color')
+            strength_socket=background.inputs.get('Strength')
+            time_palette={
+                'day':((0.48,0.62,0.82,1),3.0,(0.35,-0.55,-0.25)),
+                'sunset':((0.72,0.30,0.14,1),1.8,(0.9,-0.25,-0.7)),
+                'night':((0.018,0.028,0.09,1),0.45,(1.1,-0.15,-1.0))
+            }
+            weather_scale={'clear':1.0,'rain':0.72,'snow':0.82,'fog':0.58,'storm':0.35}
+            for spec in plan.get('environments',[]):
+                color,energy,rotation=time_palette.get(spec.get('timeOfDay','day'),time_palette['day'])
+                scale=weather_scale.get(spec.get('weather','clear'),1.0)
+                if color_socket:
+                    color_socket.default_value=color
+                    color_socket.keyframe_insert(data_path='default_value',frame=spec['start'])
+                    color_socket.keyframe_insert(data_path='default_value',frame=max(spec['start'],spec['end']-1))
+                if strength_socket:
+                    strength_socket.default_value=scale
+                    strength_socket.keyframe_insert(data_path='default_value',frame=spec['start'])
+                    strength_socket.keyframe_insert(data_path='default_value',frame=max(spec['start'],spec['end']-1))
+                light.rotation_euler=rotation
+                light.keyframe_insert(data_path='rotation_euler',frame=spec['start'])
+                light_data.energy=energy*scale
+                light_data.keyframe_insert(data_path='energy',frame=spec['start'])
         output=os.path.abspath(args[1]) if len(args)>1 else os.path.splitext(archive)[0]+'.blend'
         os.makedirs(os.path.dirname(output),exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=output)
