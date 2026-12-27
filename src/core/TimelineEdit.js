@@ -28,3 +28,11 @@ export function pasteDirectKeys(keys,clipboard,target){if(!clipboard.length||!Nu
 
 export function insertPoseKey(keys,frame,pose){if(!Number.isInteger(frame)||frame<0||frame>36000)throw Error('إطار غير صالح');const next=keys.filter(k=>k.frame!==frame).map(k=>structuredClone(k));next.push({frame,position:[...pose.position],rotation:[...pose.rotation]});return next.sort((a,b)=>a.frame-b.frame);}
 export function poseKeyCommand(object,frame){const before=structuredClone(object.userData.aiKeys||[]);const pose={position:object.position.toArray(),rotation:object.rotation.toArray().slice(0,3).map(v=>v*180/Math.PI)};const after=insertPoseKey(before,frame,pose);return {type:'animation:pose-key',execute(){object.userData.aiKeys=structuredClone(after);},undo(){object.userData.aiKeys=structuredClone(before);}};}
+
+export function sampleDirectField(keys,field,frame){
+ const list=keys.filter(k=>Array.isArray(k[field])).sort((a,b)=>a.frame-b.frame);if(!list.length)return null;
+ if(frame<=list[0].frame)return [...list[0][field]];
+ if(frame>=list[list.length-1].frame)return [...list[list.length-1][field]];
+ const right=list.findIndex(k=>k.frame>=frame),a=list[right-1],b=list[right],t=(frame-a.frame)/(b.frame-a.frame);
+ return a[field].map((v,i)=>{const end=b[field][i];if(field!=='rotation')return v+(end-v)*t;const delta=((end-v+180)%360+360)%360-180;return v+delta*t;});
+}
