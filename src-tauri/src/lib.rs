@@ -92,20 +92,20 @@ fn load_story(app: AppHandle) -> Result<Option<serde_json::Value>,String> {
  Ok(None)
 }
 #[cfg(windows)]
-fn key_entry() -> Result<keyring::Entry,String> { keyring::Entry::new("MinecraftAIStudio", "api-key").map_err(err) }
+fn key_entry(slot: u8) -> Result<keyring::Entry,String> { if !(1..=4).contains(&slot) { return Err("Invalid key slot".into()); } let name=if slot==1 {"api-key".to_string()} else {format!("api-key-{slot}")}; keyring::Entry::new("MinecraftAIStudio", &name).map_err(err) }
 #[tauri::command]
-fn save_api_key(api_key: String) -> Result<(),String> {
+fn save_api_key(api_key: String, slot: Option<u8>) -> Result<(),String> {
  #[cfg(windows)] {
   if api_key.is_empty() {
-   match key_entry()?.delete_credential() { Ok(()) | Err(keyring::Error::NoEntry) => Ok(()), Err(e) => Err(err(e)) }
-  } else { key_entry()?.set_password(&api_key).map_err(err) }
+   match key_entry(slot.unwrap_or(1))?.delete_credential() { Ok(()) | Err(keyring::Error::NoEntry) => Ok(()), Err(e) => Err(err(e)) }
+  } else { key_entry(slot.unwrap_or(1))?.set_password(&api_key).map_err(err) }
  }
  #[cfg(not(windows))] { let _ = api_key; Err("Secure API storage is only configured on Windows".into()) }
 }
 #[tauri::command]
-fn load_api_key() -> Result<Option<String>,String> {
+fn load_api_key(slot: Option<u8>) -> Result<Option<String>,String> {
  #[cfg(windows)] {
-  match key_entry()?.get_password() { Ok(v) => Ok(Some(v)), Err(keyring::Error::NoEntry) => Ok(None), Err(e) => Err(err(e)) }
+  match key_entry(slot.unwrap_or(1))?.get_password() { Ok(v) => Ok(Some(v)), Err(keyring::Error::NoEntry) => Ok(None), Err(e) => Err(err(e)) }
  }
  #[cfg(not(windows))] { Err("Secure API storage is only configured on Windows".into()) }
 }
