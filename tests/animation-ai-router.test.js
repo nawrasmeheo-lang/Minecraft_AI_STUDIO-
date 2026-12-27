@@ -99,7 +99,7 @@ test('AI director rejects missing endpoint explicitly',async()=>{
 test('Gemini tool calls execute before final text and return timeline state',async()=>{
  const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');
  const calls=[];let turn=0;
- const result=await runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'test',prompt:'move',executor:{async execute(name,args){calls.push([name,args]);return {frame:args.frame};}},fetchImpl:async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:turn++===0?[{functionCall:{name:'move_character',args:{actor:'a',position:[1,0,0],frame:12}}}]:[{text:'done'}]}}]})})});
+ const result=await runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',key:'test',model:'test',prompt:'move',executor:{async execute(name,args){calls.push([name,args]);return {frame:args.frame};}},fetchImpl:async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:turn++===0?[{functionCall:{name:'move_character',args:{actor:'a',position:[1,0,0],frame:12}}}]:[{text:'done'}]}}]})})});
  assert.equal(result,'done');assert.equal(calls.length,1);assert.equal(calls[0][1].frame,12);
 });
 
@@ -118,14 +118,14 @@ test('Gemini fallback never repeats potentially mutated scene',async()=>{
 
 test('Gemini tool runner rejects malformed and truncated responses',async()=>{
  const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');
- const base={endpoint:'https://example.test',key:'test',model:'test',prompt:'x',executor:{execute(){throw Error('must not execute');}}};
+ const base={endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',key:'test',model:'test',prompt:'x',executor:{execute(){throw Error('must not execute');}}};
  for(const payload of [null,{candidates:[]},{candidates:[{finishReason:'MAX_TOKENS',content:{parts:[{text:'partial'}]}}]}]){
   await assert.rejects(runGeminiTools({...base,fetchImpl:async()=>({ok:true,json:async()=>payload})}),/Invalid Gemini tool response|incomplete/);
  }
 });
 test('Gemini tool runner releases rejected HTTP response body',async()=>{
  const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');let released=0;
- await assert.rejects(runGeminiTools({endpoint:'https://example.test',key:'test',model:'test',prompt:'x',executor:{},fetchImpl:async()=>({ok:false,status:429,body:{async cancel(){released++;}}})}),/429/);
+ await assert.rejects(runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',key:'test',model:'test',prompt:'x',executor:{execute(){}},fetchImpl:async()=>({ok:false,status:429,body:{async cancel(){released++;}}})}),/429/);
  assert.equal(released,1);
 });
 
@@ -155,8 +155,8 @@ test('main director supports the native Gemini endpoint configured in the studio
  assert.equal(result.bones[0].id,'a');
 });
 
-test('Gemini tool cancellation propagates without another request',async()=>{const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');const controller=new AbortController();let requests=0;await assert.rejects(runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'m',prompt:'x',signal:controller.signal,fetchImpl:async()=>{requests++;return {ok:true,json:async()=>({candidates:[{content:{parts:[{functionCall:{name:'get_timeline_state',args:{}}}]}}]})};},executor:{async execute(){controller.abort();throw new DOMException('Aborted','AbortError');}}}),e=>e.name==='AbortError');assert.equal(requests,1);});
-test('Gemini tool runner rejects malformed response parts',async()=>{const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');await assert.rejects(runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'m',prompt:'x',fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[null,{text:'ok'}]}}]})}),executor:{}}),/Invalid Gemini response parts/);});
+test('Gemini tool cancellation propagates without another request',async()=>{const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');const controller=new AbortController();let requests=0;await assert.rejects(runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',key:'test',model:'m',prompt:'x',signal:controller.signal,fetchImpl:async()=>{requests++;return {ok:true,json:async()=>({candidates:[{content:{parts:[{functionCall:{name:'get_timeline_state',args:{}}}]}}]})};},executor:{async execute(){controller.abort();throw new DOMException('Aborted','AbortError');}}}),e=>e.name==='AbortError');assert.equal(requests,1);});
+test('Gemini tool runner rejects malformed response parts',async()=>{const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');await assert.rejects(runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',key:'test',model:'m',prompt:'x',fetchImpl:async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[null,{text:'ok'}]}}]})}),executor:{}}),/Invalid Gemini response parts/);});
 
 test('offline idle preserves the rig pose and validates timing',()=>{const rig=[{id:'a',name:'body',position:[1,2,3],rotation:[10,20,30]}];const m=generateLocalMotion(rig,'يقف',24,4);assert.deepEqual(m.bones[0].keys[0],{frame:0,position:[1,2,3],rotation:[10,20,30]});assert.equal(m.durationFrames,96);assert.throws(()=>generateLocalMotion(rig,'idle',0,4),/معدل/);assert.throws(()=>generateLocalMotion(rig,'idle',24,26),/معدل/);});
 
