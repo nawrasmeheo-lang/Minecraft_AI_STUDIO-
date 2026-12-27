@@ -22,3 +22,18 @@ test('director does not fetch if cancelled while loading key',async()=>{
  const d=new AIDirector({getKey:async()=>{c.abort();return 'secret';},endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'test',fetchImpl:()=>{fetched=true;}});
  await assert.rejects(d.generate({traverse(){}},'walk',c.signal),{name:'AbortError'});assert.equal(fetched,false);
 });
+
+import {shouldUseLocalAnimation,localDirection,generateLocalMotion} from '../src/core/LocalDirector.js';
+test('offline routing accepts only exact simple commands',()=>{
+ for(const prompt of ['walk','RUN!','يمشي','يركض','يقفز؟','يلوح','يقف'])assert.equal(shouldUseLocalAnimation(prompt),true,prompt);
+ for(const prompt of ['walk backwards','run then jump','يمشي بسرعة','لا يركض','runway','',null])assert.equal(shouldUseLocalAnimation(prompt),false,String(prompt));
+ assert.equal(localDirection('يركض'),'run');
+ assert.equal(localDirection('يقفز'),'jump');
+});
+test('offline generation does not require network and rejects unsupported rig',()=>{
+ const rig=[{id:'la',name:'leftArm',rotation:[0,0,0],position:[0,0,0]},{id:'ra',name:'rightArm',rotation:[0,0,0],position:[0,0,0]},{id:'ll',name:'leftLeg',rotation:[0,0,0],position:[0,0,0]},{id:'rl',name:'rightLeg',rotation:[0,0,0],position:[0,0,0]}];
+ const motion=generateLocalMotion(rig,'walk',24,4);
+ assert.equal(motion.durationFrames,96);assert.ok(motion.bones.length);assert.ok(motion.bones.every(b=>rig.some(r=>r.id===b.id)));
+ assert.throws(()=>generateLocalMotion([], 'walk'),/حمّل/);
+ assert.throws(()=>generateLocalMotion([{id:'x',name:'unknown'}], 'walk'),/مفاصل/);
+});
