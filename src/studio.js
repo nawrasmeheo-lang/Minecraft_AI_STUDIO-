@@ -239,6 +239,7 @@ const region=document.createElement('button');region.textContent='Generate regio
 
 import {requestStory,compileStory} from './core/StoryDirector.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
+import lecXAddonSource from '../blender-bridge/lecx_addon.py?raw';
 const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
 let storyAbort=null, storyPreview=[];
 function clearStoryPreview(){for(const o of storyPreview){root.remove(o);disposeAsset(o);}storyPreview=[];}
@@ -265,7 +266,7 @@ storyButton.onclick=async()=>{
   const catalog=[...library.list('character'),...library.list('block')].map(p=>p.split('/').pop().replace(/\.[^.]+$/,''));
   const plan=await requestStory({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
   status('#ai-status','Compiling '+plan.shots.length+' shots…');
-  const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal});
+  const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal,lecxAddon:lecXAddonSource});
   await previewStory(result.plan);
   const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   status('#ai-status','Timeline: '+result.plan.shots.length+' shots, '+result.plan.frames+' frames, '+result.plan.actors.length+' actors. ZIP ready.');
