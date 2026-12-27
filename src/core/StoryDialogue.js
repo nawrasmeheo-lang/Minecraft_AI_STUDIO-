@@ -1,5 +1,4 @@
 // Text-timed viseme approximation. Audio/phoneme timestamps can replace these keys later.
-const clamp=n=>Math.max(0,Math.min(1,n));
 function visemeFor(character){
  const c=character.toLocaleLowerCase();
  if(/[بمپbpm]/u.test(c))return {mouthOpen:0.02,mouthPress:0.9};
