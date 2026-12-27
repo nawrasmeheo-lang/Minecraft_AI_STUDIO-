@@ -153,6 +153,21 @@ toolButton.onclick=async()=>{if(toolButton.disabled)return;toolButton.disabled=t
  status('#viewport-status',result||'تم تنفيذ أوامر المشهد');
 }catch(e){status('#viewport-status',e.message);}finally{toolButton.disabled=false;}};
 const visionButton=document.createElement('button');visionButton.textContent='فحص الحركة محلياً';visionButton.setAttribute('aria-describedby','ai-status');$('#generate').after(visionButton);visionButton.onclick=()=>{const report=inspectMotion(motion);status('#ai-status',report.accepted?'الفحص المحلي: '+report.keyCount+' مفتاح، أقصى تغير زاوي '+report.maxAngularStep.toFixed(1)+' درجة لكل إطار.':'الفحص المحلي: '+report.diagnostics.map(d=>d.message).join('، '));};
+const manualPoseButton=document.createElement('button');
+manualPoseButton.type='button';manualPoseButton.textContent='حفظ وضعية المفصل الحالية كمفتاح';
+manualPoseButton.title='اختر مفصلاً وعدّل موضعه ودورانه ثم احفظه عند الإطار الحالي';
+$('#generate').after(manualPoseButton);
+manualPoseButton.onclick=async()=>{try{
+ if(!selectedObject)throw Error('اختر مفصلاً من شجرة المشهد أولاً.');
+ if(playing)throw Error('أوقف التشغيل قبل حفظ الوضعية.');
+ const object=selectedObject;
+ const key={frame,position:object.position.toArray(),rotation:[object.rotation.x,object.rotation.y,object.rotation.z].map(v=>THREE.MathUtils.radToDeg(v))};
+ if(![...key.position,...key.rotation].every(Number.isFinite))throw Error('الوضعية غير صالحة.');
+ const old=object.userData.aiKeys||[];
+ const keys=[...old.filter(k=>k.frame!==frame),key].sort((a,b)=>a.frame-b.frame);
+ await commandBus.execute(replaceKeysCommand(object,keys));tracks();setFrame(frame);
+ status('#ai-status','حُفظت الوضعية يدوياً عند الإطار '+frame+'؛ يمكنك التراجع عنها.');
+ }catch(e){status('#ai-status',e.message||String(e));}};
 const localButton=$('#local-ai-run');
 localButton.onclick=()=>{
  if(controller)return;
