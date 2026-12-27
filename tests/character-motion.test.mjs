@@ -11,3 +11,5 @@ test('rejects unsafe integer frame indices',()=>{assert.throws(()=>semanticMotio
 test('jump midpoint remains exact near maximum safe frame',()=>{const end=Number.MAX_SAFE_INTEGER;const t=semanticMotion('jump',end-4,end,24);assert.deepEqual(t[0].keys.map(k=>k.frame),[end-4,end-2,end]);});
 test('wave starts and ends neutral even for one frame',()=>{for(const end of [1,24]){const t=semanticMotion('wave',0,end,24)[0];assert.deepEqual(t.keys[0].rotation,[0,0,0]);assert.deepEqual(t.keys.at(-1).rotation,[0,0,0]);}});
 test('extreme finite fps cannot overflow gait frame arithmetic',()=>{const t=semanticMotion('walk',2,6,Number.MAX_VALUE);for(const track of t){assert.deepEqual(track.keys.map(k=>k.frame),[2,6]);assert.ok(track.keys.every(k=>k.rotation.every(Number.isFinite)));}});
+
+test('locomotion blends to rest and bounds long clips',()=>{for(const action of ['walk','run','wave']){const tracks=semanticMotion(action,0,1000000,24);for(const t of tracks){assert.deepEqual(t.keys[0].rotation,[0,0,0]);assert.ok(t.keys.at(-1).rotation.every(v=>Math.abs(v)<1e-10));assert.ok(t.keys.length<=4097);assert.equal(t.keys.at(-1).frame,1000000);}}});
