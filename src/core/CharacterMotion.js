@@ -23,7 +23,7 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
  if(action==='jump'){const middle=start+Math.floor((end-start)/2);for(const r of roles){put(r,start,0);if(middle>start&&middle<end)put(r,middle,r.includes('Arm')?35:-25);put(r,end,0);}return [...tracks].map(([role,keys])=>({role,keys}));}
  const duration=end-start,frequency=action==='run'?8:4;
  const cycles=Math.max(1,Math.min(Math.floor(duration/4)||1,Math.round(duration*frequency/(4*fps))));
- const intervals=Math.min(duration,4096,Math.max(1,cycles*4));
+ const intervals=duration/fps<Number.EPSILON?1:Math.min(duration,4096,Math.max(1,cycles*4));
  for(let n=0;n<=intervals;n++){
   const offset=Math.round(duration*(n/intervals)),f=start+offset;
   const phase=2*Math.PI*cycles*n/intervals;
@@ -39,7 +39,7 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
 export function semanticBodyMotion(action,start,end,fps,intensity=1){
  if(!['walk','run'].includes(action))return [];
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start||!Number.isFinite(fps)||fps<=0||!Number.isFinite(intensity)||intensity<0||intensity>2)throw Error('Invalid body motion');
- const duration=end-start,frequency=action==='run'?8:4,cycles=Math.max(1,Math.min(Math.floor(duration/4)||1,Math.round(duration*frequency/(4*fps)))),steps=Math.min(duration,4096,cycles*4),tracks=[{role:'hips',keys:[]},{role:'chest',keys:[]}];
+ const duration=end-start,frequency=action==='run'?8:4,cycles=Math.max(1,Math.min(Math.floor(duration/4)||1,Math.round(duration*frequency/(4*fps)))),steps=duration/fps<Number.EPSILON?1:Math.min(duration,4096,cycles*4),tracks=[{role:'hips',keys:[]},{role:'chest',keys:[]}];
  for(let n=0;n<=steps;n++){const frame=start+Math.round(duration*n/steps),edge=Math.min(1,n/2,(steps-n)/2),weight=edge*edge*(3-2*edge),p=sampleBipedGait(cycles*n/steps,intensity),run=action==='run'?1.5:1;tracks[0].keys.push({frame,position:[0,p.hipY*weight,0],rotation:[0,p.hipTurn*weight,0]});tracks[1].keys.push({frame,position:[0,0,0],rotation:[(action==='run'?12:2)*intensity*weight,p.chestTurn*weight*run,0]});}return tracks;
 }
 export function mergeMotionTracks(tracks){const map=new Map();for(const t of tracks){if(!map.has(t.role))map.set(t.role,new Map());for(const k of t.keys)map.get(t.role).set(k.frame,{...k,rotation:[...k.rotation]});}return [...map].map(([role,keys])=>({role,keys:[...keys.values()].sort((a,b)=>a.frame-b.frame)}));}
