@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createMotionPlan,buildMotion} from '../src/core/MotionCreator.js';
+const rig=['leftArm','rightArm','leftLeg','rightLeg'].map((name,i)=>({id:String(i),name,position:[0,0,0],rotation:[0,0,0]}));
+test('Motion Creator plans sequential named stages',()=>{const p=createMotionPlan([{action:'walk',seconds:1},{action:'run',seconds:2}],24);assert.deepEqual(p.map(x=>[x.start,x.end]),[[0,24],[24,72]]);assert.equal(p[0].label,'مشي');});
+test('Motion Creator builds sorted unique timeline keys',()=>{const m=buildMotion(rig,[{action:'walk',seconds:1},{action:'run',seconds:1}],24);assert.equal(m.durationFrames,48);assert.equal(m.bones.length,4);for(const b of m.bones){assert.ok(b.keys.every((k,i)=>!i||k.frame>b.keys[i-1].frame));assert.equal(b.keys.at(-1).frame,48);}});
+test('Motion Creator rejects invalid plans before generating',()=>{assert.throws(()=>createMotionPlan([]));assert.throws(()=>createMotionPlan([{action:'fly',seconds:1}]));assert.throws(()=>createMotionPlan([{action:'walk',seconds:30}]));assert.throws(()=>buildMotion([], [{action:'walk',seconds:1}]));});
