@@ -1,0 +1,296 @@
+{"id":0,"text":"يمشي","steps":[{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":1,"text":"امش","steps":[{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":2,"text":"مشي","steps":[{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":3,"text":"walk","steps":[{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":4,"text":"يركض","steps":[{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":5,"text":"يجري","steps":[{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":6,"text":"ركض","steps":[{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":7,"text":"جري","steps":[{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":8,"text":"run","steps":[{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":9,"text":"يقفز","steps":[{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":10,"text":"اقفز","steps":[{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":11,"text":"قفز","steps":[{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":12,"text":"jump","steps":[{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":13,"text":"يلوح","steps":[{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":14,"text":"لوح","steps":[{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":15,"text":"تحية","steps":[{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":16,"text":"wave","steps":[{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":17,"text":"يقف","steps":[{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":18,"text":"ثابت","steps":[{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":19,"text":"idle","steps":[{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":20,"text":"يمشي ثم يمشي","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":21,"text":"امش ثم امش","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":22,"text":"مشي ثم مشي","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":23,"text":"walk ثم walk","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":24,"text":"يمشي then يمشي","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":25,"text":"امش then امش","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":26,"text":"مشي then مشي","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":27,"text":"walk then walk","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":28,"text":"يمشي, يمشي","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":29,"text":"امش, امش","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":30,"text":"مشي, مشي","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":31,"text":"walk, walk","steps":[{"action":"walk","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":32,"text":"يمشي ثم يركض","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":33,"text":"امش ثم يجري","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":34,"text":"مشي ثم ركض","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":35,"text":"walk ثم جري","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":36,"text":"يمشي then يركض","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":37,"text":"امش then يجري","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":38,"text":"مشي then ركض","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":39,"text":"walk then جري","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":40,"text":"يمشي, يركض","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":41,"text":"امش, يجري","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":42,"text":"مشي, ركض","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":43,"text":"walk, جري","steps":[{"action":"walk","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":44,"text":"يمشي ثم يقفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":45,"text":"امش ثم اقفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":46,"text":"مشي ثم قفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":47,"text":"walk ثم jump","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":48,"text":"يمشي then يقفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":49,"text":"امش then اقفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":50,"text":"مشي then قفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":51,"text":"walk then jump","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":52,"text":"يمشي, يقفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":53,"text":"امش, اقفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":54,"text":"مشي, قفز","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":55,"text":"walk, jump","steps":[{"action":"walk","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":56,"text":"يمشي ثم يلوح","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":57,"text":"امش ثم لوح","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":58,"text":"مشي ثم تحية","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":59,"text":"walk ثم wave","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":60,"text":"يمشي then يلوح","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":61,"text":"امش then لوح","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":62,"text":"مشي then تحية","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":63,"text":"walk then wave","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":64,"text":"يمشي, يلوح","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":65,"text":"امش, لوح","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":66,"text":"مشي, تحية","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":67,"text":"walk, wave","steps":[{"action":"walk","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":68,"text":"يمشي ثم يقف","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":69,"text":"امش ثم ثابت","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":70,"text":"مشي ثم idle","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":71,"text":"يمشي then يقف","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":72,"text":"امش then ثابت","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":73,"text":"مشي then idle","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":74,"text":"يمشي, يقف","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":75,"text":"امش, ثابت","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":76,"text":"مشي, idle","steps":[{"action":"walk","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":77,"text":"يركض ثم يمشي","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":78,"text":"يجري ثم امش","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":79,"text":"ركض ثم مشي","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":80,"text":"جري ثم walk","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":81,"text":"يركض then يمشي","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":82,"text":"يجري then امش","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":83,"text":"ركض then مشي","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":84,"text":"جري then walk","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":85,"text":"يركض, يمشي","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":86,"text":"يجري, امش","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":87,"text":"ركض, مشي","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":88,"text":"جري, walk","steps":[{"action":"run","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":89,"text":"يركض ثم يركض","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":90,"text":"يجري ثم يجري","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":91,"text":"ركض ثم ركض","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":92,"text":"جري ثم جري","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":93,"text":"run ثم run","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":94,"text":"يركض then يركض","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":95,"text":"يجري then يجري","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":96,"text":"ركض then ركض","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":97,"text":"جري then جري","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":98,"text":"run then run","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":99,"text":"يركض, يركض","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":100,"text":"يجري, يجري","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":101,"text":"ركض, ركض","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":102,"text":"جري, جري","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":103,"text":"run, run","steps":[{"action":"run","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":104,"text":"يركض ثم يقفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":105,"text":"يجري ثم اقفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":106,"text":"ركض ثم قفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":107,"text":"جري ثم jump","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":108,"text":"يركض then يقفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":109,"text":"يجري then اقفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":110,"text":"ركض then قفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":111,"text":"جري then jump","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":112,"text":"يركض, يقفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":113,"text":"يجري, اقفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":114,"text":"ركض, قفز","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":115,"text":"جري, jump","steps":[{"action":"run","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":116,"text":"يركض ثم يلوح","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":117,"text":"يجري ثم لوح","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":118,"text":"ركض ثم تحية","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":119,"text":"جري ثم wave","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":120,"text":"يركض then يلوح","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":121,"text":"يجري then لوح","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":122,"text":"ركض then تحية","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":123,"text":"جري then wave","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":124,"text":"يركض, يلوح","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":125,"text":"يجري, لوح","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":126,"text":"ركض, تحية","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":127,"text":"جري, wave","steps":[{"action":"run","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":128,"text":"يركض ثم يقف","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":129,"text":"يجري ثم ثابت","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":130,"text":"ركض ثم idle","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":131,"text":"يركض then يقف","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":132,"text":"يجري then ثابت","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":133,"text":"ركض then idle","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":134,"text":"يركض, يقف","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":135,"text":"يجري, ثابت","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":136,"text":"ركض, idle","steps":[{"action":"run","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":137,"text":"يقفز ثم يمشي","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":138,"text":"اقفز ثم امش","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":139,"text":"قفز ثم مشي","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":140,"text":"jump ثم walk","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":141,"text":"يقفز then يمشي","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":142,"text":"اقفز then امش","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":143,"text":"قفز then مشي","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":144,"text":"jump then walk","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":145,"text":"يقفز, يمشي","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":146,"text":"اقفز, امش","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":147,"text":"قفز, مشي","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":148,"text":"jump, walk","steps":[{"action":"jump","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":149,"text":"يقفز ثم يركض","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":150,"text":"اقفز ثم يجري","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":151,"text":"قفز ثم ركض","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":152,"text":"jump ثم جري","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":153,"text":"يقفز then يركض","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":154,"text":"اقفز then يجري","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":155,"text":"قفز then ركض","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":156,"text":"jump then جري","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":157,"text":"يقفز, يركض","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":158,"text":"اقفز, يجري","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":159,"text":"قفز, ركض","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":160,"text":"jump, جري","steps":[{"action":"jump","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":161,"text":"يقفز ثم يقفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":162,"text":"اقفز ثم اقفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":163,"text":"قفز ثم قفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":164,"text":"jump ثم jump","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":165,"text":"يقفز then يقفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":166,"text":"اقفز then اقفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":167,"text":"قفز then قفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":168,"text":"jump then jump","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":169,"text":"يقفز, يقفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":170,"text":"اقفز, اقفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":171,"text":"قفز, قفز","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":172,"text":"jump, jump","steps":[{"action":"jump","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":173,"text":"يقفز ثم يلوح","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":174,"text":"اقفز ثم لوح","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":175,"text":"قفز ثم تحية","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":176,"text":"jump ثم wave","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":177,"text":"يقفز then يلوح","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":178,"text":"اقفز then لوح","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":179,"text":"قفز then تحية","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":180,"text":"jump then wave","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":181,"text":"يقفز, يلوح","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":182,"text":"اقفز, لوح","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":183,"text":"قفز, تحية","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":184,"text":"jump, wave","steps":[{"action":"jump","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":185,"text":"يقفز ثم يقف","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":186,"text":"اقفز ثم ثابت","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":187,"text":"قفز ثم idle","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":188,"text":"يقفز then يقف","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":189,"text":"اقفز then ثابت","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":190,"text":"قفز then idle","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":191,"text":"يقفز, يقف","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":192,"text":"اقفز, ثابت","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":193,"text":"قفز, idle","steps":[{"action":"jump","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":194,"text":"يلوح ثم يمشي","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":195,"text":"لوح ثم امش","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":196,"text":"تحية ثم مشي","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":197,"text":"wave ثم walk","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":198,"text":"يلوح then يمشي","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":199,"text":"لوح then امش","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":200,"text":"تحية then مشي","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":201,"text":"wave then walk","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":202,"text":"يلوح, يمشي","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":203,"text":"لوح, امش","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":204,"text":"تحية, مشي","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":205,"text":"wave, walk","steps":[{"action":"wave","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":206,"text":"يلوح ثم يركض","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":207,"text":"لوح ثم يجري","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":208,"text":"تحية ثم ركض","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":209,"text":"wave ثم جري","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":210,"text":"يلوح then يركض","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":211,"text":"لوح then يجري","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":212,"text":"تحية then ركض","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":213,"text":"wave then جري","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":214,"text":"يلوح, يركض","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":215,"text":"لوح, يجري","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":216,"text":"تحية, ركض","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":217,"text":"wave, جري","steps":[{"action":"wave","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":218,"text":"يلوح ثم يقفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":219,"text":"لوح ثم اقفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":220,"text":"تحية ثم قفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":221,"text":"wave ثم jump","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":222,"text":"يلوح then يقفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":223,"text":"لوح then اقفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":224,"text":"تحية then قفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":225,"text":"wave then jump","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":226,"text":"يلوح, يقفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":227,"text":"لوح, اقفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":228,"text":"تحية, قفز","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":229,"text":"wave, jump","steps":[{"action":"wave","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":230,"text":"يلوح ثم يلوح","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":231,"text":"لوح ثم لوح","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":232,"text":"تحية ثم تحية","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":233,"text":"wave ثم wave","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":234,"text":"يلوح then يلوح","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":235,"text":"لوح then لوح","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":236,"text":"تحية then تحية","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":237,"text":"wave then wave","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":238,"text":"يلوح, يلوح","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":239,"text":"لوح, لوح","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":240,"text":"تحية, تحية","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":241,"text":"wave, wave","steps":[{"action":"wave","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":242,"text":"يلوح ثم يقف","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":243,"text":"لوح ثم ثابت","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":244,"text":"تحية ثم idle","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":245,"text":"يلوح then يقف","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":246,"text":"لوح then ثابت","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":247,"text":"تحية then idle","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":248,"text":"يلوح, يقف","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":249,"text":"لوح, ثابت","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":250,"text":"تحية, idle","steps":[{"action":"wave","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":251,"text":"يقف ثم يمشي","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":252,"text":"ثابت ثم امش","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":253,"text":"idle ثم مشي","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":254,"text":"يقف then يمشي","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":255,"text":"ثابت then امش","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":256,"text":"idle then مشي","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":257,"text":"يقف, يمشي","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":258,"text":"ثابت, امش","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":259,"text":"idle, مشي","steps":[{"action":"idle","seconds":2},{"action":"walk","seconds":2}],"source":"synthetic_template"}
+{"id":260,"text":"يقف ثم يركض","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":261,"text":"ثابت ثم يجري","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":262,"text":"idle ثم ركض","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":263,"text":"يقف then يركض","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":264,"text":"ثابت then يجري","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":265,"text":"idle then ركض","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":266,"text":"يقف, يركض","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":267,"text":"ثابت, يجري","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":268,"text":"idle, ركض","steps":[{"action":"idle","seconds":2},{"action":"run","seconds":2}],"source":"synthetic_template"}
+{"id":269,"text":"يقف ثم يقفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":270,"text":"ثابت ثم اقفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":271,"text":"idle ثم قفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":272,"text":"يقف then يقفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":273,"text":"ثابت then اقفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":274,"text":"idle then قفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":275,"text":"يقف, يقفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":276,"text":"ثابت, اقفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":277,"text":"idle, قفز","steps":[{"action":"idle","seconds":2},{"action":"jump","seconds":2}],"source":"synthetic_template"}
+{"id":278,"text":"يقف ثم يلوح","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":279,"text":"ثابت ثم لوح","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":280,"text":"idle ثم تحية","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":281,"text":"يقف then يلوح","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":282,"text":"ثابت then لوح","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":283,"text":"idle then تحية","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":284,"text":"يقف, يلوح","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":285,"text":"ثابت, لوح","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":286,"text":"idle, تحية","steps":[{"action":"idle","seconds":2},{"action":"wave","seconds":2}],"source":"synthetic_template"}
+{"id":287,"text":"يقف ثم يقف","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":288,"text":"ثابت ثم ثابت","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":289,"text":"idle ثم idle","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":290,"text":"يقف then يقف","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":291,"text":"ثابت then ثابت","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":292,"text":"idle then idle","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":293,"text":"يقف, يقف","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":294,"text":"ثابت, ثابت","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
+{"id":295,"text":"idle, idle","steps":[{"action":"idle","seconds":2},{"action":"idle","seconds":2}],"source":"synthetic_template"}
