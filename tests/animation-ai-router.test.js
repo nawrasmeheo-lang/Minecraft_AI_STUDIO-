@@ -225,3 +225,11 @@ test('recovery returns to the rig rest transform and static tracks survive arcs'
  const motion=buildMotion(rig,[{action:'idle',seconds:1,arc:1,followThrough:2}],24);
  assert.ok(motion.bones[0].keys.length);assert.deepEqual(motion.bones[0].keys.at(-1).position,rest.position);
 });
+
+test('offline parser does not split conjunctions inside words',async()=>{
+ const {parseLocalMotionPlan}=await import('../src/core/MotionCreator.js');
+ assert.equal(parseLocalMotionPlan('run thenjump'),null);
+ assert.equal(parseLocalMotionPlan('run ثمقفز'),null);
+ assert.equal(parseLocalMotionPlan('run, jump').length,2);
+ assert.equal(parseLocalMotionPlan('run then jump').length,2);
+});
