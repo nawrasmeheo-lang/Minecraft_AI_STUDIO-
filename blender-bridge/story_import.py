@@ -246,6 +246,42 @@ def load_bundled_lecx(archive):
         sys.modules.pop(name, None)
         raise
 
+def apply_lecx_library_poses(actor, rig, config):
+    """Apply explicitly named original Lecx pose JSON files, no guessed poses."""
+    cues = config.get('pose_cues', [])
+    if not cues:
+        return
+    root = os.path.realpath(bpy.path.abspath(config.get('pose_library', '')))
+    if not os.path.isdir(root):
+        raise ValueError('Lecx pose_library directory is required')
+    addon = sys.modules.get('minecraft_studio_bundled_lecx')
+    if addon is None:
+        raise RuntimeError('Bundled Lecx addon is required for pose cues')
+    for cue in sorted(cues, key=lambda c: c['frame']):
+        rel = cue['pose']
+        if not isinstance(rel, str) or os.path.isabs(rel) or not rel.lower().endswith('.json'):
+            raise ValueError('Invalid Lecx pose path')
+        path = os.path.realpath(os.path.join(root, rel))
+        if os.path.commonpath([root, path]) != root or not os.path.isfile(path):
+            raise ValueError('Lecx pose not found inside library: ' + rel)
+        frame = int(cue['frame'])
+        if frame < 0 or frame >= bpy.context.scene.frame_end + 1:
+            raise ValueError('Lecx pose frame outside timeline')
+        factor = float(cue.get('strength', 1.0))
+        if not 0 <= factor <= 1:
+            raise ValueError('Lecx pose strength must be between 0 and 1')
+        with open(path, encoding='utf-8') as stream:
+            data = json.load(stream)
+        bones = data.get('bones', {})
+        matched = [rig.pose.bones[name] for name in bones if name in rig.pose.bones]
+        if not matched:
+            raise ValueError('No matching Lecx controls in pose: ' + rel)
+        bpy.context.scene.frame_set(frame)
+        for bone in matched:
+            original = addon.capture_bone_transform(bone)
+            addon.apply_bone_transform(bone, bones[bone.name], factor, original)
+            addon.insert_bone_keyframes(bone)
+
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if not args: raise ValueError('Pass bundle ZIP after --')
@@ -339,6 +375,7 @@ def main():
                     apply_lecx_operator(pose_rig,skin_cfg['operator'],skin_cfg.get('bone'),{prop:skin_path})
                 actors[actor['id']]=rig
                 apply_face(actor,pose_rig,rig_config[actor['id']].get('face',face_map.get(actor['id'],{})),imported)
+                apply_lecx_library_poses(actor,pose_rig,rig_config[actor['id']])
                 apply_semantic_motion(actor,pose_rig,rig_config[actor['id']])
                 for key in actor.get('keys',[]):
                     rig.location=convert_position(key['position'])
