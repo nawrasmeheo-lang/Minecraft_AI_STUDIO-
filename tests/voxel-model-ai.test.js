@@ -28,3 +28,23 @@ test('Gemini scene executor routes model create/edit into the studio model tools
  await assert.rejects(executor.execute('model_create',{name:'bad',size:[-1,1,1],color:'#ffffff'}));
  await assert.rejects(executor.execute('model_edit',{id:created.id,operation:'delete',face:0,distance:1}));
 });
+
+test('Gemini function-call loop creates then edits a live scene mesh',async()=>{
+ const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');
+ const root=new THREE.Group(),objects=new Map(),stack=[];
+ const registry={objects,register(id,o){objects.set(id,o);}};
+ const bus={async execute(command){await command.execute();stack.push(command);}};
+ const modelTools=createAIModelTools({root,store:{registry,fps:24},bus,refresh(){}});
+ const executor=new SceneToolExecutor(modelTools);let turn=0,createdId=null;
+ const fetchImpl=async(_url,options)=>{
+  const request=JSON.parse(options.body);let parts;
+  if(turn++===0)parts=[{functionCall:{name:'model_create',args:{name:'Gemini mesh',size:[1,1,1],color:'#abcdef'}}}];
+  else if(turn===2){const result=request.contents.at(-1).parts[0].functionResponse.response.result;createdId=result.id;parts=[{functionCall:{name:'model_edit',args:{id:createdId,operation:'extrude',face:0,distance:.15}}}];}
+  else parts=[{text:'Model created and edited'}];
+  return {ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts}}]})};
+ };
+ assert.equal(await runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'test',prompt:'Create a mesh and extrude a face',executor,fetchImpl}),'Model created and edited');
+ assert.equal(turn,3);assert.ok(createdId);assert.equal(root.children.length,1);
+ assert.ok(objects.get(createdId).geometry.getAttribute('position').count>36);
+ assert.equal(stack.length,2);
+});
