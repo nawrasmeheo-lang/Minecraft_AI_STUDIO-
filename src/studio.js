@@ -1,5 +1,5 @@
 import {installPanelResize} from './core/PanelResize.js';
-import {moveKeyCommand,bindKeyDrag,editDirectKeys,replaceKeysCommand,pasteDirectKeys} from './core/TimelineEdit.js';
+import {moveKeyCommand,bindKeyDrag,editDirectKeys,replaceKeysCommand,pasteDirectKeys,poseKeyCommand} from './core/TimelineEdit.js';
 import {renderSceneOutliner} from './core/SceneOutliner.js';
 import {createAIModelTools} from './core/AIModelTools.js';
 import {mountSimpleModeler} from './core/SimpleModeler.js';
@@ -231,6 +231,7 @@ tree();
 const timelineTools=document.createElement('div');timelineTools.className='timeline-edit-tools';$('#timeline-tracks').before(timelineTools);
 function timelineObject(){const id=[...timelineSelection.keys()][0];let object=null;root.traverse(o=>{if(o.uuid===id||o.userData.modelId===id)object=o;});return object;}
 function timelineButton(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{try{await fn();refreshEditor();}catch(e){status('#viewport-status',e.message);}};timelineTools.append(b);}
+timelineButton('إضافة مفتاح الوضعية',async()=>{if(!selectedObject)throw Error('حدد عنصراً أو عظماً');await commandBus.execute(poseKeyCommand(selectedObject,Number($('#frame').value)));setFrame(Number($('#frame').value));});
 timelineButton('نسخ',()=>{const o=timelineObject(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!o||!frames?.size)throw Error('حدد مفاتيح مسار مباشر');timelineClipboard=structuredClone(o.userData.aiKeys.filter(k=>frames.has(k.frame)));});
 timelineButton('لصق عند الإطار',async()=>{const o=timelineObject()||selectedObject;if(!o)throw Error('حدد العنصر الهدف');await commandBus.execute(replaceKeysCommand(o,pasteDirectKeys(o.userData.aiKeys||[],timelineClipboard,Number($('#frame').value))));});
 timelineButton('حذف المفاتيح',async()=>{const o=timelineObject(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!o||!frames?.size)throw Error('حدد مفاتيح مسار مباشر');await commandBus.execute(replaceKeysCommand(o,o.userData.aiKeys.filter(k=>!frames.has(k.frame))));timelineSelection.clear();});
