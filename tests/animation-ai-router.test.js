@@ -95,3 +95,10 @@ test('AI director rejects missing endpoint explicitly',async()=>{
  const d=new AIDirector({getKey:async()=> 'key',model:'a'});
  await assert.rejects(d.generate({traverse(){}},'walk'),/endpoint required/);
 });
+
+test('Gemini tool calls execute before final text and return timeline state',async()=>{
+ const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');
+ const calls=[];let turn=0;
+ const result=await runGeminiTools({endpoint:'https://example.test/generate',key:'test',model:'test',prompt:'move',executor:{async execute(name,args){calls.push([name,args]);return {frame:args.frame};}},fetchImpl:async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:turn++===0?[{functionCall:{name:'move_character',args:{actor:'a',position:[1,0,0],frame:12}}}]:[{text:'done'}]}}]})})});
+ assert.equal(result,'done');assert.equal(calls.length,1);assert.equal(calls[0][1].frame,12);
+});
