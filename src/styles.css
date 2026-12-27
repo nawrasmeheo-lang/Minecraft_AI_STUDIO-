@@ -216,14 +216,14 @@ button:disabled{pointer-events:none}
 @media(max-width:700px){.studio>header{position:relative}.workbench-host:not([hidden]){width:100%}}
 
 
-/* Unified studio layout: one docked workspace, no decorative workspace tabs. */
+/* Base docked layout; workspace navigation is reserved and enabled below. */
 html,body{width:100%;height:100%;overflow:hidden}
-.studio{direction:ltr!important;width:100%;height:100dvh;min-height:0;overflow:hidden;display:grid!important;grid-template-columns:minmax(210px,22%) minmax(0,1fr) minmax(250px,25%)!important;grid-template-rows:44px minmax(0,1fr)!important;background:#101116}
+.studio{direction:ltr!important;width:100%;height:100dvh;min-height:0;overflow:hidden;display:grid!important;grid-template-columns:minmax(210px,22%) minmax(0,1fr) minmax(250px,25%)!important;grid-template-rows:44px 38px minmax(0,1fr)!important;background:#101116}
 .studio>header{grid-column:1/-1!important;grid-row:1!important;min-height:44px;direction:rtl!important}
-.studio>.scene-panel{grid-column:1!important;grid-row:2!important;display:flex;flex-direction:column;gap:0;overflow:auto;border-inline-end:1px solid var(--line)}
-.studio>.editor-main{grid-column:2!important;grid-row:2!important;display:grid!important;grid-template-rows:minmax(0,1fr) minmax(150px,27%)!important;min-height:0}
-.studio>.inspector-panel{grid-column:3!important;grid-row:2!important;overflow:auto;border-inline-start:1px solid var(--line)}
-.workspace-tabs{display:none!important}
+.studio>.scene-panel{grid-column:1!important;grid-row:3!important;display:flex;flex-direction:column;gap:0;overflow:auto;border-inline-end:1px solid var(--line)}
+.studio>.editor-main{grid-column:2!important;grid-row:3!important;display:grid!important;grid-template-rows:minmax(0,1fr) minmax(150px,27%)!important;min-height:0}
+.studio>.inspector-panel{grid-column:3!important;grid-row:3!important;overflow:auto;border-inline-start:1px solid var(--line)}
+.workspace-tabs{display:flex!important;grid-column:1/-1!important;grid-row:2!important;min-height:36px;align-items:center;gap:4px;padding:3px 8px}
 .scene-panel .outliner{flex:0 0 auto;max-height:42%;overflow:auto}
 .scene-panel .assets-panel{flex:1 1 auto;min-height:0;overflow:auto}
 .scene-panel .assets-panel>label,.scene-panel .asset-actions,.scene-panel #assets{display:none!important}
@@ -244,13 +244,13 @@ html,body{width:100%;height:100%;overflow:hidden}
 #scene-tree{max-height:none}
 @media(max-width:800px){
  html,body{overflow:auto}
- .studio{height:100dvh!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42px minmax(220px,1fr) minmax(135px,22vh) minmax(160px,28vh) minmax(180px,30vh)!important;overflow:auto}
+ .studio{height:100dvh!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42px 36px minmax(220px,1fr) minmax(135px,22vh) minmax(160px,28vh) minmax(180px,30vh)!important;overflow:auto}
  .studio>header{grid-row:1!important;grid-column:1!important}
  .studio>.editor-main{display:contents!important}
- .studio>.editor-main>.viewport{grid-row:2!important;grid-column:1!important;min-height:220px}
- .studio>.editor-main>.timeline{grid-row:3!important;grid-column:1!important;min-height:135px;max-height:none}
- .studio>.scene-panel{grid-row:4!important;grid-column:1!important;max-height:none;min-height:160px;border:0;border-top:1px solid var(--line)}
- .studio>.inspector-panel{grid-row:5!important;grid-column:1!important;max-height:none;min-height:180px;border:0;border-top:1px solid var(--line)}
+ .studio>.editor-main>.viewport{grid-row:3!important;grid-column:1!important;min-height:220px}
+ .studio>.editor-main>.timeline{grid-row:4!important;grid-column:1!important;min-height:135px;max-height:none}
+ .studio>.scene-panel{grid-row:5!important;grid-column:1!important;max-height:none;min-height:160px;border:0;border-top:1px solid var(--line)}
+ .studio>.inspector-panel{grid-row:6!important;grid-column:1!important;max-height:none;min-height:180px;border:0;border-top:1px solid var(--line)}
  .scene-panel .outliner{max-height:44%}
  .asset-workbench{display:grid!important;grid-template-columns:1fr 1fr;gap:5px!important}
  .asset-workbench>h2,.asset-workbench>p,.asset-workbench>pre{grid-column:1/-1}
@@ -268,7 +268,7 @@ html,body{width:100%;height:100%;overflow:hidden}
 
 
 /* Blender-like workspace switching: each mode rearranges existing working panels. */
-.workspace-tabs{grid-row:2!important;min-height:36px;align-items:center;gap:4px;padding:3px 8px}
+.workspace-tabs{display:flex!important;grid-row:2!important;min-height:36px;align-items:center;gap:4px;padding:3px 8px}
 .workspace-tabs button{min-height:30px;padding:4px 13px;border-radius:4px;font-size:12px}
 .workspace-tabs button[aria-pressed=true]{background:#493078;border-color:#8b68d0;color:#fff;box-shadow:inset 0 -2px #b69af0}
 .camera-shelf{display:none;position:absolute;z-index:7;top:42px;left:8px;right:8px;gap:5px;direction:rtl;pointer-events:auto}
