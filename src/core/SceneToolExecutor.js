@@ -1,6 +1,6 @@
 import {characterTools} from './CharacterControlTools.js';
 const vector=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
-const id=v=>typeof v==='string'&&/^[\\w.-]{1,64}$/.test(v);
+const id=v=>typeof v==='string'&&/^[\w.-]{1,64}$/.test(v);
 const xyz={type:'array',items:{type:'number'}};
 const tools={
  model_create:{type:'object',properties:{name:{type:'string'},size:xyz,color:{type:'string'}},required:['name','size','color']},
@@ -65,7 +65,7 @@ export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...opt
   let calls=0;onAttempt({model});
   const executor={async execute(...args){calls++;return options.executor.execute(...args);}};
   try{return await runGeminiTools({...options,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
-  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\\b/.test(error.message))throw error;}
+  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\b/.test(error.message))throw error;}
  }}
  throw lastError||Error('Gemini unavailable');
 }
