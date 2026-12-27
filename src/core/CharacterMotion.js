@@ -10,7 +10,7 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
  for(let n=0;n<=intervals;n++){
   const offset=Math.round(duration*(n/intervals)),f=start+offset;
   const phase=(offset/fps)*frequency*(Math.PI/2);
-  const envelope=Math.sin(Math.PI*n/intervals);
+  const envelope=(n===0||n===intervals?0:Math.sin(Math.PI*n/intervals));
   const amp=(action==='run'?42:25)*Math.sin(phase)*envelope;
   roles.forEach((r,i)=>{
    if(action==='wave'){if(r==='rightArm')put(r,f,0,0,(45+15*Math.sin(phase))*envelope);}
