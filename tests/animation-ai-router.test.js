@@ -197,3 +197,19 @@ test('quality gate rejects duplicate tracks and out of bounds frames',async()=>{
  const report=assessMotion({durationFrames:2,bones:[{id:'a',keys:[key]},{id:'a',keys:[key]}]});
  assert.equal(report.accepted,false);assert.ok(report.issues.includes('duplicate track'));assert.ok(report.issues.includes('invalid key'));
 });
+
+test('offline planner parses compound commands without accepting ambiguous prompts',async()=>{
+ const {parseLocalMotionPlan}=await import('../src/core/MotionCreator.js');
+ assert.deepEqual(parseLocalMotionPlan('يمشي ثم يقفز'),[{action:'walk',seconds:2},{action:'jump',seconds:2}]);
+ assert.deepEqual(parseLocalMotionPlan('run then jump').map(x=>x.action),['run','jump']);
+ assert.equal(parseLocalMotionPlan('يمشي بسرعة ثم يقفز'),null);
+});
+test('offline vision detects invalid motion and skips unchanged inputs',async()=>{
+ const {inspectMotion,createVisionMonitor}=await import('../src/core/MotionVision.js');
+ const motion={durationFrames:2,bones:[{id:'a',keys:[{frame:3,position:[0,0,0],rotation:[0,0,0]}]}]};
+ assert.equal(inspectMotion(motion).accepted,false);
+ let calls=0;const monitor=createVisionMonitor({onReport:()=>calls++});
+ monitor.check(motion);monitor.check(motion);assert.equal(calls,1);
+ monitor.reset();monitor.check(motion);assert.equal(calls,2);
+ monitor.setEnabled(false);monitor.check({});assert.equal(calls,2);
+});
