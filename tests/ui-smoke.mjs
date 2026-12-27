@@ -25,11 +25,15 @@ try{
  assert.ok(Number(await page.locator('#frame').inputValue())>0);
  await page.locator('#stop').click();
  assert.equal(await page.locator('#frame').inputValue(),'0');
- const grid=page.getByRole('button',{name:'الشبكة'});
+ const grid=page.getByRole('button',{name:'إظهار أو إخفاء الشبكة'});
  if(await grid.count())await grid.click();
- await page.getByRole('button',{name:'مكتبة الحركات والربط'}).click();
- assert.equal(await page.locator('.workbench-host').evaluate(e=>e.hidden),false);
- await page.getByRole('button',{name:'مكتبة الحركات والربط'}).click();
- assert.equal(await page.locator('.workbench-host').evaluate(e=>e.hidden),true);
+ const characterTab=page.locator('.workspace-tabs button[data-workspace="characters"]');
+ assert.equal(await characterTab.count(),1,'characters workspace tab must be mounted');
+ await characterTab.click();
+ assert.equal(await page.locator('.studio').getAttribute('data-workspace'),'characters');
+ assert.equal(await page.locator('.workbench-host').count(),1);
+ const sceneTab=page.locator('.workspace-tabs button[data-workspace="scene"]');
+ await sceneTab.click();
+ assert.equal(await page.locator('.studio').getAttribute('data-workspace'),'scene');
  assert.equal(errors.length,0,errors.join('\n'));
 }finally{await browser.close();}

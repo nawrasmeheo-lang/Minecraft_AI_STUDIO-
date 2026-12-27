@@ -10,3 +10,11 @@ test('commands are serialized and bounded',async()=>{const store=new ProjectStor
 
 test('scene insertion undo and redo preserve identity',async()=>{const store=new ProjectStore(),bus=new CommandBus(store),registry=new Map(),children=[];const root={children,add(node){if(!children.includes(node))children.push(node);node.parent=this;},remove(node){const i=children.indexOf(node);if(i>=0)children.splice(i,1);node.parent=null;}};const node={removeFromParent(){this.parent?.remove(this);}};let calls=0;const cmd=sceneInsertionCommand('insert',root,registry,()=>{calls++;root.add(node);registry.set('n',node);return 'ok';});assert.equal(await bus.execute(cmd),'ok');assert.equal(registry.get('n'),node);await bus.undo();assert.equal(children.length,0);assert.equal(registry.size,0);await bus.redo();assert.equal(children[0],node);assert.equal(calls,1);});
 test('partial insertion failure rolls back',async()=>{const store=new ProjectStore(),bus=new CommandBus(store),registry=new Map(),children=[];const root={children,add(node){children.push(node);node.parent=this;},remove(node){children.splice(children.indexOf(node),1);node.parent=null;}};const node={removeFromParent(){this.parent?.remove(this);}};await assert.rejects(bus.execute(sceneInsertionCommand('insert',root,registry,()=>{root.add(node);registry.set('n',node);throw Error('failed');})));assert.equal(children.length,0);assert.equal(registry.size,0);});
+
+test('failed redo rolls back partial mutation and remains retryable',async()=>{
+ const store=new ProjectStore(),bus=new CommandBus(store);let value=0,runs=0;
+ const command={execute(){runs++;value=1;if(runs===2)throw Error('redo failure');},undo(){value=0;}};
+ await bus.execute(command);await bus.undo();assert.equal(value,0);
+ await assert.rejects(bus.redo(),/redo failure/);assert.equal(value,0);
+ assert.equal(await bus.redo(),true);assert.equal(value,1);
+});

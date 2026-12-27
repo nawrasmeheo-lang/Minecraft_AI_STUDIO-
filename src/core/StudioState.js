@@ -18,7 +18,7 @@ export class CommandBus {
  enqueue(fn){const next=this.queue.then(fn);this.queue=next.catch(()=>{});return next;}
  execute(command){return this.enqueue(async()=>{if(!command||typeof command.execute!=='function'||typeof command.undo!=='function')throw Error('Invalid command');await command.validate?.(this.context);let result;try{result=await command.execute(this.context);}catch(error){try{await command.undo(this.context);}catch(rollback){throw new AggregateError([error,rollback],'Command and rollback failed');}throw error;}this.past.push(command);if(this.past.length>this.limit)this.past.shift();this.future.length=0;this.context.changed?.();return result;});}
  undo(){return this.enqueue(async()=>{const command=this.past.at(-1);if(!command)return false;await command.undo(this.context);this.past.pop();this.future.push(command);this.context.changed?.();return true;});}
- redo(){return this.enqueue(async()=>{const command=this.future.at(-1);if(!command)return false;await command.execute(this.context);this.future.pop();this.past.push(command);this.context.changed?.();return true;});}
+ redo(){return this.enqueue(async()=>{const command=this.future.at(-1);if(!command)return false;try{await command.execute(this.context);}catch(error){try{await command.undo(this.context);}catch(rollback){throw new AggregateError([error,rollback],'Redo and rollback failed');}throw error;}this.future.pop();this.past.push(command);this.context.changed?.();return true;});}
 }
 const vec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 export class SetTransformCommand {

@@ -168,10 +168,21 @@ def create_environment(scene, parent, spec):
     size=spec['size']
     kind=spec['type']
     ox,oy,oz=spec['origin']
-    palette={'sand':(0.76,0.63,0.38,1),'water':(0.08,0.30,0.55,1),'grass':(0.25,0.48,0.12,1),'stone':(0.38,0.39,0.42,1),'wood':(0.32,0.18,0.07,1),'leaves':(0.12,0.38,0.12,1)}
+    palette={'sand':(0.76,0.63,0.38,1),'water':(0.08,0.30,0.55,1),'grass':(0.25,0.48,0.12,1),'stone':(0.38,0.39,0.42,1),'wood':(0.32,0.18,0.07,1),'leaves':(0.12,0.38,0.12,1),'snow':(0.88,0.93,0.98,1)}
     materials={}
     root=bpy.data.objects.new('Environment_'+kind,None)
     parent.objects.link(root)
+    if spec.get('resources'):
+        root.location=(ox,-oz,oy)
+        for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+            root.hide_render=value
+            root.keyframe_insert(data_path='hide_render',frame=frame)
+            root.hide_viewport=value
+            root.keyframe_insert(data_path='hide_viewport',frame=frame)
+        for fc in root.animation_data.action.fcurves:
+            for point in fc.keyframe_points:
+                point.interpolation='CONSTANT'
+        return root
     mesh=bpy.data.meshes.new('EnvironmentCube')
     verts=[(-.5,-.5,-.5),(.5,-.5,-.5),(.5,.5,-.5),(-.5,.5,-.5),(-.5,-.5,.5),(.5,-.5,.5),(.5,.5,.5),(-.5,.5,.5)]
     faces=[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(4,0,3,7)]
@@ -200,8 +211,10 @@ def create_environment(scene, parent, spec):
         # Replace overlapping full slabs with half-width geometry.
         for obj in list(root.children):
             obj.scale.x=size/2
+    elif kind=='desert': slab('sand',0,0)
+    elif kind=='snowy': slab('snow',0,0)
     elif kind=='ocean': slab('water',0,0)
-    elif kind in ('forest','plains'): slab('grass',0,0)
+    elif kind in ('forest','plains','swamp','village'): slab('grass',0,0)
     elif kind in ('city','cave'): slab('stone',0,0)
     if kind in ('forest','city'):
         for x in range(-size//2,size//2,4 if kind=='forest' else 6):
@@ -321,8 +334,61 @@ def main():
         scene.render.fps=plan['fps']
         scene.frame_start=0
         scene.frame_end=max(0,plan['frames']-1)
+        environment_assets={}
+        def import_environment_asset(path):
+            if path in environment_assets:
+                return environment_assets[path]
+            if path not in names or not path.startswith('models/') or not path.endswith('.glb'):
+                raise ValueError('Missing environment model '+str(path))
+            target=os.path.join(tmp,path)
+            os.makedirs(os.path.dirname(target),exist_ok=True)
+            with z.open(path) as src, open(target,'wb') as dst:
+                shutil.copyfileobj(src,dst)
+            source_collection=bpy.data.collections.new('MCEnvAsset_'+str(len(environment_assets)))
+            before=set(scene.objects)
+            bpy.ops.import_scene.gltf(filepath=target)
+            imported=[o for o in scene.objects if o not in before]
+            if not imported:
+                raise ValueError('Environment model has no objects: '+str(path))
+            for obj in imported:
+                for owner in list(obj.users_collection):
+                    owner.objects.unlink(obj)
+                source_collection.objects.link(obj)
+            environment_assets[path]=source_collection
+            return source_collection
         for spec in plan.get('environments',[]):
-            create_environment(scene,collection,spec)
+            env_root=create_environment(scene,collection,spec)
+            ox,oy,oz=spec.get('origin',[0,0,0])
+            for resource in spec.get('resources',[]):
+                path=resource.get('glb')
+                positions=resource.get('positions',[])
+                if not isinstance(positions,list) or len(positions)>12000:
+                    raise ValueError('Invalid environment resource positions')
+                source_collection=import_environment_asset(path)
+                for position in positions:
+                    if not isinstance(position,(list,tuple)) or len(position)!=3 or any(not isinstance(v,(int,float)) or not math.isfinite(v) for v in position):
+                        raise ValueError('Invalid environment block position')
+                    instance=bpy.data.objects.new('EnvironmentAsset',None)
+                    collection.objects.link(instance)
+                    instance.instance_type='COLLECTION'
+                    instance.instance_collection=source_collection
+                    instance.parent=env_root
+                    instance.location=convert_position((position[0]-ox,position[1]-oy,position[2]-oz))
+                    for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+                        instance.hide_render=value
+                        instance.keyframe_insert(data_path='hide_render',frame=frame)
+                        instance.hide_viewport=value
+                        instance.keyframe_insert(data_path='hide_viewport',frame=frame)
+                    if instance.animation_data and instance.animation_data.action:
+                        for fc in instance.animation_data.action.fcurves:
+                            for point in fc.keyframe_points:
+                                point.interpolation='CONSTANT'
+            env_root['description']=spec.get('description','')
+            env_root['weather']=spec.get('weather','clear')
+            env_root['timeOfDay']=spec.get('timeOfDay','day')
+            env_root['terrain']=spec.get('terrain','flat')
+            env_root['missingResources']=json.dumps(spec.get('missingResources',[]),ensure_ascii=False)
+            env_root['terrain']=spec.get('terrain','flat')
         actors={}
         actor_armatures={}
         attachable_objects={}
@@ -471,6 +537,34 @@ def main():
         collection.objects.link(light)
         light.rotation_euler=(0.4,-0.6,-0.3)
         light_data.energy=3
+        world=scene.world or bpy.data.worlds.new('MCStudioWorld')
+        scene.world=world
+        world.use_nodes=True
+        background=world.node_tree.nodes.get('Background')
+        if background:
+            color_socket=background.inputs.get('Color')
+            strength_socket=background.inputs.get('Strength')
+            time_palette={
+                'day':((0.48,0.62,0.82,1),3.0,(0.35,-0.55,-0.25)),
+                'sunset':((0.72,0.30,0.14,1),1.8,(0.9,-0.25,-0.7)),
+                'night':((0.018,0.028,0.09,1),0.45,(1.1,-0.15,-1.0))
+            }
+            weather_scale={'clear':1.0,'rain':0.72,'snow':0.82,'fog':0.58,'storm':0.35}
+            for spec in plan.get('environments',[]):
+                color,energy,rotation=time_palette.get(spec.get('timeOfDay','day'),time_palette['day'])
+                scale=weather_scale.get(spec.get('weather','clear'),1.0)
+                if color_socket:
+                    color_socket.default_value=color
+                    color_socket.keyframe_insert(data_path='default_value',frame=spec['start'])
+                    color_socket.keyframe_insert(data_path='default_value',frame=max(spec['start'],spec['end']-1))
+                if strength_socket:
+                    strength_socket.default_value=scale
+                    strength_socket.keyframe_insert(data_path='default_value',frame=spec['start'])
+                    strength_socket.keyframe_insert(data_path='default_value',frame=max(spec['start'],spec['end']-1))
+                light.rotation_euler=rotation
+                light.keyframe_insert(data_path='rotation_euler',frame=spec['start'])
+                light_data.energy=energy*scale
+                light_data.keyframe_insert(data_path='energy',frame=spec['start'])
         output=os.path.abspath(args[1]) if len(args)>1 else os.path.splitext(archive)[0]+'.blend'
         os.makedirs(os.path.dirname(output),exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=output)
