@@ -1,0 +1,35 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:800}});
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&!/load_settings|__TAURI|WebGL|GPU|favicon/i.test(m.text()))errors.push(m.text());});
+ await page.goto('http://127.0.0.1:1420',{waitUntil:'networkidle'});
+ await page.waitForFunction(()=>window.__studioReady===true,{timeout:30000});
+ assert.equal(errors.length,0,errors.join('\n'));
+ await page.locator('#open-settings').click();
+ assert.equal(await page.locator('#settings').evaluate(e=>e.open),true);
+ await page.locator('#settings button[value=cancel]').click();
+ await page.locator('#open-plugins').click();
+ assert.equal(await page.locator('#plugins').evaluate(e=>e.open),true);
+ await page.locator('#plugins button').click();
+ await page.locator('#generate').click();
+ assert.match(await page.locator('#ai-status').innerText(),/اكتب/);
+ await page.locator('#direction').fill('يمشي');
+ await page.locator('#generate').click();
+ assert.match(await page.locator('#ai-status').innerText(),/شخصية/);
+ await page.locator('#play').click();
+ await page.waitForTimeout(300);
+ assert.ok(Number(await page.locator('#frame').inputValue())>0);
+ await page.locator('#stop').click();
+ assert.equal(await page.locator('#frame').inputValue(),'0');
+ const grid=page.getByRole('button',{name:'الشبكة'});
+ if(await grid.count())await grid.click();
+ await page.getByRole('button',{name:'مكتبة الحركات والربط'}).click();
+ assert.equal(await page.locator('.workbench-host').evaluate(e=>e.hidden),false);
+ await page.getByRole('button',{name:'مكتبة الحركات والربط'}).click();
+ assert.equal(await page.locator('.workbench-host').evaluate(e=>e.hidden),true);
+ assert.equal(errors.length,0,errors.join('\n'));
+}finally{await browser.close();}
