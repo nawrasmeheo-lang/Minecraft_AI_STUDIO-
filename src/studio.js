@@ -143,7 +143,25 @@ toolButton.onclick=async()=>{if(toolButton.disabled)return;toolButton.disabled=t
  status('#viewport-status',result||'تم تنفيذ أوامر المشهد');
 }catch(e){status('#viewport-status',e.message);}finally{toolButton.disabled=false;}};
 const visionButton=document.createElement('button');visionButton.textContent='فحص الحركة محلياً';visionButton.setAttribute('aria-describedby','ai-status');$('#generate').after(visionButton);visionButton.onclick=()=>{const report=inspectMotion(motion);status('#ai-status',report.accepted?'الفحص المحلي: '+report.keyCount+' مفتاح، أقصى تغير زاوي '+report.maxAngularStep.toFixed(1)+' درجة لكل إطار.':'الفحص المحلي: '+report.diagnostics.map(d=>d.message).join('، '));};
-const localButton=document.createElement('button');localButton.setAttribute('aria-describedby','ai-status');localButton.textContent='تحريك محلي بدون إنترنت';$('#generate').after(localButton);localButton.onclick=()=>{try{const plan=parseLocalMotionPlan($('#direction').value);if(!plan)throw Error('اكتب حركات محلية مثل: يمشي ثم يقفز');const candidate=buildMotion(rigIndex(root),plan,Number($('#fps').value)||24);const report=inspectMotion(candidate);if(!report.accepted)throw Error(report.diagnostics.map(d=>d.message).join('، '));motion=candidate;$('#fps').value=candidate.fps;tracks();setFrame(0);status('#ai-status','تم إنشاء '+candidate.plan.length+' مرحلة محلياً — '+candidate.durationFrames+' إطار، اضغط تشغيل.');}catch(e){status('#viewport-status',e.message);}};
+const localButton=$('#local-ai-run');
+localButton.onclick=()=>{
+ if(controller)return;
+ localButton.disabled=true;
+ const output=$('#ai-status');
+ try{
+  const plan=parseLocalMotionPlan($('#direction').value);
+  if(!plan)throw Error('اكتب حركات مدعومة مثل: يمشي ثم يقفز');
+  const candidate=buildMotion(rigIndex(root),plan,Number($('#fps').value)||24);
+  const report=inspectMotion(candidate);
+  if(!report.accepted)throw Error(report.diagnostics.map(d=>d.message).join('، '));
+  const previous=motion,previousFrame=frame,previousFps=$('#fps').value;
+  try{motion=candidate;$('#fps').value=candidate.fps;tracks();setFrame(0);}
+  catch(error){motion=previous;$('#fps').value=previousFps;tracks();setFrame(previousFrame);throw error;}
+  output.dataset.state='success';
+  status('#ai-status','الذكاء الصناعي المحلي: '+candidate.plan.length+' مراحل، '+candidate.durationFrames+' إطار، '+report.keyCount+' مفتاح — بدون توكنز. اضغط تشغيل.');
+ }catch(error){output.dataset.state='error';status('#ai-status','الذكاء الصناعي المحلي: '+(error?.message||String(error)));}
+ finally{localButton.disabled=false;}
+};
 import {planOfflineWorld,applyOfflineWorld} from './core/OfflineWorldBuilder.js';
 const offlineBuildButton=document.createElement('button');offlineBuildButton.textContent='بناء محلي حسب الوصف';$('#generate').after(offlineBuildButton);
 offlineBuildButton.onclick=async()=>{offlineBuildButton.disabled=true;try{const plan=planOfflineWorld($('#direction').value);if(!plan)throw Error('اكتب طلب بناء واضحاً');const result=await applyOfflineWorld(plan,{create_world_block:a=>window.studioToolGateway({name:'create_world_block',arguments:a})},{confirm:async p=>window.confirm('إنشاء '+p.blocks.length+' قطعة؟')});status('#viewport-status',result.cancelled?'أُلغي البناء':'تم إنشاء '+result.created+' قطعة'+(plan.assumptions.length?' — '+plan.assumptions.join('، '):''));}catch(e){status('#viewport-status',e.message+(e.createdIds?.length?'؛ أُنشئت قبل الخطأ: '+e.createdIds.length:''));}finally{offlineBuildButton.disabled=false;}};
