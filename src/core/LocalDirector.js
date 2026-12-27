@@ -1,6 +1,7 @@
 import {semanticMotion} from './CharacterMotion.js';
 const roles={leftArm:/^(left.?arm|l.?arm|arm.?left|front.?left.?leg)$/i,rightArm:/^(right.?arm|r.?arm|arm.?right|front.?right.?leg)$/i,leftLeg:/^(left.?leg|l.?leg|leg.?left|rear.?left.?leg)$/i,rightLeg:/^(right.?leg|r.?leg|leg.?right|rear.?right.?leg)$/i,frontLeft:/^(front.?left.?leg|left.?arm)$/i,frontRight:/^(front.?right.?leg|right.?arm)$/i,rearLeft:/^(rear.?left.?leg|left.?leg)$/i,rearRight:/^(rear.?right.?leg|right.?leg)$/i};
 const commands=[['run',/run|sprint|يركض|يجري|ركض|جري/],['walk',/walk|move|يمشي|امش|مشي|يتحرك/],['jump',/jump|يقفز|اقفز|قفز/],['wave',/wave|يلوح|لوح|تحية/],['idle',/idle|stand|يقف|ثابت/]];
+export function shouldUseLocalAnimation(text){return typeof text==='string'&&/^(?:walk|run|jump|wave|idle|يمشي|امش|مشي|يركض|يجري|ركض|جري|يقفز|اقفز|قفز|يلوح|لوح|يقف|ثابت)[.!؟\s]*$/iu.test(text.trim());}
 export function localDirection(text){return commands.find(([,pattern])=>pattern.test(text.toLowerCase()))?.[0]||null;}
 export function localBoneTracks(rig,action,start,end,fps,profile='biped',intensity=1){
  const semantic=semanticMotion(action,start,end,fps,intensity,profile);const tracks=[];
