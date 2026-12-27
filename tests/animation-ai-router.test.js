@@ -37,3 +37,15 @@ test('offline generation does not require network and rejects unsupported rig',(
  assert.throws(()=>generateLocalMotion([], 'walk'),/حمّل/);
  assert.throws(()=>generateLocalMotion([{id:'x',name:'unknown'}], 'walk'),/مفاصل/);
 });
+
+test('animation director retries transient errors only and preserves bone names',async()=>{
+ const calls=[];const node={userData:{modelId:'a'},name:'leftArm',parent:null,position:{toArray:()=>[0,0,0]}};
+ const motion={fps:24,durationFrames:1,bones:[{id:'a',keys:[{frame:0,position:[0,0,0],rotation:[0,0,0]}]}],camera:{keys:[]}};
+ const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b','a'],fetchImpl:async(url,opts)=>{const body=JSON.parse(opts.body);calls.push(body.model);assert.equal(JSON.parse(body.messages[1].content).scene[0].name,'leftArm');return calls.length===1?{ok:false,status:429}:{ok:true,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify(motion)}}]})};}});
+ assert.equal((await d.generate({traverse:fn=>fn(node)},'animate')).bones.length,1);assert.deepEqual(calls,['a','b']);
+});
+test('animation director does not retry authorization or invalid output',async()=>{
+ let calls=0;const make=fetchImpl=>new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b'],fetchImpl});
+ await assert.rejects(make(async()=>{calls++;return {ok:false,status:401};}).generate({traverse(){}},'animate'),/401/);assert.equal(calls,1);
+ calls=0;await assert.rejects(make(async()=>{calls++;return {ok:true,text:async()=>'{bad'};}).generate({traverse(){}},'animate'));assert.equal(calls,1);
+});
