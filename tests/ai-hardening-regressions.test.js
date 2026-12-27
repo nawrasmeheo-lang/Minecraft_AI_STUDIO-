@@ -7,6 +7,7 @@ import {characterTools,solveCCD} from '../src/core/CharacterControlTools.js';
 import {createWorldCameraTools} from '../src/core/WorldCameraTools.js';
 import {parseMinuteRequest,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
 import {importWorld} from '../src/core/WorldImporter.js';
+import {actorRoots} from '../src/core/AssetLibrary.js';
 
 test('gateway requires declared mandatory arguments and respects project frame limit',async()=>{
  const o=new THREE.Object3D(),store={registry:{objects:new Map([[o.uuid,o]])},fps:24};
@@ -112,4 +113,11 @@ test('concurrent AI scene mutations cannot overrun the shared budget',async()=>{
  assert.equal(calls,1);
  assert.equal(executor.used,1);
  assert.equal(executor.pending,0);
+});
+
+test('offline actor discovery returns character roots, never individual rig joints',()=>{
+ const scene=new THREE.Group(),hero=new THREE.Group(),arm=new THREE.Bone(),leg=new THREE.Bone(),friend=new THREE.Group();
+ hero.userData.actorId='hero';friend.userData.actorId='friend';arm.userData.modelId='hero/arm';leg.userData.modelId='hero/leg';
+ hero.add(arm,leg);scene.add(hero,friend);
+ assert.deepEqual(actorRoots(scene),[hero,friend]);
 });
