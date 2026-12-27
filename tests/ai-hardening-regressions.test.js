@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createGateway} from '../src/core/ToolGateway.js';
-import {SceneToolExecutor,runGeminiTools} from '../src/core/SceneToolExecutor.js';
+import {SceneToolExecutor,runGeminiTools,runGeminiToolFallback} from '../src/core/SceneToolExecutor.js';
 import {characterTools,solveCCD} from '../src/core/CharacterControlTools.js';
 import {createWorldCameraTools} from '../src/core/WorldCameraTools.js';
 import {parseMinuteRequest,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
@@ -120,4 +120,13 @@ test('offline actor discovery returns character roots, never individual rig join
  hero.userData.actorId='hero';friend.userData.actorId='friend';arm.userData.modelId='hero/arm';leg.userData.modelId='hero/leg';
  hero.add(arm,leg);scene.add(hero,friend);
  assert.deepEqual(actorRoots(scene),[hero,friend]);
+});
+
+test('Gemini usage is attributed to the actual key slot and model',async()=>{
+ const usage=[];
+ await runGeminiToolFallback({keys:['key-a'],models:['model-z'],endpoint:'https://generativelanguage.googleapis.com/v1beta/models',prompt:'test',executor:{execute(){}},onUsage:value=>usage.push(value),fetchImpl:async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:7},candidates:[{content:{parts:[{text:'done'}]}}]})})});
+ assert.equal(usage.length,1);
+ assert.equal(usage[0].keyLabel,'key-1');
+ assert.equal(usage[0].model,'model-z');
+ assert.equal(usage[0].totalTokenCount,7);
 });
