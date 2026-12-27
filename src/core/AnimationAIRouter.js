@@ -10,7 +10,7 @@ export function chunkFrames(total,size=600){
 }
 export function createTokenLedger(){
  const entries=new Map();
- return {record(key,model,usage){if(typeof key!=='string'||!key||typeof model!=='string'||!model)throw Error('Invalid ledger identity');const n=Number(usage?.totalTokenCount);if(!Number.isSafeInteger(n)||n<0)return false;const id=JSON.stringify([key,model]);const e=entries.get(id)||{key,model,tokens:0,calls:0};e.tokens+=n;e.calls++;entries.set(id,e);return true;},snapshot(){return [...entries.values()].map(e=>({...e}));}};
+ return {record(key,model,usage){if(typeof key!=='string'||!key||typeof model!=='string'||!model)throw Error('Invalid ledger identity');const n=usage?.totalTokenCount;if(!Number.isSafeInteger(n)||n<0)return false;const id=JSON.stringify([key,model]);const e=entries.get(id)||{key,model,tokens:0,calls:0};e.tokens+=n;e.calls++;entries.set(id,e);return true;},snapshot(){return [...entries.values()].map(e=>({...e}));}};
 }
 export function routeModels(models,attempt=0){
  const unique=[...new Set(models.filter(m=>typeof m==='string'&&m.trim()).map(m=>m.trim()))];if(!unique.length)return [];const offset=((attempt%unique.length)+unique.length)%unique.length;return [...unique.slice(offset),...unique.slice(0,offset)];
