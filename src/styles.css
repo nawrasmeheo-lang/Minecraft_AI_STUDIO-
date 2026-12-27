@@ -186,3 +186,24 @@ html,body{background:#101116;color:var(--text)}
 #ai-status[data-state=success]{border-color:#559b77;color:#b8e5ca}
 #ai-status[data-state=error]{border-color:#b96b72;color:#ffc3c7}
 #cancel-ai:disabled{opacity:.5}
+
+/* Keep the canvas behind controls; the viewport overlay must never intercept clicks. */
+.studio{direction:rtl;overflow:hidden}
+.studio>header{grid-column:1/-1;min-width:0;justify-content:space-between}
+.studio>header .brand{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.studio>header .header-actions{display:flex;align-items:center;gap:4px;flex:none}
+.studio>header button{white-space:nowrap;flex:none}
+.editor-main{min-width:0;min-height:0;overflow:hidden}
+.viewport{isolation:isolate;overflow:hidden}
+#app{z-index:0;pointer-events:none}
+#app>canvas{pointer-events:auto}
+.viewport-heading,#viewport-status{pointer-events:none}
+.viewport-tools,.editor-extra{pointer-events:auto}
+.viewport-tools{z-index:6;max-width:calc(100% - 12px)}
+.editor-extra{position:absolute;z-index:5;inset:auto 8px 36px 8px;display:flex;gap:4px;overflow-x:auto;max-width:calc(100% - 16px);padding:0}
+.editor-extra button{flex:none;white-space:nowrap}
+.scene-panel,.inspector-panel{min-width:0;min-height:0;overflow:auto}
+.assistant-actions{display:flex;flex-wrap:wrap;gap:4px}
+.assistant-actions button{flex:1 1 110px}
+button:disabled{pointer-events:none}
+@media(max-width:800px){.studio>header .brand small{display:none}.studio>header button{padding:4px}.editor-extra{bottom:34px}}
