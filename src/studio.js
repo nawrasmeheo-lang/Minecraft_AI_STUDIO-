@@ -256,7 +256,7 @@ function clearStoryPreview(){
 }
 function buildEnvironmentPreview(spec){
  const group=new THREE.Group();group.name='Environment '+spec.type;group.userData.storyEnvironment=true;
- const colors={grass_block:0x558b45,dirt:0x795548,sand:0xd9c28c,water:0x3975b5,stone:0x777777,oak_log:0x7a4b27,oak_leaves:0x3e7f37,oak_planks:0x9a7446,cobblestone:0x666a70};
+ const colors={grass_block:0x558b45,dirt:0x795548,sand:0xd9c28c,water:0x3975b5,stone:0x777777,oak_log:0x7a4b27,oak_leaves:0x3e7f37,oak_planks:0x9a7446,cobblestone:0x666a70,glowstone:0xf5cf62,poppy:0xc83d48,oak_fence:0x8a6138,moss_block:0x426d37};
  const byAsset=new Map();for(const item of environmentLayout(spec)){if(!byAsset.has(item.asset))byAsset.set(item.asset,[]);byAsset.get(item.asset).push(item.position);}
  for(const [asset,positions] of byAsset){
   const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshStandardMaterial({color:colors[asset]??0x888888,transparent:asset==='water',opacity:asset==='water'?.72:1});
