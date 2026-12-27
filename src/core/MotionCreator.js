@@ -1,29 +1,23 @@
 import {blendPose,sampleTrack,resampleArc,inertialRecovery} from './MotionTiming.js';
 import {assessMotion} from './AnimationQuality.js';
 import {generateLocalMotion} from './LocalDirector.js';
-const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'وقوف'};
-const localWords={walk:'walk',run:'run',jump:'jump',wave:'wave',idle:'idle','يمشي':'walk','امش':'walk','مشي':'walk','يركض':'run','يجري':'run','ركض':'run','جري':'run','يقفز':'jump','اقفز':'jump','قفز':'jump','يلوح':'wave','لوح':'wave','تحية':'wave','يقف':'idle','ثابت':'idle'};
+const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'وقوف',turn:'التفات',sit:'جلوس',fall:'سقوط'};
+const aliases={walk:'walk',move:'walk','يمشي':'walk','امشي':'walk','مشي':'walk','يتحرك':'walk',run:'run',sprint:'run','يركض':'run','يجري':'run','ركض':'run','جري':'run',jump:'jump','يقفز':'jump','اقفز':'jump','قفز':'jump',wave:'wave','يلوح':'wave','لوح':'wave','تحيه':'wave',idle:'idle',stand:'idle','يقف':'idle','توقف':'idle','ثابت':'idle',turn:'turn','يلتفت':'turn','التفت':'turn','يدور':'turn',sit:'sit','يجلس':'sit','اجلس':'sit',fall:'fall','يسقط':'fall','سقوط':'fall'};
+const normalize=s=>s.toLowerCase().replace(/[أإآ]/gu,'ا').replace(/ى/gu,'ي').replace(/[^\\p{L}\\p{N}.\\s]/gu,' ').trim();
 export function parseLocalMotionPlan(text){
- if(typeof text!=='string'||text.length>1024)return null;
- const normalize=s=>s.toLowerCase().replace(/[أإآ]/gu,'ا').replace(/ى/gu,'ي').replace(/[^\p{L}\p{N}.\s]/gu,' ').trim();
- const aliases=Object.entries(localWords).map(([word,action])=>[normalize(word),action]).sort((a,b)=>b[0].length-a[0].length);
- const segments=normalize(text).split(/\s+(?:ثم|then|وبعدها|بعدها)\s+/u).filter(Boolean);
- const steps=[];
- for(const segment of segments){
-  const matches=[];for(const [word,action] of aliases){const re=new RegExp('(?:^|\\s)('+word+')(?:$|\\s)','gu');for(const m of segment.matchAll(re))matches.push({index:m.index,action,length:word.length});}
-  matches.sort((a,b)=>a.index-b.index||b.length-a.length);
-  const ordered=[];for(const m of matches)if(!ordered.some(x=>m.index<x.index+x.length&&x.index<m.index+m.length))ordered.push(m);
-  if(!ordered.length)return null;
-  const duration=segment.match(/(\d+(?:\.\d+)?)\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u);const seconds=duration?Number(duration[1]):2;
-  if(!Number.isFinite(seconds)||seconds<=0||seconds>10)return null;
-  for(const m of ordered){steps.push({action:m.action,seconds});if(steps.length>32)return null;}
- }
- return steps.length?steps:null;
+ if(typeof text!=='string'||!text.trim()||text.length>1024)return null;
+ const parts=normalize(text).split(/\\s+(?:ثم|then|وبعدها|بعدها|and then)\\s+|[,،]/u).filter(Boolean),steps=[];
+ for(const part of parts){const tokens=part.split(/\\s+/),hits=tokens.map((t,i)=>({action:aliases[t],i})).filter(x=>x.action);if(!hits.length)return null;
+ for(let j=0;j<hits.length;j++){const {action,i}=hits[j],segment=tokens.slice(i,hits[j+1]?.i??tokens.length).join(' '),seconds=Number(segment.match(/(\\d+(?:\\.\\d+)?)\\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u)?.[1]??(action==='jump'?1:2));if(!(seconds>0&&seconds<=10))return null;
+ const distance=Number(segment.match(/(\\d+(?:\\.\\d+)?)\\s*(?:بلوك|blocks?|متر)/u)?.[1]??(action==='run'?8:action==='walk'?4:0));if(distance>40)return null;
+ const turn=action==='turn'?(/يسار|left/u.test(segment)?90:/يمين|right/u.test(segment)?-90:180):0;
+ steps.push({action,seconds,distance,turn});if(steps.length>32)return null;}}
+ return steps;
 }
 export function createMotionPlan(steps,fps=24){
  if(!Array.isArray(steps)||!steps.length||steps.length>32||!Number.isInteger(fps)||fps<1||fps>60)throw Error('خطة الحركة غير صالحة.');
  let frame=0;
- return steps.map(step=>{if(!step||!Object.hasOwn(names,step.action)||!Number.isFinite(step.seconds)||step.seconds<=0)throw Error('مرحلة حركة غير صالحة.');if(!Number.isInteger(step.followThrough??0)||(step.followThrough??0)<0||(step.followThrough??0)>Math.round(step.seconds*fps)||!Number.isFinite(step.arc??0)||Math.abs(step.arc??0)>2)throw Error('قوس حركة غير صالح.');const duration=Math.round(step.seconds*fps);if(duration<1||frame+duration>600)throw Error('تجاوزت الحركة المدة المسموحة.');const start=frame;frame+=duration;return {action:step.action,label:names[step.action],arc:step.arc??0,followThrough:step.followThrough??0,start,end:frame};});
+ return steps.map(step=>{if(!step||!Object.hasOwn(names,step.action)||!Number.isFinite(step.seconds)||step.seconds<=0)throw Error('مرحلة حركة غير صالحة.');if(!Number.isInteger(step.followThrough??0)||(step.followThrough??0)<0||(step.followThrough??0)>Math.round(step.seconds*fps)||!Number.isFinite(step.arc??0)||Math.abs(step.arc??0)>2)throw Error('قوس حركة غير صالح.');const duration=Math.round(step.seconds*fps);if(duration<1||frame+duration>600)throw Error('تجاوزت الحركة المدة المسموحة.');const start=frame;frame+=duration;return {action:step.action,label:names[step.action],distance:step.distance??0,turn:step.turn??0,arc:step.arc??0,followThrough:step.followThrough??0,start,end:frame};});
 }
 export function createLocalAI(rig,text,fps=24){const plan=parseLocalMotionPlan(text);if(!plan)throw Error('Unsupported local motion');const motion=buildMotion(rig,plan,fps);return {motion,quality:motion.quality,provider:'local',network:false};}
 export function buildMotion(rig,steps,fps=24){
