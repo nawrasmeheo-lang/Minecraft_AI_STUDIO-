@@ -34,14 +34,18 @@ jobs:
           $images = @()
           foreach ($size in $sizes) {
             $bmp = [System.Drawing.Bitmap]::new($size,$size)
-            $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.Clear([System.Drawing.Color]::FromArgb(24,35,52))
-            $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(76,175,80))
-            $g.FillRectangle($brush,[int]($size*3/16),[int]($size*3/16),[int]($size*10/16),[int]($size*4/16))
-            $brush.Dispose()
-            $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(135,88,52))
-            $g.FillRectangle($brush,[int]($size*3/16),[int]($size*7/16),[int]($size*10/16),[int]($size*6/16))
-            $brush.Dispose(); $g.Dispose()
+            for($y=0;$y -lt $size;$y++){
+              for($x=0;$x -lt $size;$x++){
+                $u=[math]::Floor($x*16/$size);$v=[math]::Floor($y*16/$size)
+                $c=[System.Drawing.Color]::FromArgb(24,35,52)
+                if($u -ge 3 -and $u -le 12 -and $v -ge 3 -and $v -le 12){
+                  if($v -le 6){$c=[System.Drawing.Color]::FromArgb(76,175,80)}
+                  elseif(($u+$v)%4 -lt 2){$c=[System.Drawing.Color]::FromArgb(135,88,52)}
+                  else{$c=[System.Drawing.Color]::FromArgb(100,63,38)}
+                }
+                $bmp.SetPixel($x,$y,$c)
+              }
+            }
             $ms = [System.IO.MemoryStream]::new()
             $bmp.Save($ms,[System.Drawing.Imaging.ImageFormat]::Png)
             $bytes=$ms.ToArray()
