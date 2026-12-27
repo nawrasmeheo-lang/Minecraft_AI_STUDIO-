@@ -99,3 +99,17 @@ test('world importer enforces a total folder size limit',async()=>{
  const file=(name,size)=>({name,webkitRelativePath:name,size,text:async()=>'not parsed'});
  await assert.rejects(importWorld([file('a.obj',256*1024*1024),file('b.mtl',256*1024*1024),file('c.png',1)]),/exceeds 512 MB/);
 });
+
+test('concurrent AI scene mutations cannot overrun the shared budget',async()=>{
+ let release,calls=0;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const executor=new SceneToolExecutor({create_camera:async()=>{calls++;await gate;}},{limit:1});
+ const first=executor.execute('create_camera',{position:[0,1,2]});
+ await Promise.resolve();
+ await assert.rejects(executor.execute('create_camera',{position:[1,1,2]}),/operation limit/);
+ release();
+ await first;
+ assert.equal(calls,1);
+ assert.equal(executor.used,1);
+ assert.equal(executor.pending,0);
+});
