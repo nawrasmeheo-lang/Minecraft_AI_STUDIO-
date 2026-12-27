@@ -5,7 +5,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  const studio=host.closest('.studio');
  const nav=document.createElement('nav');nav.className='workspace-tabs';nav.setAttribute('aria-label','مساحات العمل');
  const tools=document.createElement('div');tools.className='viewport-tools';host.parentElement.append(tools);
- const modes=[['scene','المشهد'],['animation','التحريك'],['rig','الهيكل'],['assets','مكتبة الأصول'],['camera','الكاميرا']];
+ const modes=[['scene','المشهد'],['animation','التحريك'],['characters','الشخصيات والحركات'],['camera','الكاميرا']];
  const cameraShelf=document.createElement('div');cameraShelf.className='camera-shelf';cameraShelf.setAttribute('aria-label','زوايا الكاميرا');
  const cameraViews=[['perspective','منظور'],['front','أمامي'],['side','جانبي'],['top','علوي']];
  const viewButtons=[];
