@@ -144,3 +144,13 @@ test('direct timeline takes shortest angular path and holds endpoints',async()=>
  assert.deepEqual(sampleDirectField(keys,'position',15),[5,0,0]);
  assert.equal(sampleDirectField([], 'rotation',0),null);
 });
+
+test('main director supports the native Gemini endpoint configured in the studio',async()=>{
+ const motion={fps:24,durationFrames:1,bones:[{id:'a',keys:[{frame:0,position:[0,0,0],rotation:[0,0,0]}]}],camera:{keys:[]}};
+ const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/models',model:'test',fetchImpl:async(url,opts)=>{
+  assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent');assert.equal(opts.headers['x-goog-api-key'],'key');assert.ok(JSON.parse(opts.body).contents);
+  return {ok:true,text:async()=>JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify(motion)}]}}]})};
+ }});
+ const result=await d.generate({traverse(fn){fn({userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}});}},'walk');
+ assert.equal(result.bones[0].id,'a');
+});
