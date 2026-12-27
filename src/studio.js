@@ -32,6 +32,7 @@ import * as breathing from '../addons/idle_breathing.js';
 import {AssetLibrary,character,block,rigIndex,disposeAsset,terrain} from './core/AssetLibrary.js';
 const $=s=>document.querySelector(s), status=(s,v)=>{const el=$(s);if(el)el.textContent=String(v);};
 window.addEventListener('error',event=>status('#ai-status','تعذر تشغيل الاستوديو: '+(event.error?.message||event.message||'خطأ غير معروف')));
+window.addEventListener('unhandledrejection',event=>status('#ai-status','تعذر تنفيذ العملية: '+String(event.reason?.message||event.reason||'خطأ غير معروف')));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x202830);
 const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(3,2,4);camera.lookAt(0,0,0);
 const grid=new THREE.GridHelper(20,20);scene.add(grid);scene.add(new THREE.HemisphereLight(0xffffff,0x46566a,1.5));const keyLight=new THREE.DirectionalLight(0xffffff,2);keyLight.position.set(4,8,6);scene.add(keyLight);
@@ -57,7 +58,7 @@ async function geminiKeys(){const keys=[];for(let slot=1;slot<=4;slot++){const k
 
 async function openSettings(){settings.showModal();try{const s=await invoke('load_settings');$('#blender').value=s.blender_path||'';loaded=!!s.blender_path;}catch(e){status('#settings-status',e);} }
 $('#open-settings').onclick=openSettings;$('#open-plugins').onclick=()=>$('#plugins').showModal();
-$('#settings-form').addEventListener('submit',async e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();try{if($('#api-key').value)await invoke('save_api_key',{apiKey:$('#api-key').value,slot:1});for(const {slot,input} of extraKeys){if(input.value)await invoke('save_api_key',{apiKey:input.value,slot});}await invoke('save_settings',{settings:{blender_path:$('#blender').value}});$('#api-key').value='';for(const {input} of extraKeys)input.value='';loaded=true;settings.close();}catch(err){status('#settings-status',err);}});
+$('#settings-form').addEventListener('submit',async e=>{if(e.submitter?.value==='cancel'){e.preventDefault();settings.close();return;}e.preventDefault();try{if($('#api-key').value)await invoke('save_api_key',{apiKey:$('#api-key').value,slot:1});for(const {slot,input} of extraKeys){if(input.value)await invoke('save_api_key',{apiKey:input.value,slot});}await invoke('save_settings',{settings:{blender_path:$('#blender').value}});$('#api-key').value='';for(const {input} of extraKeys)input.value='';loaded=true;settings.close();}catch(err){status('#settings-status',err);}});
 invoke('load_settings').then(s=>{loaded=!!s.blender_path;if(!loaded)status('#viewport-status','مرحباً — افتح مكتبة ZIP أو استورد شخصية للبدء. إعداد Blender اختياري الآن.');}).catch(e=>{status('#viewport-status',e);});
 async function page(){if(scanId==null)return;const p=await invoke('scan_page',{scanId,limit:100});for(const n of p.names){const li=document.createElement('li');li.textContent=n;$('#assets').append(li);}$('#more').hidden=p.done;if(p.done)scanId=null;}
 $('#scan').onclick=async()=>{try{if(scanId!=null)await invoke('close_scan',{scanId});scanId=null;folder=$('#asset-folder').value;$('#assets').replaceChildren();scanId=await invoke('start_scan',{folder});await page();}catch(e){status('#viewport-status',e);}};
