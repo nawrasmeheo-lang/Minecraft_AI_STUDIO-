@@ -1,4 +1,4 @@
-const types=['beach','ocean','city','forest','cave','plains','custom'];
+const types=['beach','ocean','city','forest','cave','plains','desert','snowy','swamp','village','custom'];
 const terrains=['flat','hills','mountains','islands','valley'];
 const weatherTypes=['clear','rain','snow','fog','storm'];
 const times=['day','sunset','night'];
@@ -44,7 +44,7 @@ function structureBlocks(name,add,half,seed){
 export function environmentLayout(input){
  const e=environmentFor(input),blocks=[],half=Math.floor(e.size/2);
  const add=(asset,x,y,z)=>{if(blocks.length<12000)blocks.push({asset,position:[e.origin[0]+x,e.origin[1]+y,e.origin[2]+z]});};
- const top=e.type==='beach'||e.type==='ocean'?'sand':e.type==='city'||e.type==='cave'?'stone':'grass_block';
+ const top=['beach','ocean','desert'].includes(e.type)?'sand':e.type==='snowy'?'snow_block':['city','cave'].includes(e.type)?'stone':'grass_block';
  for(let x=0;x<e.size;x++)for(let z=0;z<e.size;z++){
   const X=x-half,Z=z-half,n=noise(x,z,e.seed),distance=Math.sqrt(X*X+Z*Z);
   let h=0;
@@ -55,11 +55,11 @@ export function environmentLayout(input){
   if(e.type==='ocean'&&e.terrain==='islands'&&h<0)add('water',X,0,Z);
   else for(let y=0;y<=h;y++)add(y===h?top:(e.type==='city'||e.type==='cave'?'stone':'dirt'),X,y,Z);
   if(e.type==='beach'&&x>Math.floor(e.size*.55))add('water',X,0,Z);
-  if(e.type==='forest'&&x%4===1&&z%4===1&&n>.35){for(let y=h+1;y<=h+4;y++)add('oak_log',X,y,Z);add('oak_leaves',X,h+5,Z);}
+  if(['forest','swamp'].includes(e.type)&&x%4===1&&z%4===1&&n>.35){for(let y=h+1;y<=h+4;y++)add('oak_log',X,y,Z);add('oak_leaves',X,h+5,Z);}\n  if(e.type==='snowy'&&x%5===2&&z%5===2&&n>.4){for(let y=h+1;y<=h+5;y++)add('spruce_log',X,y,Z);add('spruce_leaves',X,h+6,Z);}\n  if(e.type==='desert'&&x%7===2&&z%7===3&&n>.6)for(let y=1;y<=2;y++)add('cactus',X,y,Z);\n  if(e.type==='swamp'&&n>.78)add('water',X,0,Z);
   if(e.type==='plains'&&n>.985)add('oak_leaves',X,h+1,Z);
   if(e.type==='city'&&x%6===1&&z%6===1&&n>.3){for(let y=h+1;y<=h+2+Math.floor(n*4);y++)add('stone',X,y,Z);}
  }
- for(const [i,name] of e.structures.entries())structureBlocks(name,add,half,e.seed+i*31);
+ for(const [i,name] of e.structures.entries())structureBlocks(name,add,half,e.seed+i*31);\n if(e.type==='village'&&!e.structures.length)for(let i=0;i<4;i++)structureBlocks('village house',add,half,e.seed+i*47);
  for(const [i,detail] of e.details.entries()){
   const n=detail.normalize('NFKC').toLowerCase(),x=Math.floor((noise(i,e.seed,e.seed+13)*2-1)*Math.max(1,half-2)),z=Math.floor((noise(e.seed,i,e.seed+29)*2-1)*Math.max(1,half-2));
   if(/lamp|lantern|light|مصابيح|فوانيس|اضاءه/.test(n))add('glowstone',x,2,z);
