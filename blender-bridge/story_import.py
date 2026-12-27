@@ -172,6 +172,17 @@ def create_environment(scene, parent, spec):
     materials={}
     root=bpy.data.objects.new('Environment_'+kind,None)
     parent.objects.link(root)
+    if spec.get('resources'):
+        root.location=(ox,-oz,oy)
+        for frame,value in ((0,True),(spec['start'],False),(spec['end'],True)):
+            root.hide_render=value
+            root.keyframe_insert(data_path='hide_render',frame=frame)
+            root.hide_viewport=value
+            root.keyframe_insert(data_path='hide_viewport',frame=frame)
+        for fc in root.animation_data.action.fcurves:
+            for point in fc.keyframe_points:
+                point.interpolation='CONSTANT'
+        return root
     mesh=bpy.data.meshes.new('EnvironmentCube')
     verts=[(-.5,-.5,-.5),(.5,-.5,-.5),(.5,.5,-.5),(-.5,.5,-.5),(-.5,-.5,.5),(.5,-.5,.5),(.5,.5,.5),(-.5,.5,.5)]
     faces=[(0,1,2,3),(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(4,0,3,7)]
