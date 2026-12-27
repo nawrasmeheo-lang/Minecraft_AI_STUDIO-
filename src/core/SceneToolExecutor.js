@@ -43,7 +43,7 @@ export class SceneToolExecutor{
 }
 function compactResult(r){if(!r||typeof r!=='object')return r;if(Array.isArray(r))return r.map(compactResult);const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
 export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{},maxTokens=100000}){
- const url=new URL(endpoint);if(url.protocol!=='https:')throw Error('HTTPS required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0,used=0;
+ if(typeof key!=='string'||!key.trim()||typeof model!=='string'||!model.trim()||typeof prompt!=='string'||!prompt.trim()||typeof executor?.execute!=='function'||!Number.isSafeInteger(maxTokens)||maxTokens<1)throw Error('Invalid Gemini tool request');const url=new URL(endpoint);if(url.protocol!=='https:'||url.hostname!=='generativelanguage.googleapis.com'||!url.pathname.startsWith('/v1beta/models/')||url.search||url.hash||url.username||url.password)throw Error('Trusted Gemini endpoint required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0,used=0;
  for(let turn=0;turn<8;turn++){
   if(signal?.aborted)throw signal.reason||new DOMException('Aborted','AbortError');
   if(used>=maxTokens)throw Error('Gemini token budget reached');
@@ -56,7 +56,7 @@ export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchIm
 }
 
 export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...options}){
- const base=new URL(options.endpoint);if(base.protocol!=='https:'||base.hostname!=='generativelanguage.googleapis.com'||base.pathname!=='/v1beta/models'||base.search||base.hash||base.username||base.password)throw Error('Trusted Gemini endpoint required');
+ if(!Array.isArray(keys)||!Array.isArray(models))throw Error('Gemini key and model lists required');const base=new URL(options.endpoint);if(base.protocol!=='https:'||base.hostname!=='generativelanguage.googleapis.com'||base.pathname!=='/v1beta/models'||base.search||base.hash||base.username||base.password)throw Error('Trusted Gemini endpoint required');
  const uniqueKeys=[...new Set(keys.filter(k=>typeof k==='string'&&k.trim()))];
  const uniqueModels=[...new Set(models.filter(m=>typeof m==='string'&&m.trim()))];
  if(!uniqueKeys.length||!uniqueModels.length)throw Error('Gemini key and model required');
