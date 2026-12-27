@@ -15,7 +15,7 @@ import {installEditor} from './core/EditorExtras.js';
 import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand,sceneInsertionCommand} from './core/StudioState.js';
 import {observeActor,solveCCD} from './core/CharacterControlTools.js';
 import {SceneToolExecutor,runGeminiTools} from './core/SceneToolExecutor.js';
-import {generateLocalMotion} from './core/LocalDirector.js';
+import {generateLocalMotion,shouldUseLocalAnimation} from './core/LocalDirector.js';
 import {createTokenLedger,routeModels} from './core/AnimationAIRouter.js';
 import {mountAssetWorkbench} from './core/AssetWorkbench.js';
 import * as THREE from 'three';
@@ -136,7 +136,7 @@ $('#generate').onclick=async()=>{
  if(controller)return;const prompt=$('#direction').value.trim();if(!prompt){status('#ai-status','اكتب وصف الحركة أولاً.');$('#direction').focus();return;}
  const request=new AbortController();controller=request;const generate=$('#generate'),cancel=$('#cancel-ai'),output=$('#ai-status');
  generate.disabled=true;cancel.disabled=false;output.dataset.state='working';status('#ai-status','جارٍ توليد الحركة…');
- try{const simple=/^(?:walk|run|jump|wave|idle|يمشي|امش|مشي|يركض|يجري|ركض|جري|يقفز|اقفز|قفز|يلوح|لوح|يقف|ثابت)[.!؟ ]*$/iu.test(prompt);const next=simple?generateLocalMotion(rigIndex(root),prompt,Number($('#fps').value)||24):await new AIDirector({getKey:()=>invoke('load_api_key'),endpoint:$('#endpoint').value,model:$('#model').value}).generate(root,prompt,request.signal);if(request.signal.aborted)return;if(!next?.bones?.length)throw Error('لم يُرجع الذكاء الصناعي مسارات حركة. جرّب وصفاً أوضح.');const previous=motion,previousFrame=frame,previousFps=$('#fps').value;try{motion=next;$('#fps').value=next.fps;tracks();setFrame(0);}catch(error){motion=previous;$('#fps').value=previousFps;try{tracks();setFrame(previousFrame);}catch{}throw error;}output.dataset.state='success';status('#ai-status',`تم تطبيق الحركة ${simple?'محلياً بدون توكنز':'عبر Gemini'} — ${next.bones.length} مسار، ${next.durationFrames} إطار. اضغط تشغيل للمعاينة.`);}
+ try{const simple=shouldUseLocalAnimation(prompt);const next=simple?generateLocalMotion(rigIndex(root),prompt,Number($('#fps').value)||24):await new AIDirector({getKey:()=>invoke('load_api_key'),endpoint:$('#endpoint').value,model:$('#model').value}).generate(root,prompt,request.signal);if(request.signal.aborted)return;if(!next?.bones?.length)throw Error('لم يُرجع الذكاء الصناعي مسارات حركة. جرّب وصفاً أوضح.');const previous=motion,previousFrame=frame,previousFps=$('#fps').value,poses=[];root.traverse(o=>poses.push([o,o.position.clone(),o.rotation.clone(),o.scale.clone()]));playing=false;cancelAnimationFrame(raf);try{motion=next;$('#fps').value=next.fps;tracks();setFrame(0);}catch(error){motion=previous;$('#fps').value=previousFps;for(const [o,p,r,z] of poses){o.position.copy(p);o.rotation.copy(r);o.scale.copy(z);}try{tracks();setFrame(previousFrame);}catch{}throw error;}output.dataset.state='success';status('#ai-status',`تم تطبيق الحركة ${simple?'محلياً بدون توكنز':'عبر Gemini'} — ${next.bones.length} مسار، ${next.durationFrames} إطار. اضغط تشغيل للمعاينة.`);}
  catch(e){if(request.signal.aborted||e?.name==='AbortError'){output.dataset.state='idle';status('#ai-status','أُلغي التوليد، والحركة السابقة محفوظة.');}else{output.dataset.state='error';status('#ai-status','تعذر توليد الحركة: '+(e?.message||String(e)));}}
  finally{if(controller===request)controller=null;generate.disabled=false;cancel.disabled=true;}
 };
