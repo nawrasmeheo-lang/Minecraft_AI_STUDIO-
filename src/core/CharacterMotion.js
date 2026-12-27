@@ -1,4 +1,20 @@
 const key=(frame,rotation)=>({frame,rotation});
+// Normalized half-cycle poses; left leg leads, right leg opposes it.
+export const BIPED_GAIT_POSES=Object.freeze([
+ Object.freeze({name:'contact',phase:0,leg:28,arm:-24,hipY:0,hipTurn:5,chestTurn:-7}),
+ Object.freeze({name:'down',phase:.25,leg:12,arm:-18,hipY:-.12,hipTurn:3,chestTurn:-4}),
+ Object.freeze({name:'passing',phase:.5,leg:0,arm:0,hipY:.03,hipTurn:0,chestTurn:0}),
+ Object.freeze({name:'up',phase:.75,leg:-12,arm:18,hipY:.08,hipTurn:-3,chestTurn:4}),
+ Object.freeze({name:'contact',phase:1,leg:-28,arm:24,hipY:0,hipTurn:-5,chestTurn:7})
+]);
+export function sampleBipedGait(phase,intensity=1){
+ if(!Number.isFinite(phase)||!Number.isFinite(intensity)||intensity<0||intensity>2)throw Error('Invalid gait sample');
+ const p=((phase%1)+1)%1,half=p<.5?p*2:(p-.5)*2,sign=p<.5?1:-1;
+ let i=0;while(i<BIPED_GAIT_POSES.length-2&&BIPED_GAIT_POSES[i+1].phase<half)i++;
+ const a=BIPED_GAIT_POSES[i],b=BIPED_GAIT_POSES[i+1],u=(half-a.phase)/(b.phase-a.phase),t=u*u*(3-2*u);
+ const mix=k=>(a[k]+(b[k]-a[k])*t)*intensity;
+ return {leg:mix('leg')*sign,arm:mix('arm')*sign,hipY:mix('hipY'),hipTurn:mix('hipTurn')*sign,chestTurn:mix('chestTurn')*sign};
+}
 export function semanticMotion(action,start,end,fps,intensity=1,profile='biped'){
  if(!Number.isSafeInteger(start)||start<0||!['idle','walk','run','jump','wave'].includes(action)||!Number.isSafeInteger(end)||end<=start||!Number.isFinite(fps)||fps<=0||!Number.isFinite(intensity)||intensity<0||intensity>2||!['biped','quadruped'].includes(profile))throw Error('Invalid semantic motion');
  const roles=profile==='biped'?['leftArm','rightArm','leftLeg','rightLeg']:['frontLeft','frontRight','rearLeft','rearRight'];
