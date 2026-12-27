@@ -43,7 +43,7 @@ export class SceneToolExecutor{
 }
 function compactResult(r){if(!r||typeof r!=='object')return r;if(Array.isArray(r))return r.map(compactResult);const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
 export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{},maxTokens=100000}){
- const url=new URL(endpoint);if(url.protocol!=='https:')throw Error('HTTPS required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0,used=0;
+ const url=new URL(endpoint);if(url.protocol!=='https:'||url.hostname!=='generativelanguage.googleapis.com'||url.username||url.password||url.search||url.hash||!/^\/v1beta\/models\/[^/]+:generateContent$/.test(url.pathname))throw Error('Trusted Gemini endpoint required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0,used=0;
  for(let turn=0;turn<8;turn++){
   if(signal?.aborted)throw signal.reason||new DOMException('Aborted','AbortError');
   if(used>=maxTokens)throw Error('Gemini token budget reached');
@@ -61,7 +61,7 @@ export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...opt
  if(!uniqueKeys.length||!uniqueModels.length)throw Error('Gemini key and model required');
  let lastError;
  for(const key of uniqueKeys){for(const model of uniqueModels){
-  let calls=0;onAttempt({key,model});
+  let calls=0;onAttempt({model});
   const executor={async execute(...args){calls++;return options.executor.execute(...args);}};
   try{return await runGeminiTools({...options,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
   catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\b/.test(error.message))throw error;}
