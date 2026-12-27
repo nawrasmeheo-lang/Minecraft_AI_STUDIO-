@@ -1,0 +1,90 @@
+name: Windows desktop build
+on:
+  push:
+    branches: [release/v0.1.0-rc1]
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/desktop-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm test
+      - name: Generate and validate icon before Tauri CLI
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src-tauri/icons | Out-Null
+          $dir = Resolve-Path src-tauri/icons
+          Add-Type -AssemblyName System.Drawing
+          $sizes = @(16,32,48,64,128,256)
+          $images = @()
+          foreach ($size in $sizes) {
+            $bmp = [System.Drawing.Bitmap]::new($size,$size)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::FromArgb(24,35,52))
+            $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(76,175,80))
+            $g.FillRectangle($brush,[int]($size*3/16),[int]($size*3/16),[int]($size*10/16),[int]($size*4/16))
+            $brush.Dispose()
+            $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(135,88,52))
+            $g.FillRectangle($brush,[int]($size*3/16),[int]($size*7/16),[int]($size*10/16),[int]($size*6/16))
+            $brush.Dispose(); $g.Dispose()
+            $ms = [System.IO.MemoryStream]::new()
+            $bmp.Save($ms,[System.Drawing.Imaging.ImageFormat]::Png)
+            $bytes=$ms.ToArray()
+            if($bytes.Length -lt 100){throw "Invalid PNG $size"}
+            if($size -in @(32,128,256)){$bmp.Save((Join-Path $dir "$size.png"),[System.Drawing.Imaging.ImageFormat]::Png)}
+            if($size -eq 256){$bmp.Save((Join-Path $dir 'icon.png'),[System.Drawing.Imaging.ImageFormat]::Png);$bmp.Save((Join-Path $dir '128x128@2x.png'),[System.Drawing.Imaging.ImageFormat]::Png)}
+            $images += ,$bytes
+            $ms.Dispose();$bmp.Dispose()
+          }
+          $stream=[System.IO.File]::Create((Join-Path $dir 'icon.ico'))
+          $writer=[System.IO.BinaryWriter]::new($stream)
+          $writer.Write([uint16]0);$writer.Write([uint16]1);$writer.Write([uint16]$sizes.Count)
+          $offset=6+16*$sizes.Count
+          for($i=0;$i -lt $sizes.Count;$i++){
+            $n=$sizes[$i];$dim=if($n -eq 256){0}else{$n}
+            $writer.Write([byte]$dim);$writer.Write([byte]$dim);$writer.Write([byte]0);$writer.Write([byte]0)
+            $writer.Write([uint16]1);$writer.Write([uint16]32);$writer.Write([uint32]$images[$i].Length);$writer.Write([uint32]$offset)
+            $offset+=$images[$i].Length
+          }
+          foreach($bytes in $images){$writer.Write($bytes)}
+          $writer.Dispose()
+          $ico=[System.IO.File]::ReadAllBytes((Join-Path $dir 'icon.ico'))
+          if($ico[2] -ne 1 -or $ico[4] -ne 6 -or $ico.Length -lt 1000){throw 'Invalid ICO'}
+          $offset=[BitConverter]::ToUInt32($ico,18);$length=[BitConverter]::ToUInt32($ico,14)
+          if($offset+$length -gt $ico.Length){throw 'Invalid ICO entry bounds'}
+      - run: npm run tauri build
+      - name: Verify installer and executable icon
+        shell: pwsh
+        run: |
+          $exe=Get-ChildItem src-tauri/target/release/*.exe | Select-Object -First 1
+          if(!$exe){throw 'Application executable missing'}
+          Add-Type -AssemblyName System.Drawing
+          $icon=[System.Drawing.Icon]::ExtractAssociatedIcon($exe.FullName)
+          if(!$icon -or $icon.Width -lt 16){throw 'Executable icon missing'}
+          $icon.Dispose()
+          $installers=@(Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe)
+          $msi=@(Get-ChildItem src-tauri/target/release/bundle/msi/*.msi)
+          if($installers.Count -eq 0 -or $msi.Count -eq 0){throw 'Windows installer missing'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-AI-Studio-Windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 7
