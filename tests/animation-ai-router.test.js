@@ -83,3 +83,15 @@ test('Gemini rejects incomplete reasons, malformed envelopes and blank credentia
  await assert.rejects(make('key',{choices:[{finish_reason:'content_filter',message:{content:'{}'}}]}).generate(root,'walk'),/incomplete: content_filter/);
  await assert.rejects(make('key',{choices:[{finish_reason:'stop',message:{content:''}}]}).generate(root,'walk'),/empty/);
 });
+
+test('AI motion rejects malformed containers and bone tracks',()=>{
+ const valid={fps:24,durationFrames:1,bones:[],camera:{keys:[]}};
+ assert.throws(()=>validateMotion({...valid,camera:[]},new Set()),/schema/);
+ assert.throws(()=>validateMotion({...valid,bones:[null]},new Set()),/track ID/);
+ assert.throws(()=>validateMotion({...valid,bones:[{id:'',keys:[]}]},new Set()),/track ID/);
+ assert.throws(()=>validateMotion({...valid,bones:[{id:'unknown',keys:[]}]},new Set()),/Unknown/);
+});
+test('AI director rejects missing endpoint explicitly',async()=>{
+ const d=new AIDirector({getKey:async()=> 'key',model:'a'});
+ await assert.rejects(d.generate({traverse(){}},'walk'),/endpoint required/);
+});
