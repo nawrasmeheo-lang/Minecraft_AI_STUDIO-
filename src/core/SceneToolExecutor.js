@@ -22,7 +22,7 @@ const tools={
 for(const [name,t] of Object.entries(characterTools({})))tools[name]={type:'object',properties:t.schema,required:Object.keys(t.schema)};
 export const sceneToolDeclarations=Object.entries(tools).map(([name,parameters])=>({name,description:name.replaceAll('_',' '),parameters}));
 export class SceneToolExecutor{
- constructor(adapter,{limit=1000}={}){if(!adapter||!Number.isSafeInteger(limit)||limit<1)throw Error('Invalid scene executor configuration');this.adapter=adapter;this.limit=limit;this.used=0;}
+ constructor(adapter,{limit=1000}={}){if(!adapter||!Number.isSafeInteger(limit)||limit<1)throw Error('Invalid scene executor configuration');this.adapter=adapter;this.limit=limit;this.used=0;this.pending=0;}
  async execute(name,args){
   if(!Object.hasOwn(tools,name)||!args||typeof args!=='object'||Array.isArray(args))throw Error('Unknown scene tool');
   const schema=tools[name];if(Object.keys(args).some(k=>!Object.hasOwn(schema.properties,k))||schema.required.some(k=>args[k]===undefined))throw Error('Invalid tool arguments');
@@ -39,7 +39,7 @@ export class SceneToolExecutor{
   if(name==='rotate_character'){if(!vector(args.rotation))throw Error('Invalid rotation');await this.mutate(1,()=>this.adapter.rotateCharacter(args));}
   return {actor:args.actor,frame:args.frame};
  }
- async mutate(n,operation){if(!Number.isSafeInteger(n)||n<1||this.used+n>this.limit)throw Error('Scene operation limit');const result=await operation();this.used+=n;return result;}
+ async mutate(n,operation){if(!Number.isSafeInteger(n)||n<1||this.used+this.pending+n>this.limit)throw Error('Scene operation limit');this.pending+=n;try{const result=await operation();this.used+=n;return result;}finally{this.pending-=n;}}
 }
 function compactResult(r){if(!r||typeof r!=='object')return r;if(Array.isArray(r))return r.map(compactResult);const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
 export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{},maxTokens=100000}){
