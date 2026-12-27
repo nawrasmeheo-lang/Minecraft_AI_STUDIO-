@@ -11,3 +11,6 @@ test('group move preserves relative spacing and source',()=>{const keys=[{frame:
 test('group move rejects collisions atomically',()=>{const keys=[{frame:2},{frame:5},{frame:12}];assert.throws(()=>editDirectKeys(keys,[2,5],{offset:7}));assert.deepEqual(keys.map(k=>k.frame),[2,5,12]);});
 test('clipboard preserves relative spacing and rejects occupied targets',()=>{const keys=[{frame:2},{frame:5}];assert.deepEqual(pasteDirectKeys(keys,keys,10).map(k=>k.frame),[2,5,10,13]);assert.throws(()=>pasteDirectKeys(keys,keys,2));});
 test('replacement undo restores original keys',()=>{const o={userData:{aiKeys:[{frame:1}]}};const c=replaceKeysCommand(o,[{frame:8}]);c.execute();assert.equal(o.userData.aiKeys[0].frame,8);c.undo();assert.equal(o.userData.aiKeys[0].frame,1);});
+
+import {insertPoseKey} from '../src/core/TimelineEdit.js';
+test('pose insertion replaces same frame and preserves ordering',()=>{const p={position:[1,2,3],rotation:[0,45,0]};const old=[{frame:10,position:[0,0,0]},{frame:20}];const next=insertPoseKey(old,10,p);assert.deepEqual(next.map(k=>k.frame),[10,20]);assert.deepEqual(next[0].rotation,[0,45,0]);assert.deepEqual(old[0].position,[0,0,0]);});
