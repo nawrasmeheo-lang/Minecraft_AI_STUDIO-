@@ -31,7 +31,7 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
   const amp=(action==='run'?42:25)*Math.sin(phase)*envelope;
   roles.forEach((r,i)=>{
    if(action==='wave'){if(r==='rightArm')put(r,f,0,0,(45+15*Math.sin(phase))*envelope);}
-   else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));
+   else if(profile==='biped'){const pose=sampleBipedGait(cycles*n/intervals,intensity);const scale=(action==='run'?1.5:1)*envelope;const limb=i<2?pose.arm:pose.leg;put(r,f,limb*(i%2?-1:1)*scale/(intensity||1),0,(i%2?-1:1)*pose.chestTurn*envelope);}else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));
   });
  }
  return [...tracks].map(([role,keys])=>({role,keys}));
