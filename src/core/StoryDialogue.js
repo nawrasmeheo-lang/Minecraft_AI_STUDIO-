@@ -19,14 +19,14 @@ export function dialogueTracks(plan){
    const start=offset+Math.floor(line.start*plan.fps);
    const end=Math.min(offset+frames,offset+Math.ceil(line.end*plan.fps));
    const chars=[...text].filter(c=>!/\s/u.test(c));
-   const keys=[{frame:start,controls:{mouthOpen:0,mouthRound:0,mouthWide:0,mouthPress:0}}];
+   const keys=[{frame:start,value:0,controls:{mouthOpen:0,mouthRound:0,mouthWide:0,mouthPress:0}}];
    for(let i=0;i<chars.length;i++){
     const a=start+Math.floor((end-start)*i/chars.length);
     const b=start+Math.floor((end-start)*(i+1)/chars.length);
     const controls=visemeFor(chars[i]);
-    if(b>a)keys.push({frame:a,controls},{frame:Math.max(a,b-1),controls});
+    if(b>a)keys.push({frame:a,value:controls.mouthOpen??0,controls},{frame:Math.max(a,b-1),value:controls.mouthOpen??0,controls});
    }
-   keys.push({frame:end,controls:{mouthOpen:0,mouthRound:0,mouthWide:0,mouthPress:0}});
+   keys.push({frame:end,value:0,controls:{mouthOpen:0,mouthRound:0,mouthWide:0,mouthPress:0}});
    const unique=[...new Map(keys.map(k=>[k.frame,k])).values()].sort((a,b)=>a.frame-b.frame);
    tracks.push({actor:line.actor,text:line.text,start,end,keys:unique});
   }
