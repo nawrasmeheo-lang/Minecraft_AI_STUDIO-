@@ -5,7 +5,7 @@ import {createGateway} from '../src/core/ToolGateway.js';
 import {SceneToolExecutor,runGeminiTools,runGeminiToolFallback} from '../src/core/SceneToolExecutor.js';
 import {characterTools,solveCCD} from '../src/core/CharacterControlTools.js';
 import {createWorldCameraTools} from '../src/core/WorldCameraTools.js';
-import {parseMinuteRequest,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
+import {parseMinuteRequest,parseArabicStory,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
 import {importWorld} from '../src/core/WorldImporter.js';
 import {actorRoots} from '../src/core/AssetLibrary.js';
 
@@ -129,4 +129,9 @@ test('Gemini usage is attributed to the actual key slot and model',async()=>{
  assert.equal(usage[0].keyLabel,'key-1');
  assert.equal(usage[0].model,'model-z');
  assert.equal(usage[0].totalTokenCount,7);
+});
+
+test('Arabic-Indic and Persian timestamps are recognized in story narration',()=>{
+ assert.equal(parseArabicStory('بعد ١٠ ثواني يمشي').events[0].start,10);
+ assert.equal(parseArabicStory('بعد ۱۰ ثواني يمشي').events[0].start,10);
 });
