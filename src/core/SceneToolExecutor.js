@@ -54,3 +54,17 @@ export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchIm
  }
  throw Error('Tool turn limit');
 }
+
+export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...options}){
+ const uniqueKeys=[...new Set(keys.filter(k=>typeof k==='string'&&k.trim()))];
+ const uniqueModels=[...new Set(models.filter(m=>typeof m==='string'&&m.trim()))];
+ if(!uniqueKeys.length||!uniqueModels.length)throw Error('Gemini key and model required');
+ let lastError;
+ for(const key of uniqueKeys){for(const model of uniqueModels){
+  let calls=0;onAttempt({key,model});
+  const executor={async execute(...args){calls++;return options.executor.execute(...args);}};
+  try{return await runGeminiTools({...options,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
+  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\\b/.test(error.message))throw error;}
+ }}
+ throw lastError||Error('Gemini unavailable');
+}
