@@ -6,3 +6,8 @@ test('dedupe boundaries and reject invalid',()=>{const t=semanticMotion('walk',0
 test('one frame jump preserves both rest boundaries',()=>{for(const t of semanticMotion('jump',0,1,24)){assert.deepEqual(t.keys.map(k=>k.frame),[0,1]);assert.deepEqual(t.keys.map(k=>k.rotation),[[0,0,0],[0,0,0]]);}});
 test('negative animation frames rejected',()=>assert.throws(()=>semanticMotion('walk',-1,2,24)));
 test('merged keys do not share mutable rotations',()=>{const source=semanticMotion('walk',0,24,24);const merged=mergeMotionTracks(source);merged[0].keys[0].rotation[0]=999;assert.notEqual(source[0].keys[0].rotation[0],999);});
+
+test('rejects unsafe integer frame indices',()=>{assert.throws(()=>semanticMotion('walk',Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER+1,24));});
+test('jump midpoint remains exact near maximum safe frame',()=>{const end=Number.MAX_SAFE_INTEGER;const t=semanticMotion('jump',end-4,end,24);assert.deepEqual(t[0].keys.map(k=>k.frame),[end-4,end-2,end]);});
+test('wave starts and ends neutral even for one frame',()=>{for(const end of [1,24]){const t=semanticMotion('wave',0,end,24)[0];assert.deepEqual(t.keys[0].rotation,[0,0,0]);assert.deepEqual(t.keys.at(-1).rotation,[0,0,0]);}});
+test('extreme finite fps cannot overflow gait frame arithmetic',()=>{const t=semanticMotion('walk',2,6,Number.MAX_VALUE);for(const track of t){assert.deepEqual(track.keys.map(k=>k.frame),[2,6]);assert.ok(track.keys.every(k=>k.rotation.every(Number.isFinite)));}});
