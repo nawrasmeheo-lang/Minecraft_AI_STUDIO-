@@ -81,7 +81,7 @@ export function createGaitFootController(chain,{contact=0,toeOff=.6,fade=.1,...o
  return {
   update(phase,{enabled=true,weight=1}={}){
    if(!Number.isFinite(phase)||!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid gait update');
-   const p=((phase%1)+1)%1,d=(p-contact+1)%1;
+   const p=((phase%1)+1)%1;let d=(p-contact+1)%1;if(1-d<1e-12)d=0;
    if(!enabled||weight===0||d+1e-12>=stance){plant.release();return {applied:false,active:false};}
    if(!plant.active)plant.capture();
    const blend=fade===0?1:Math.min(1,d/fade,(stance-d)/fade);
@@ -94,10 +94,10 @@ export function createGaitFootController(chain,{contact=0,toeOff=.6,fade=.1,...o
 
 /** Build playback-only foot constraints from explicit model IDs; never infer rig bones. */
 export function createMotionFootRuntime(root,definitions=[]){
- const nodes=new Map();root.traverse(n=>{nodes.set(n.uuid,n);if(n.userData.modelId){if(nodes.has(n.userData.modelId))throw Error('Ambiguous gait node');nodes.set(n.userData.modelId,n);}});
+ if(!root?.isObject3D||!Array.isArray(definitions))throw Error('Invalid gait definitions');const nodes=new Map();root.traverse(n=>{for(const id of [n.uuid,n.userData.modelId].filter(Boolean)){if(nodes.has(id)&&nodes.get(id)!==n)throw Error('Ambiguous gait node: '+id);nodes.set(id,n);}});
  const entries=definitions.map(d=>{
-  if(!Array.isArray(d.chain)||!Number.isSafeInteger(d.start)||!Number.isSafeInteger(d.end)||d.end<=d.start||!Number.isFinite(d.cycles)||d.cycles<=0)throw Error('Invalid motion gait');
-  const chain=d.chain.map(id=>{const n=nodes.get(id);if(!n)throw Error('Unknown gait node: '+id);return n;});
+  if(!Array.isArray(d.chain)||!Number.isSafeInteger(d.start)||d.start<0||!Number.isSafeInteger(d.end)||d.end<=d.start||!Number.isFinite(d.cycles)||d.cycles<=0)throw Error('Invalid motion gait');
+  if(new Set(d.chain).size!==d.chain.length)throw Error('Duplicate gait node');const chain=d.chain.map(id=>{const n=nodes.get(id);if(!n)throw Error('Unknown gait node: '+id);return n;});
   return {d,controller:createGaitFootController(chain,d)};
  });
  let last=null;
