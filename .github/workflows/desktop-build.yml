@@ -23,6 +23,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install chromium
+      - name: Start frontend for interaction smoke test
+        shell: pwsh
+        run: Start-Process npm.cmd -ArgumentList 'run','dev','--','--host','127.0.0.1' -RedirectStandardOutput vite.log -RedirectStandardError vite-error.log
+      - name: Test interface interactions in Chromium
+        shell: pwsh
+        run: |
+          $ready=$false
+          for($i=0;$i -lt 60;$i++){try{$r=Invoke-WebRequest http://127.0.0.1:1420 -UseBasicParsing;if($r.StatusCode -eq 200){$ready=$true;break}}catch{};Start-Sleep 2}
+          if(!$ready){Get-Content vite.log,vite-error.log -ErrorAction SilentlyContinue;throw 'Frontend did not start'}
+          node tests/ui-smoke.mjs
+          if($LASTEXITCODE -ne 0){throw 'UI interaction test failed'}
       - name: Generate and validate icon before Tauri CLI
         shell: pwsh
         run: |
