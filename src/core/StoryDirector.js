@@ -118,7 +118,7 @@ export function sampleLibraryMotion(model,data,rig,start,end,fps){
  return tracks.filter(t=>t.keys.length);
 }
 async function glb(root){return new GLTFExporter().parseAsync(root,{binary:true,onlyVisible:true,trs:true});}
-export async function compileStory(plan,library,blenderScript,{signal,lecx={},lecxContext=null}={}){
+export async function compileStory(plan,library,blenderScript,{signal,lecx={},lecxContext=null,lecxAddon=null}={}){
  plan=attachDialogue(validatePlan(plan));const charList=library.list('character'),blockList=library.list('block'),motionList=library.list('motion');
  const timeline=indexStory(plan);const {default:JSZip}=await import('jszip');const zip=new JSZip();
  const out={version:1,fps:plan.fps,frames:0,actors:[],blocks:[],camera:[],dialogue:dialogueTracks(plan),environments:[]};
@@ -161,7 +161,7 @@ export async function compileStory(plan,library,blenderScript,{signal,lecx={},le
  out.camera=dedupe(out.camera);
  const uniqueFace=keys=>{const m=new Map();for(const k of keys){m.set(k.frame,{frame:k.frame,controls:{...(m.get(k.frame)?.controls||{}),...k.controls}});}return [...m.values()].sort((a,b)=>a.frame-b.frame);};
  for(const a of out.actors){delete a._rig;if(a._model){disposeAsset(a._model);delete a._model;}a.keys=dedupe(a.keys);for(const b of a.bones)b.keys=dedupe(b.keys);a.face=uniqueFace(a.face);a.semantic=mergeMotionTracks(a.semantic);}
- if(Object.keys(lecx).length){zip.file('rig_mapping.json',JSON.stringify(lecx));if(lecxContext)zip.file('lecx_context.py',lecxContext);else if(Object.values(lecx).some(c=>c.skin_operator))throw Error('Lecx context helper required for skin operator');}zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
- zip.file('README.txt','Run: blender --background --python import_story.py -- bundle.zip');
+ if(Object.keys(lecx).length){zip.file('rig_mapping.json',JSON.stringify(lecx));if(lecxContext)zip.file('lecx_context.py',lecxContext);else if(Object.values(lecx).some(c=>c.skin_operator))throw Error('Lecx context helper required for skin operator');}if(lecxAddon)zip.file('blender_addons/lecx_addon.py',lecxAddon);zip.file('story.json',JSON.stringify(out));zip.file('import_story.py',blenderScript);
+ zip.file('README.txt','Optional: install blender_addons/lecx_addon.py in Blender Preferences > Add-ons before importing. Run: blender --background --python import_story.py -- bundle.zip');
  return {plan:out,blob:await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:1},streamFiles:true})};
 }
