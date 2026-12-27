@@ -10,7 +10,7 @@ def load(path):
         text = row["text"].strip()
         if not text or text in seen: raise ValueError("duplicate or empty prompt: " + text)
         seen.add(text)
-        if not row["steps"] or any(s["action"] not in ACTIONS or s["seconds"] != 2 for s in row["steps"]):
+        if not isinstance(row["steps"], list) or any(s["action"] not in ACTIONS or s["seconds"] != 2 for s in row["steps"]) or ("reply" in row and (not isinstance(row["reply"], str) or not row["reply"].strip() or len(row["reply"]) > 240)):
             raise ValueError("invalid target: " + text)
     return rows
 
@@ -22,17 +22,18 @@ def split(rows):
     train, valid = [], []
     for group in groups.values():
         group.sort(key=lambda r: hashlib.sha256(r["text"].encode()).hexdigest())
-        valid.append(group[0])
-        train.extend(group[1:])
+        n = max(1, len(group)//10) if len(group)>1 else 0
+        valid.extend(group[:n])
+        train.extend(group[n:])
     if not train or not valid: raise ValueError("empty split")
     return train, valid
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--data", default="training/motion_seed.jsonl")
+    p.add_argument("--data", default="training/motion_conversation_v2.jsonl")
     p.add_argument("--model", default="HuggingFaceTB/SmolLM2-135M-Instruct")
     p.add_argument("--output", default="training/output/nmai-nano")
-    p.add_argument("--epochs", type=int, default=3)
+    p.add_argument("--epochs", type=int, default=8)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--check-data", action="store_true")
     args = p.parse_args()
@@ -46,11 +47,14 @@ def main():
     set_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(args.model)
-    system = "Return only JSON: {\\\"steps\\\":[{\\\"action\\\":\\\"walk|run|jump|wave|idle\\\",\\\"seconds\\\":2}]}. Preserve action order."
+    system = 'Return only JSON with steps (actions: walk, run, jump, wave, idle; seconds: 2) and an optional short reply. Preserve action order. Use empty steps for conversation.'
     def encode(row):
-        prompt = tokenizer.apply_chat_template([{"role":"system","content":system},{"role":"user","content":row["text"]}], tokenize=False, add_generation_prompt=True)
-        answer = json.dumps({"steps":row["steps"]}, ensure_ascii=False, separators=(",",":"))
-        prefix = tokenizer(prompt, add_special_tokens=False)["input_ids"]
+        messages = [{"role":"system","content":system},{"role":"user","content":row["text"]}]
+        prefix_text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        target_obj = {"steps":row["steps"]}
+        if "reply" in row: target_obj["reply"] = row["reply"]
+        answer = json.dumps(target_obj, ensure_ascii=False, separators=(",",":"))
+        prefix = tokenizer(prefix_text, add_special_tokens=False)["input_ids"]
         target = tokenizer(answer, add_special_tokens=False)["input_ids"] + [tokenizer.eos_token_id]
         if len(prefix)+len(target)>256: raise ValueError("example too long")
         return {"input_ids":prefix+target,"attention_mask":[1]*(len(prefix)+len(target)),"labels":[-100]*len(prefix)+target}
