@@ -265,3 +265,57 @@ html,body{width:100%;height:100%;overflow:hidden}
 .precision-controls>summary{cursor:pointer;color:#aeb8c8;font-size:12px;padding:4px}
 .precision-controls:not([open])>section{display:none}
 .precision-controls[open]>section{padding:8px 2px}
+
+
+/* Blender-like workspace switching: each mode rearranges existing working panels. */
+.workspace-tabs{grid-row:2!important;min-height:36px;align-items:center;gap:4px;padding:3px 8px}
+.workspace-tabs button{min-height:30px;padding:4px 13px;border-radius:4px;font-size:12px}
+.workspace-tabs button[aria-pressed=true]{background:#493078;border-color:#8b68d0;color:#fff;box-shadow:inset 0 -2px #b69af0}
+.camera-shelf{display:none;position:absolute;z-index:7;top:42px;left:8px;right:8px;gap:5px;direction:rtl;pointer-events:auto}
+.camera-shelf button{min-width:64px;background:#1b1d25eF;border:1px solid #424654}
+.camera-shelf button[aria-pressed=true]{background:#493078;border-color:#9a7bd4}
+.studio[data-workspace=scene] .workbench-host{display:none!important}
+.studio[data-workspace=animation] .scene-panel .outliner{display:none}
+.studio[data-workspace=animation] .scene-panel .assets-panel>h2,
+.studio[data-workspace=animation] .scene-panel .assets-panel>label,
+.studio[data-workspace=animation] .scene-panel .asset-actions,
+.studio[data-workspace=animation] .scene-panel #assets{display:none!important}
+.studio[data-workspace=animation] .workbench-host{display:block!important}
+.studio[data-workspace=animation] .editor-main{grid-template-rows:minmax(0,1fr) minmax(210px,38%)}
+.studio[data-workspace=animation] .inspector-heading{display:none}
+.studio[data-workspace=rig] .scene-panel .assets-panel{display:none}
+.studio[data-workspace=rig] .assistant-panel{display:none}
+.studio[data-workspace=rig] .editor-main{grid-template-rows:minmax(0,1fr) minmax(170px,32%)}
+.studio[data-workspace=assets] .scene-panel .outliner{display:none}
+.studio[data-workspace=assets] .scene-panel .assets-panel>h2,
+.studio[data-workspace=assets] .scene-panel .assets-panel>label,
+.studio[data-workspace=assets] .scene-panel .asset-actions,
+.studio[data-workspace=assets] .scene-panel #assets{display:none!important}
+.studio[data-workspace=assets] .workbench-host{display:block!important}
+.studio[data-workspace=assets] .inspector-panel{display:none}
+.studio[data-workspace=assets]{grid-template-columns:minmax(270px,28%) minmax(0,1fr) 0!important}
+.studio[data-workspace=assets] .editor-main{grid-column:2!important;grid-column-end:3!important}
+.studio[data-workspace=camera] .scene-panel,
+.studio[data-workspace=camera] .inspector-panel,
+.studio[data-workspace=camera] .timeline{display:none!important}
+.studio[data-workspace=camera] .editor-main{grid-column:1/-1!important;grid-row:3!important;grid-template-rows:minmax(0,1fr)!important}
+.studio[data-workspace=camera] .camera-shelf{display:flex}
+@media(max-width:800px){
+ .workspace-tabs{grid-row:2!important;grid-column:1!important;overflow-x:auto;scrollbar-width:none}
+ .workspace-tabs button{flex:none;font-size:11px;padding:4px 10px}
+ .camera-shelf{top:42px;left:5px;right:5px;overflow:auto}
+ .studio[data-workspace=scene] .scene-panel{display:block}
+ .studio[data-workspace=animation] .scene-panel{display:block;grid-row:4!important}
+ .studio[data-workspace=animation] .scene-panel .outliner{display:none}
+ .studio[data-workspace=animation] .scene-panel .assets-panel{display:block}
+ .studio[data-workspace=animation] .inspector-panel{display:block;grid-row:5!important}
+ .studio[data-workspace=animation] .inspector-heading{display:none}
+ .studio[data-workspace=rig] .scene-panel{display:block;grid-row:4!important}
+ .studio[data-workspace=rig] .scene-panel .assets-panel{display:none}
+ .studio[data-workspace=rig] .inspector-panel{display:block;grid-row:5!important}
+ .studio[data-workspace=assets] .scene-panel{display:block;grid-row:4!important}
+ .studio[data-workspace=assets] .scene-panel .outliner{display:none}
+ .studio[data-workspace=assets] .inspector-panel{display:none!important}
+ .studio[data-workspace=camera] .editor-main{grid-row:3!important;grid-column:1!important}
+ .studio[data-workspace=camera] .viewport{min-height:0}
+}
