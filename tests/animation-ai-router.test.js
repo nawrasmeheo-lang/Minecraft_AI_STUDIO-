@@ -134,3 +134,13 @@ test('Gemini fallback refuses untrusted credential destination',async()=>{
  await assert.rejects(runGeminiToolFallback({keys:['secret'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{},fetchImpl:()=>{fetched=true;}}),/Trusted Gemini endpoint/);
  assert.equal(fetched,false);
 });
+
+test('direct timeline takes shortest angular path and holds endpoints',async()=>{
+ const {sampleDirectField}=await import('../src/core/TimelineEdit.js');
+ const keys=[{frame:10,rotation:[0,179,0],position:[0,0,0]},{frame:20,rotation:[0,-179,0],position:[10,0,0]}];
+ assert.equal(Math.abs(sampleDirectField(keys,'rotation',15)[1]),180);
+ assert.deepEqual(sampleDirectField(keys,'position',0),[0,0,0]);
+ assert.deepEqual(sampleDirectField(keys,'rotation',20),[0,-179,0]);
+ assert.deepEqual(sampleDirectField(keys,'position',15),[5,0,0]);
+ assert.equal(sampleDirectField([], 'rotation',0),null);
+});
