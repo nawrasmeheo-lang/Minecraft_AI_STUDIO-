@@ -376,7 +376,9 @@ def main():
                 actors[actor['id']]=rig
                 apply_face(actor,pose_rig,rig_config[actor['id']].get('face',face_map.get(actor['id'],{})),imported)
                 apply_lecx_library_poses(actor,pose_rig,rig_config[actor['id']])
-                apply_semantic_motion(actor,pose_rig,rig_config[actor['id']])
+                # Explicit original poses take precedence over procedural bone tracks.
+                if not rig_config[actor['id']].get('pose_cues'):
+                    apply_semantic_motion(actor,pose_rig,rig_config[actor['id']])
                 for key in actor.get('keys',[]):
                     rig.location=convert_position(key['position'])
                     rig.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
