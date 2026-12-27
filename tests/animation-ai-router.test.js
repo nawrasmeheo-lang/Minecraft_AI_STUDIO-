@@ -182,3 +182,11 @@ test('support correction preserves height and validates contacts',async()=>{
  assert.throws(()=>estimateSupportCenter([]));
  assert.throws(()=>stabilizeSupport([0,0,0],contacts,2));
 });
+
+test('animation quality gate rejects angular jumps and accepts smooth wrap',async()=>{
+ const {assessMotion}=await import('../src/core/AnimationQuality.js');
+ const key=(frame,x)=>({frame,position:[0,0,0],rotation:[x,0,0]});
+ assert.equal(assessMotion({bones:[{id:'a',keys:[key(0,179),key(1,-179)]}]}).accepted,true);
+ assert.equal(assessMotion({bones:[{id:'a',keys:[key(0,0),key(1,120)]}]}).accepted,false);
+ assert.equal(assessMotion({bones:[]}).accepted,false);
+});
