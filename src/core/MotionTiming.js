@@ -24,3 +24,13 @@ export function inertialRecovery(keys,start,end){
  for(let frame=start;frame<=end;frame++){const w=1-ease((frame-start)/(end-start));out.push({frame,position:a.position.map(v=>v*w),rotation:a.rotation.map(v=>v*w)});}
  return out;
 }
+
+export function estimateSupportCenter(contacts){
+ if(!Array.isArray(contacts)||!contacts.length||contacts.some(p=>!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite)))throw Error('Invalid support contacts');
+ return [0,1,2].map(i=>contacts.reduce((sum,p)=>sum+p[i],0)/contacts.length);
+}
+export function stabilizeSupport(hips,contacts,weight=1){
+ if(!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid support weight');
+ const center=estimateSupportCenter(contacts);if(!Array.isArray(hips)||hips.length!==3||!hips.every(Number.isFinite))throw Error('Invalid hips position');
+ return hips.map((v,i)=>i===1?v:v+(center[i]-v)*weight);
+}
