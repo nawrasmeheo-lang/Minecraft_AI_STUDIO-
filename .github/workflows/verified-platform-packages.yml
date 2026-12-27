@@ -1,7 +1,5 @@
 name: Verified platform packages
 on:
-  push:
-    branches: [release/v0.1.0-rc1]
   workflow_dispatch:
 permissions:
   contents: read
