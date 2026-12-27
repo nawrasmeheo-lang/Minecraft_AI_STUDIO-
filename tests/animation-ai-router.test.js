@@ -265,3 +265,5 @@ test('motion resource limits reject malformed and excessive inputs',async()=>{
  assert.throws(()=>buildMotion(rig,[{...stage,footConstraints:[{chain:Array(17).fill('a')}]}]),/chain/);
  assert.ok(buildMotion(rig,[stage]).bones.length);
 });
+
+test('dedicated local AI creates compound motion without network',async()=>{const {createLocalAI}=await import('../src/core/MotionCreator.js');const rig=['leftArm','rightArm','leftLeg','rightLeg'].map((name,i)=>({id:String(i),name,position:[0,0,0],rotation:[0,0,0]}));const result=createLocalAI(rig,'يمشي ثم يقفز',24);assert.equal(result.provider,'local');assert.equal(result.network,false);assert.equal(result.motion.plan.length,2);assert.equal(result.quality.accepted,true);assert.throws(()=>createLocalAI(rig,'يطير بسرعة'),/Unsupported/);});
