@@ -66,7 +66,7 @@ $('#scan').onclick=async()=>{const generation=++scanGeneration,old=scanId;scanId
 $('#more').onclick=()=>page().catch(e=>status('#viewport-status',e));
 $('#settings-cancel').onclick=()=>settings.close();
 const file=document.createElement('input');file.type='file';file.accept='.mimodel,application/json';file.hidden=true;document.body.append(file);const importButton=document.createElement('button');importButton.textContent='Import .mimodel';$('#scan').after(importButton);importButton.onclick=()=>file.click();
-file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>32*1024*1024)throw Error('File exceeds 32 MB');const parsed=await parseMimodel(await f.text());const actorId=crypto.randomUUID();parsed.root.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});root.add(parsed.root);motion=null;tracks();tree();setFrame(0);}catch(e){status('#viewport-status',e);}finally{file.value='';}};
+file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>32*1024*1024)throw Error('File exceeds 32 MB');const parsed=await parseMimodel(await f.text());const actorId=crypto.randomUUID();parsed.root.userData.actorId=actorId;parsed.root.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});root.add(parsed.root);motion=null;tracks();tree();setFrame(0);}catch(e){status('#viewport-status',e);}finally{file.value='';}};
 let aiTokens=0,modelCursor=0;const tokenLedger=createTokenLedger();const sceneObjects=new Map();
 $('#generate').onclick=async()=>{
  if(controller)return;const prompt=$('#direction').value.trim();if(!prompt){status('#ai-status','اكتب وصف الحركة أولاً.');$('#direction').focus();return;}
@@ -206,14 +206,15 @@ const kind=document.createElement('select');kind.innerHTML='<option value="chara
 const search=document.createElement('input');search.placeholder='Search library';kind.after(search);
 const list=document.createElement('div');search.after(list);
 let assetRoot=null,entries=[];
-function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{try{const next=kind.value==='character'?await character(library,path):await block(library,path);if(kind.value==='character'&&/lecx/i.test(path)){try{lecAdapter.resolve(next,'Master');lecAdapter.resolve(next,'Head');next.userData.lecxRig=true;lecAdapter.initialize(next);}catch(e){console.warn('Lecx rig unavailable',e);}}const actorId=crypto.randomUUID();next.userData.actorId=actorId;next.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});assetRoot=next;root.add(next);motion=null;tracks();tree();setFrame(0);status('#viewport-status','تم تحميل '+next.name+' • '+rigIndex(next).length+' جزء');}catch(e){status('#viewport-status',e);}};}}
-packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);const previous=library;library=next;previous?.dispose();entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
-kind.onchange=()=>{if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
+let assetLoadGeneration=0;
+function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{const generation=++assetLoadGeneration,source=library;let next;try{next=kind.value==='character'?await character(source,path):await block(source,path);if(generation!==assetLoadGeneration||source!==library){disposeAsset(next);return;}if(kind.value==='character'&&/lecx/i.test(path)){try{lecAdapter.resolve(next,'Master');lecAdapter.resolve(next,'Head');next.userData.lecxRig=true;lecAdapter.initialize(next);}catch(e){console.warn('Lecx rig unavailable',e);}}const actorId=crypto.randomUUID();next.userData.actorId=actorId;next.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});assetRoot=next;root.add(next);motion=null;tracks();tree();setFrame(0);status('#viewport-status','تم تحميل '+next.name+' • '+rigIndex(next).length+' جزء');}catch(e){status('#viewport-status',e);}};}}
+packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);++assetLoadGeneration;const previous=library;library=next;previous?.dispose();entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
+kind.onchange=()=>{++assetLoadGeneration;if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
 const skinInput=document.createElement('input');skinInput.type='file';skinInput.accept='image/png';skinInput.hidden=true;document.body.append(skinInput);
 const skinButton=document.createElement('button');skinButton.textContent='Change selected character skin';list.after(skinButton);
 skinButton.onclick=()=>{if(!assetRoot||!root.children.includes(assetRoot)||!assetRoot.userData.actorId){status('#viewport-status','Select a library character first');return;}skinInput.click();};
 skinInput.onchange=async()=>{
- const file=skinInput.files[0],actor=assetRoot;if(!file||!actor)return;let texture;
+ let actor=selectedObject;while(actor&&actor!==root&&!actor.userData.actorId)actor=actor.parent;if(!actor||actor===root)actor=assetRoot;const file=skinInput.files[0];if(!file||!actor)return;let texture;
  try{
   if(file.size>8*1024*1024)throw Error('Skin exceeds 8 MB');
   const url=URL.createObjectURL(file);
@@ -229,10 +230,10 @@ skinInput.onchange=async()=>{
    });
    if(!changes.length)throw Error('Character has no mesh materials');
   }catch(error){for(const m of clones)m.dispose();throw error;}
-  if(assetRoot!==actor||!root.children.includes(actor)){for(const m of clones)m.dispose();throw Error('Selected character changed during skin loading');}
+  if(!root.children.includes(actor)){for(const m of clones)m.dispose();throw Error('Selected character changed during skin loading');}
   const oldMaterials=new Set();
   for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))oldMaterials.add(m);}
-  for(const m of oldMaterials)m.dispose();
+  const stillUsed=new Set();root.traverse(o=>{if(o.isMesh&&o.material)for(const m of [].concat(o.material))stillUsed.add(m);});for(const m of oldMaterials)if(!stillUsed.has(m))m.dispose();
   if(actor.userData.customSkinTexture)actor.userData.customSkinTexture.dispose();actor.userData.customSkinTexture=texture;texture=null;
   window.draw();status('#viewport-status','Skin applied to selected preview; UV layout must match model.');
  }catch(e){texture?.dispose();status('#viewport-status',e);}finally{skinInput.value='';}
