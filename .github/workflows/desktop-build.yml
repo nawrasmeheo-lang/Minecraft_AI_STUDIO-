@@ -6,6 +6,7 @@ on:
       - 'src-tauri/**'
       - 'src/**'
       - 'index.html'
+      - 'vite.config.js'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/desktop-build.yml'
