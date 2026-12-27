@@ -22,24 +22,24 @@ const tools={
 for(const [name,t] of Object.entries(characterTools({})))tools[name]={type:'object',properties:t.schema,required:Object.keys(t.schema)};
 export const sceneToolDeclarations=Object.entries(tools).map(([name,parameters])=>({name,description:name.replaceAll('_',' '),parameters}));
 export class SceneToolExecutor{
- constructor(adapter,{limit=1000}={}){this.adapter=adapter;this.limit=limit;this.used=0;}
+ constructor(adapter,{limit=1000}={}){if(!adapter||!Number.isSafeInteger(limit)||limit<1)throw Error('Invalid scene executor configuration');this.adapter=adapter;this.limit=limit;this.used=0;}
  async execute(name,args){
   if(!Object.hasOwn(tools,name)||!args||typeof args!=='object'||Array.isArray(args))throw Error('Unknown scene tool');
   const schema=tools[name];if(Object.keys(args).some(k=>!Object.hasOwn(schema.properties,k))||schema.required.some(k=>args[k]===undefined))throw Error('Invalid tool arguments');
-  if(name==='model_create'){if(!vector(args.size)||typeof args.name!=='string'||!/^#[0-9a-f]{6}$/i.test(args.color))throw Error('Invalid model');this.reserve(1);return this.adapter.model_create(args);}
-  if(name==='model_edit'){if(typeof args.id!=='string'||!['extrude','inset','weld','bevel','extract'].includes(args.operation)||!Number.isFinite(args.distance)||(args.operation!=='weld'&&(!Number.isInteger(args.face)||args.face<0)))throw Error('Invalid model edit');this.reserve(1);return this.adapter.model_edit(args);}
+  if(name==='model_create'){if(!vector(args.size)||typeof args.name!=='string'||!/^#[0-9a-f]{6}$/i.test(args.color))throw Error('Invalid model');return this.mutate(1,()=>this.adapter.model_create(args));}
+  if(name==='model_edit'){if(typeof args.id!=='string'||!['extrude','inset','weld','bevel','extract'].includes(args.operation)||!Number.isFinite(args.distance)||(args.operation!=='weld'&&(!Number.isInteger(args.face)||args.face<0)))throw Error('Invalid model edit');return this.mutate(1,()=>this.adapter.model_edit(args));}
   if(['get_timeline_state','get_scene_summary','inspect_object','get_world_position','get_character_direction','find_object'].includes(name)){if(Object.keys(args).some(k=>!tools[name].required.includes(k))||tools[name].required.some(k=>typeof args[k]!=='string'||!args[k]))throw Error('Invalid observation');return this.adapter[name](args);}
-  if(name==='create_world_block'){if(!vector(args.position)||(args.size&&!vector(args.size)))throw Error('Invalid block');this.reserve(1);return this.adapter[name](args);}
-  if(name==='create_camera'){if(!vector(args.position)||(args.target&&!vector(args.target)))throw Error('Invalid camera');this.reserve(1);return this.adapter[name](args);}
-  if(name==='move_camera'){if(typeof args.id!=='string'||!vector(args.position)||(args.target&&!vector(args.target))||!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid camera move');return this.adapter[name](args);}
-  if(name==='create_block'){if(!id(args.id)||!id(args.asset)||!vector(args.position))throw Error('Invalid block');this.reserve(1);await this.adapter.createBlock(args);return {id:args.id};}
-  if(name==='clone_axis'){if(!id(args.source)||!['x','y','z'].includes(args.axis)||!Number.isInteger(args.count)||args.count<1||args.count>256||!Number.isFinite(args.step)||Math.abs(args.step)>128)throw Error('Invalid clone');this.reserve(args.count);await this.adapter.cloneAxis(args);return {count:args.count};}
-  if(!id(args.actor))throw Error('Invalid actor');if(characterTools(this.adapter)[name])return await characterTools(this.adapter)[name].run(args);if(!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid actor or frame');
-  if(name==='move_character'){if(!vector(args.position))throw Error('Invalid position');await this.adapter.moveCharacter(args);}
-  if(name==='rotate_character'){if(!vector(args.rotation))throw Error('Invalid rotation');await this.adapter.rotateCharacter(args);}
+  if(name==='create_world_block'){if(!vector(args.position)||(args.size&&!vector(args.size)))throw Error('Invalid block');return this.mutate(1,()=>this.adapter[name](args));}
+  if(name==='create_camera'){if(!vector(args.position)||(args.target&&!vector(args.target)))throw Error('Invalid camera');return this.mutate(1,()=>this.adapter[name](args));}
+  if(name==='move_camera'){if(!id(args.id)||!vector(args.position)||(args.target!==undefined&&!vector(args.target))||!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid camera move');return this.mutate(1,()=>this.adapter[name](args));}
+  if(name==='create_block'){if(!id(args.id)||!id(args.asset)||!vector(args.position))throw Error('Invalid block');await this.mutate(1,()=>this.adapter.createBlock(args));return {id:args.id};}
+  if(name==='clone_axis'){if(!id(args.source)||!['x','y','z'].includes(args.axis)||!Number.isInteger(args.count)||args.count<1||args.count>256||!Number.isFinite(args.step)||Math.abs(args.step)>128)throw Error('Invalid clone');await this.mutate(args.count,()=>this.adapter.cloneAxis(args));return {count:args.count};}
+  if(!id(args.actor))throw Error('Invalid actor');if(characterTools(this.adapter)[name]){const tool=characterTools(this.adapter)[name];return name==='inspect_character'?await tool.run(args):await this.mutate(1,()=>tool.run(args));}if(!Number.isInteger(args.frame)||args.frame<0||args.frame>36000)throw Error('Invalid actor or frame');
+  if(name==='move_character'){if(!vector(args.position))throw Error('Invalid position');await this.mutate(1,()=>this.adapter.moveCharacter(args));}
+  if(name==='rotate_character'){if(!vector(args.rotation))throw Error('Invalid rotation');await this.mutate(1,()=>this.adapter.rotateCharacter(args));}
   return {actor:args.actor,frame:args.frame};
  }
- reserve(n){if(this.used+n>this.limit)throw Error('Scene operation limit');this.used+=n;}
+ async mutate(n,operation){if(!Number.isSafeInteger(n)||n<1||this.used+n>this.limit)throw Error('Scene operation limit');const result=await operation();this.used+=n;return result;}
 }
 function compactResult(r){if(!r||typeof r!=='object')return r;if(Array.isArray(r))return r.map(compactResult);const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
 export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{},maxTokens=100000}){
