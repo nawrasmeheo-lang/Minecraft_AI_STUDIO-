@@ -1,4 +1,4 @@
-const normalizeDigits=value=>value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)>0x6f0?d.charCodeAt(0)-0x6f0:d.charCodeAt(0)-0x660));
+const normalizeDigits=value=>value.replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)>=0x6f0?d.charCodeAt(0)-0x6f0:d.charCodeAt(0)-0x660));
 const normalizeArabic=value=>normalizeDigits(value.normalize('NFKC')).replace(/[أإآ]/g,'ا');
 const numberWords={'واحد':1,'واحدة':1,'اثنين':2,'ثلاثة':3,'ثلاث':3,'اربعة':4,'خمسة':5,'ستة':6,'عشرة':10};
 export function parseMinuteRequest(text){if(typeof text!=='string'||text.length>500)throw Error('طلب غير صالح');const normalized=normalizeArabic(text);if(!/(دقيقة|60\s*ثانية)/.test(normalized))return null;const countMatch=normalized.match(/(\d+)\s*(?:ثانية|ثواني)/);const wordMatch=Object.entries(numberWords).find(([w])=>normalized.includes(w+' ثواني'));const duration=Math.min(30,Math.max(1,countMatch?Number(countMatch[1]):wordMatch?wordMatch[1]:5));return {seconds:60,fps:24,frames:1440,segmentFrames:duration*24,mode:'deterministic',requiresReview:true};}
