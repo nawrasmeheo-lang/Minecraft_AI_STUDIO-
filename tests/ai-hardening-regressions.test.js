@@ -6,6 +6,7 @@ import {SceneToolExecutor,runGeminiTools} from '../src/core/SceneToolExecutor.js
 import {characterTools,solveCCD} from '../src/core/CharacterControlTools.js';
 import {createWorldCameraTools} from '../src/core/WorldCameraTools.js';
 import {parseMinuteRequest,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
+import {importWorld} from '../src/core/WorldImporter.js';
 
 test('gateway requires declared mandatory arguments and respects project frame limit',async()=>{
  const o=new THREE.Object3D(),store={registry:{objects:new Map([[o.uuid,o]])},fps:24};
@@ -87,4 +88,14 @@ test('Gemini tool runner rejects invalid token budgets before network access',as
  let requests=0;
  await assert.rejects(runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent',key:'secret',model:'x',prompt:'hello',maxTokens:0,executor:{execute(){}},fetchImpl:async()=>{requests++;}}),/Invalid Gemini tool request/);
  assert.equal(requests,0);
+});
+
+test('world importer rejects duplicate normalized paths before parsing',async()=>{
+ const file=(name,path)=>({name,webkitRelativePath:path,size:1,text:async()=>'not parsed'});
+ await assert.rejects(importWorld([file('world.obj','world/world.obj'),file('duplicate.obj','world/world.obj')]),/Duplicate world file path/);
+});
+
+test('world importer enforces a total folder size limit',async()=>{
+ const file=(name,size)=>({name,webkitRelativePath:name,size,text:async()=>'not parsed'});
+ await assert.rejects(importWorld([file('a.obj',256*1024*1024),file('b.mtl',256*1024*1024),file('c.png',1)]),/exceeds 512 MB/);
 });
