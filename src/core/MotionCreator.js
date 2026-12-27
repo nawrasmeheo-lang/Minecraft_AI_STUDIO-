@@ -2,6 +2,13 @@ import {blendPose,sampleTrack,resampleArc,inertialRecovery} from './MotionTiming
 import {assessMotion} from './AnimationQuality.js';
 import {generateLocalMotion} from './LocalDirector.js';
 const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'وقوف'};
+const localWords={walk:'walk',run:'run',jump:'jump',wave:'wave',idle:'idle','يمشي':'walk','امش':'walk','مشي':'walk','يركض':'run','يجري':'run','ركض':'run','جري':'run','يقفز':'jump','اقفز':'jump','قفز':'jump','يلوح':'wave','لوح':'wave','تحية':'wave','يقف':'idle','ثابت':'idle'};
+export function parseLocalMotionPlan(text){
+ if(typeof text!=='string')return null;
+ const parts=text.trim().toLowerCase().split(/\s*(?:،|,|ثم|then)\s*/u).map(s=>s.trim().replace(/[.!؟]+$/u,'').trim());
+ if(!parts.length||parts.length>32||parts.some(s=>!Object.hasOwn(localWords,s)))return null;
+ return parts.map(s=>({action:localWords[s],seconds:2}));
+}
 export function createMotionPlan(steps,fps=24){
  if(!Array.isArray(steps)||!steps.length||steps.length>32||!Number.isInteger(fps)||fps<1||fps>60)throw Error('خطة الحركة غير صالحة.');
  let frame=0;
