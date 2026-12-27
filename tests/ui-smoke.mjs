@@ -25,7 +25,7 @@ try{
  assert.ok(Number(await page.locator('#frame').inputValue())>0);
  await page.locator('#stop').click();
  assert.equal(await page.locator('#frame').inputValue(),'0');
- const grid=page.getByRole('button',{name:'الشبكة'});
+ const grid=page.getByRole('button',{name:'إظهار أو إخفاء الشبكة'});
  if(await grid.count())await grid.click();
  await page.getByRole('button',{name:'مكتبة الحركات والربط'}).click();
  assert.equal(await page.locator('.workbench-host').evaluate(e=>e.hidden),false);
