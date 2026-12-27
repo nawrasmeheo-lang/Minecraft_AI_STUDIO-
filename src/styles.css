@@ -167,3 +167,15 @@ html,body{background:#101116;color:var(--text)}
 .timeline-edit-tools,.panel-layout-tools{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.timeline-edit-tools button,.panel-layout-tools button{font-size:11px;padding:3px 6px}
 .panel-resize-bottom{bottom:0;left:0;right:0;height:5px;cursor:row-resize}
 @media(min-width:801px){.studio[data-swap-sides=true] .scene-panel{grid-column:3}.studio[data-swap-sides=true] .inspector-panel{grid-column:1}.studio[data-timeline-top=true] .editor-main .timeline{grid-row:1}.studio[data-timeline-top=true] .editor-main .viewport{grid-row:2}}
+
+/* Usable viewport and timeline at narrow widths and high zoom. */
+.studio button:focus-visible,.studio select:focus-visible,.panel-resize:focus-visible{outline:2px solid #82b5ff;outline-offset:-2px}
+.panel-resize:focus-visible{background:#5279aa88}
+#timeline-tracks{padding-inline:5px;scroll-padding-inline:5px}
+#timeline-tracks .keys{min-height:24px}
+#timeline-tracks .key{top:8px;min-width:12px;min-height:12px}
+.viewport-tools{direction:rtl;scrollbar-width:thin;max-width:calc(100% - 12px)}
+.viewport-heading{top:38px;max-width:calc(100% - 16px)}
+#viewport-status{overflow-wrap:anywhere;max-width:calc(100% - 12px)}
+@media(max-width:800px){.viewport-tools{left:4px;right:4px;max-width:none}.viewport-heading{top:38px}.panel-resize{display:none}.studio>aside button{min-height:36px}}
+@media(prefers-reduced-motion:reduce){.studio button{transition:none}}
