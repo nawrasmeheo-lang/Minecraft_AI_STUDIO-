@@ -190,3 +190,10 @@ test('animation quality gate rejects angular jumps and accepts smooth wrap',asyn
  assert.equal(assessMotion({bones:[{id:'a',keys:[key(0,0),key(1,120)]}]}).accepted,false);
  assert.equal(assessMotion({bones:[]}).accepted,false);
 });
+
+test('quality gate rejects duplicate tracks and out of bounds frames',async()=>{
+ const {assessMotion}=await import('../src/core/AnimationQuality.js');
+ const key={frame:3,position:[0,0,0],rotation:[0,0,0]};
+ const report=assessMotion({durationFrames:2,bones:[{id:'a',keys:[key]},{id:'a',keys:[key]}]});
+ assert.equal(report.accepted,false);assert.ok(report.issues.includes('duplicate track'));assert.ok(report.issues.includes('invalid key'));
+});
