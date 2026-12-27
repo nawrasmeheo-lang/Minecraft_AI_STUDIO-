@@ -1,15 +1,15 @@
 import {blendPose,sampleTrack,resampleArc,inertialRecovery} from './MotionTiming.js';
 import {assessMotion} from './AnimationQuality.js';
-import {generateLocalMotion} from './LocalDirector.js';
+import {generateLocalMotion,lecXMotionRig} from './LocalDirector.js';
 const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'وقوف',turn:'التفات',sit:'جلوس',fall:'سقوط'};
 const aliases={walk:'walk',move:'walk','يمشي':'walk','امشي':'walk','مشي':'walk','يتحرك':'walk',run:'run',sprint:'run','يركض':'run','يجري':'run','ركض':'run','جري':'run',jump:'jump','يقفز':'jump','اقفز':'jump','قفز':'jump',wave:'wave','يلوح':'wave','لوح':'wave','تحيه':'wave',idle:'idle',stand:'idle','يقف':'idle','توقف':'idle','ثابت':'idle',turn:'turn','يلتفت':'turn','التفت':'turn','يدور':'turn',sit:'sit','يجلس':'sit','اجلس':'sit',fall:'fall','يسقط':'fall','سقوط':'fall'};
-const normalize=s=>s.toLowerCase().replace(/[أإآ]/gu,'ا').replace(/ى/gu,'ي').replace(/[^\\p{L}\\p{N}.\\s]/gu,' ').trim();
+const normalize=s=>s.toLowerCase().replace(/[أإآ]/gu,'ا').replace(/ى/gu,'ي').replace(/[^\p{L}\p{N}.\s,،]/gu,' ').trim();
 export function parseLocalMotionPlan(text){
  if(typeof text!=='string'||!text.trim()||text.length>1024)return null;
- const parts=normalize(text).split(/\\s+(?:ثم|then|وبعدها|بعدها|and then)\\s+|[,،]/u).filter(Boolean),steps=[];
- for(const part of parts){const tokens=part.split(/\\s+/),hits=tokens.map((t,i)=>({action:aliases[t],i})).filter(x=>x.action);if(!hits.length)return null;
- for(let j=0;j<hits.length;j++){const {action,i}=hits[j],segment=tokens.slice(i,hits[j+1]?.i??tokens.length).join(' '),seconds=Number(segment.match(/(\\d+(?:\\.\\d+)?)\\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u)?.[1]??(action==='jump'?1:2));if(!(seconds>0&&seconds<=10))return null;
- const distance=Number(segment.match(/(\\d+(?:\\.\\d+)?)\\s*(?:بلوك|blocks?|متر)/u)?.[1]??(action==='run'?8:action==='walk'?4:0));if(distance>40)return null;
+ const parts=normalize(text).split(/\s+(?:ثم|then|وبعدها|بعدها|and then)\s+|\s*[,،]\s*/u).filter(Boolean),steps=[];
+ for(const part of parts){const tokens=part.split(/\s+/),hits=tokens.map((t,i)=>({action:aliases[t],i})).filter(x=>x.action);if(!hits.length)return null;
+ for(let j=0;j<hits.length;j++){const {action,i}=hits[j],segment=tokens.slice(i,hits[j+1]?.i??tokens.length).join(' '),seconds=Number(segment.match(/(\d+(?:\.\d+)?)\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u)?.[1]??(action==='jump'?1:2));if(!(seconds>0&&seconds<=10))return null;
+ const distance=Number(segment.match(/(\d+(?:\.\d+)?)\s*(?:بلوك|blocks?|متر)/u)?.[1]??(action==='run'?8:action==='walk'?4:0));if(distance>40)return null;
  const turn=action==='turn'?(/يسار|left/u.test(segment)?90:/يمين|right/u.test(segment)?-90:180):0;
  steps.push({action,seconds,distance,turn});if(steps.length>32)return null;}}
  return steps;
@@ -21,6 +21,7 @@ export function createMotionPlan(steps,fps=24){
 }
 export function createLocalAI(rig,text,fps=24){const plan=parseLocalMotionPlan(text);if(!plan)throw Error('Unsupported local motion');const motion=buildMotion(rig,plan,fps);return {motion,quality:motion.quality,provider:'local',network:false};}
 export function buildMotion(rig,steps,fps=24){
+ rig=lecXMotionRig(rig);
  if(!Array.isArray(rig)||!rig.length||rig.length>256||rig.some(b=>!b||typeof b.id!=='string'||!b.id.trim()||!Array.isArray(b.position)||b.position.length!==3||!b.position.every(Number.isFinite)||!Array.isArray(b.rotation)||b.rotation.length!==3||!b.rotation.every(Number.isFinite))||new Set(rig.map(b=>b.id)).size!==rig.length)throw Error('Invalid rig');const plan=createMotionPlan(steps,fps),map=new Map(),footConstraints=[];
  for(const [index,step] of plan.entries()){const clip=generateLocalMotion(rig,step.action,fps,(step.end-step.start)/fps);for(const bone of clip.bones){let track=map.get(bone.id);if(!track){track={id:bone.id,keys:[]};map.set(bone.id,track);}let shifted=bone.keys.map(key=>({...key,frame:step.start+key.frame,position:[...key.position],rotation:[...key.rotation]}));if(step.arc&&shifted.length>1){const curved=[];for(let i=1;i<shifted.length;i++){const segment=resampleArc([shifted[i-1],shifted[i]],shifted[i-1].frame,shifted[i].frame,step.arc);curved.push(...(i===1?segment:segment.slice(1)));}shifted=curved;}if(step.followThrough){const cut=step.end-step.followThrough;const rest=rig.find(b=>b.id===bone.id);const recovery=inertialRecovery(shifted,cut,step.end,rest);shifted=shifted.filter(k=>k.frame<cut).concat(recovery);}const previous=track.keys.at(-1);if(index>0&&previous){const end=Math.min(step.end,step.start+Math.max(1,Math.round(fps*.2))),target=sampleTrack(shifted,end),blended=[];for(let frame=step.start;frame<=end;frame++){const pose=blendPose(previous,target,(frame-step.start)/(end-step.start));blended.push({frame,...pose});}shifted.splice(0,shifted.length,...blended,...shifted.filter(k=>k.frame>end));}for(const key of shifted){const last=track.keys.at(-1);if(last?.frame===key.frame)track.keys[track.keys.length-1]=key;else track.keys.push(key);}}}
  for(const [i,step] of steps.entries()){if(step.footConstraints!==undefined){if(!Array.isArray(step.footConstraints)||step.footConstraints.length>16)throw Error('Invalid foot constraints');for(const d of step.footConstraints){if(!d||!Number.isInteger(d.cycles??1)||(d.cycles??1)<1||(d.cycles??1)>600||!Array.isArray(d.chain)||d.chain.length>16||d.chain.length<2||new Set(d.chain).size!==d.chain.length||!d.chain.every(id=>rig.some(b=>b.id===id)))throw Error('Unknown foot chain');footConstraints.push({...d,chain:[...d.chain],start:plan[i].start,end:plan[i].end,cycles:d.cycles??1});}}}
