@@ -233,3 +233,14 @@ test('offline parser does not split conjunctions inside words',async()=>{
  assert.equal(parseLocalMotionPlan('run, jump').length,2);
  assert.equal(parseLocalMotionPlan('run then jump').length,2);
 });
+
+test('vision rejects missing motion, invalid duration and blank identifiers',async()=>{
+ const {inspectMotion}=await import('../src/core/MotionVision.js');
+ assert.equal(inspectMotion(null).accepted,false);
+ for(const durationFrames of [0,-1,601,1.5]){
+  const report=inspectMotion({durationFrames,bones:[]});
+  assert.equal(report.accepted,false);assert.ok(report.issues.includes('invalid duration'));
+ }
+ const report=inspectMotion({durationFrames:2,bones:[{id:' ',keys:[{frame:0,position:[0,0,0],rotation:[0,0,0]}]}]});
+ assert.equal(report.accepted,false);assert.ok(report.issues.includes('invalid track'));
+});
