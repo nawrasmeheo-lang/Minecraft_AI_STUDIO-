@@ -5,7 +5,7 @@ const names={walk:'مشي',run:'ركض',jump:'قفز',wave:'تلويح',idle:'و
 const localWords={walk:'walk',run:'run',jump:'jump',wave:'wave',idle:'idle','يمشي':'walk','امش':'walk','مشي':'walk','يركض':'run','يجري':'run','ركض':'run','جري':'run','يقفز':'jump','اقفز':'jump','قفز':'jump','يلوح':'wave','لوح':'wave','تحية':'wave','يقف':'idle','ثابت':'idle'};
 export function parseLocalMotionPlan(text){
  if(typeof text!=='string')return null;
- const parts=text.trim().toLowerCase().split(/\s*(?:،|,|ثم|then)\s*/u).map(s=>s.trim().replace(/[.!؟]+$/u,'').trim());
+ const parts=text.trim().toLowerCase().split(/(?:\s*[،,]\s*|\s+(?:ثم|then)\s+)/u).map(s=>s.trim().replace(/[.!؟]+$/u,'').trim());
  if(!parts.length||parts.length>32||parts.some(s=>!Object.hasOwn(localWords,s)))return null;
  return parts.map(s=>({action:localWords[s],seconds:2}));
 }
