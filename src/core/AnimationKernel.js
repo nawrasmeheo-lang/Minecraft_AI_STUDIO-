@@ -91,3 +91,20 @@ export function createGaitFootController(chain,{contact=0,toeOff=.6,fade=.1,...o
   get active(){return plant.active;}
  };
 }
+
+/** Build playback-only foot constraints from explicit model IDs; never infer rig bones. */
+export function createMotionFootRuntime(root,definitions=[]){
+ const nodes=new Map();root.traverse(n=>{nodes.set(n.uuid,n);if(n.userData.modelId){if(nodes.has(n.userData.modelId))throw Error('Ambiguous gait node');nodes.set(n.userData.modelId,n);}});
+ const entries=definitions.map(d=>{
+  if(!Array.isArray(d.chain)||!Number.isSafeInteger(d.start)||!Number.isSafeInteger(d.end)||d.end<=d.start||!Number.isFinite(d.cycles)||d.cycles<=0)throw Error('Invalid motion gait');
+  const chain=d.chain.map(id=>{const n=nodes.get(id);if(!n)throw Error('Unknown gait node: '+id);return n;});
+  return {d,controller:createGaitFootController(chain,d)};
+ });
+ let last=null;
+ return {reset(){entries.forEach(e=>e.controller.reset());last=null;},update(frame){
+  if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid gait frame');
+  if(last!==null&&(frame<last||frame-last>1))entries.forEach(e=>e.controller.reset());
+  last=frame;
+  return entries.map(({d,controller})=>controller.update((frame-d.start)/(d.end-d.start)*d.cycles,{enabled:frame>=d.start&&frame<d.end}));
+ }};
+}
