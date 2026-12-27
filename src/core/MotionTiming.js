@@ -1,8 +1,8 @@
 export function ease(t){if(!Number.isFinite(t))throw Error('Invalid timing');const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);}
 export function sampleTrack(keys,frame){
  if(!Array.isArray(keys)||!keys.length||!Number.isFinite(frame))throw Error('Invalid track');
- let a=keys[0],b=keys.at(-1);if(frame<=a.frame)return {...a,position:[...a.position],rotation:[...a.rotation]};if(frame>=b.frame)return {...b,position:[...b.position],rotation:[...b.rotation]};
+ let a=keys[0],b=keys.at(-1);if(frame<=a.frame)return {...a,frame,position:[...a.position],rotation:[...a.rotation]};if(frame>=b.frame)return {...b,frame,position:[...b.position],rotation:[...b.rotation]};
  for(let i=1;i<keys.length;i++)if(keys[i].frame>=frame){a=keys[i-1];b=keys[i];break;}
- const t=(frame-a.frame)/(b.frame-a.frame);return {frame,position:a.position.map((v,i)=>v+(b.position[i]-v)*t),rotation:a.rotation.map((v,i)=>v+(((b.rotation[i]-v+180)%360+360)%360-180)*t)};
+ const t=ease((frame-a.frame)/(b.frame-a.frame));return {frame,position:a.position.map((v,i)=>v+(b.position[i]-v)*t),rotation:a.rotation.map((v,i)=>v+(((b.rotation[i]-v+180)%360+360)%360-180)*t)};
 }
 export function blendPose(a,b,t,arc=0){const u=ease(t);if(!Number.isFinite(arc))throw Error('Invalid arc');return {position:a.position.map((v,i)=>v+(b.position[i]-v)*u+(i===1?4*arc*u*(1-u):0)),rotation:a.rotation.map((v,i)=>v+(((b.rotation[i]-v+180)%360+360)%360-180)*u)};}
