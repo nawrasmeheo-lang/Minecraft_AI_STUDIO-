@@ -211,6 +211,8 @@ def create_environment(scene, parent, spec):
         # Replace overlapping full slabs with half-width geometry.
         for obj in list(root.children):
             obj.scale.x=size/2
+    elif kind=='desert': slab('sand',0,0)
+    elif kind=='snowy': slab('snow',0,0)
     elif kind=='ocean': slab('water',0,0)
     elif kind in ('forest','plains','swamp','village'): slab('grass',0,0)
     elif kind in ('city','cave'): slab('stone',0,0)
