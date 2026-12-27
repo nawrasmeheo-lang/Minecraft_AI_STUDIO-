@@ -33,7 +33,7 @@ export function validatePlan(p){
   frames+=Math.max(1,Math.round(s.seconds*p.fps));
   const shotActors=new Set();
   for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[])||(a.target!==undefined&&!vec(a.target))||(a.rotation!==undefined&&!vec(a.rotation))||(a.intensity!==undefined&&(!finite(a.intensity)||a.intensity<0||a.intensity>2))||(a.motionProfile!==undefined&&!['biped','quadruped'].includes(a.motionProfile)))throw Error('Invalid actor');if(shotActors.has(a.id))throw Error('Duplicate actor in shot: '+a.id);shotActors.add(a.id);actors.add(a.id);}
-  for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||(typeof f.controls!=='object'||Array.isArray(f.controls))||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
+  for(const a of s.actors)for(const f of (a.face||[])){if(!f||!finite(f.time)||f.time<0||f.time>1||!f.controls||(typeof f.controls!=='object'||Array.isArray(f.controls))||Object.keys(f.controls).some(k=>!['blink','smile','mouthOpen','browRaise','mouthRound','mouthWide','mouthPress'].includes(k)||!finite(f.controls[k])||f.controls[k]<0||f.controls[k]>1))throw Error('Invalid facial key');}
   if(actors.size>32)throw Error('Actor limit');
   blocks+=s.blocks.length;if(blocks>1000)throw Error('Block limit');
   for(const b of s.blocks)if(!b||!safe(b.asset)||!vec(b.position))throw Error('Invalid block');
