@@ -1,3 +1,4 @@
+import {subdivideTriangles,moveTriangleComponent} from './MeshEditOps.js';
 import * as THREE from 'three';
 import {editPlanarFace,weldGeometry,extractPlanarFace,bevelPlanarFace} from './VoxelModelOps.js';
 import {OBJExporter} from 'three/examples/jsm/exporters/OBJExporter.js';
@@ -36,6 +37,13 @@ export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
  button('تطبيق اللون',async()=>{const m=editable(),before=m.material,after=before.clone();after.color?.set(color.value);await objectCommand('model:material',()=>{m.material=after;},()=>{m.material=before;});});
  const lightType=make('select');for(const v of ['ambient','directional','point']){const o=document.createElement('option');o.value=v;o.textContent=v;lightType.append(o);}
  button('إضافة إضاءة',async()=>{const light=lightType.value==='ambient'?new THREE.AmbientLight(color.value,.6):lightType.value==='directional'?new THREE.DirectionalLight(color.value,2):new THREE.PointLight(color.value,20);light.name='إضاءة '+lightType.value;light.position.set(3,5,3);const root=getRoot();await objectCommand('scene:light',()=>{root.add(light);store.registry.register(light.uuid,light);},()=>{light.removeFromParent();store.registry.objects.delete(light.uuid);});});
+
+ 
+ const componentMode=make('select');for(const v of ['vertex','edge','face']){const o=document.createElement('option');o.value=v;o.textContent=v;componentMode.append(o);}
+ const componentIndex=make('input');componentIndex.type='number';componentIndex.min='0';componentIndex.max='2';componentIndex.value='0';componentIndex.title='رقم المكون المحلي';
+ const axes=['X','Y','Z'].map(axis=>{const e=make('input');e.type='number';e.step='0.1';e.value='0';e.title='إزاحة '+axis;return e;});
+ button('تحريك المكون المحدد',async()=>{const m=editable();const delta=axes.map(e=>e.valueAsNumber);if(delta.some(v=>!Number.isFinite(v)))throw Error('إزاحة غير صالحة');await replaceGeometry(m,moveTriangleComponent(m.geometry,Number(face.value),componentMode.value,Number(componentIndex.value),delta));});
+ button('Subdivision المثلثات',async()=>{const m=editable();await replaceGeometry(m,subdivideTriangles(m.geometry));});
 
  const download=(data,filename,type)=>{const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  button('تصدير OBJ',()=>{if(!draft)throw Error('لا يوجد مجسم');download(new OBJExporter().parse(draft),(name.value||'model')+'.obj','text/plain');});
