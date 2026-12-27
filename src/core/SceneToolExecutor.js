@@ -64,7 +64,7 @@ export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...opt
   let calls=0;onAttempt({key,model});
   const executor={async execute(...args){calls++;return options.executor.execute(...args);}};
   try{return await runGeminiTools({...options,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
-  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\\b/.test(error.message))throw error;}
+  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\b/.test(error.message))throw error;}
  }}
  throw lastError||Error('Gemini unavailable');
 }
