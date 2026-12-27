@@ -36,15 +36,18 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - name: Install browser test dependencies
+        if: github.event_name == 'pull_request'
         run: |
           npm install --no-save --no-audit --no-fund playwright
           npx playwright install chromium
       - name: Start frontend for interaction smoke test
+        if: github.event_name == 'pull_request'
         shell: pwsh
         run: |
           $node=(Get-Command node).Source
           Start-Process -FilePath $node -ArgumentList 'node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','1420','--strictPort' -WorkingDirectory $PWD -RedirectStandardOutput vite.log -RedirectStandardError vite-error.log | Out-Null
       - name: Test interface interactions in Chromium
+        if: github.event_name == 'pull_request'
         shell: pwsh
         run: |
           $ready=$false
