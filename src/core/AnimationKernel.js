@@ -70,3 +70,24 @@ export function createFootPlant(chain,options={}){
 
 export function validatedChain(adapter,root,names){if(!Array.isArray(names)||names.length<2)throw Error('Explicit chain required');const nodes=names.map(n=>adapter.resolve(root,n));for(let i=1;i<nodes.length;i++)if(nodes[i].parent!==nodes[i-1])throw Error('Chain does not follow verified hierarchy');return nodes;}
 export function ikCommand(chain,target,options){let before;return {type:'ik',execute(){before??=chain.map(n=>n.quaternion.clone());const result=solveVerifiedCCD(chain,target,options);if(!Number.isFinite(result.residual))throw Error('IK failed');return result;},undo(){before?.forEach((q,i)=>chain[i].quaternion.copy(q));chain[0].updateWorldMatrix(true,true);}};}
+
+/** Drive an explicit verified foot chain after the animated pose has been evaluated.
+ * Phase is normalized to [0,1); stance is [contact,toeOff), including wrapped stance.
+ */
+export function createGaitFootController(chain,{contact=0,toeOff=.6,fade=.1,...options}={}){
+ if(![contact,toeOff,fade].every(Number.isFinite)||contact<0||contact>=1||toeOff<0||toeOff>=1||contact===toeOff||fade<0||fade>.5)throw Error('Invalid gait phase');
+ const plant=createFootPlant(chain,options);
+ const stance=(toeOff-contact+1)%1;
+ return {
+  update(phase,{enabled=true,weight=1}={}){
+   if(!Number.isFinite(phase)||!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid gait update');
+   const p=((phase%1)+1)%1,d=(p-contact+1)%1;
+   if(!enabled||weight===0||d>=stance){plant.release();return {applied:false,active:false};}
+   if(!plant.active)plant.capture();
+   const blend=fade===0?1:Math.min(1,d/fade,(stance-d)/fade);
+   return {...plant.apply(weight*blend),active:true};
+  },
+  reset(){plant.release();},
+  get active(){return plant.active;}
+ };
+}
