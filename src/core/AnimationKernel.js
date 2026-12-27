@@ -45,5 +45,28 @@ export function solveVerifiedCCD(chain,target,{iterations=12,tolerance=.01,signa
  return {converged:residual<=tolerance,residual};
 }
 
+
+/** Capture at contact, apply after each animated pose, release at toe-off. */
+export function createFootPlant(chain,options={}){
+ if(!Array.isArray(chain)||chain.length<2||chain.some((n,i)=>!n?.isObject3D||(i>0&&n.parent!==chain[i-1])))throw Error('Explicit contiguous foot chain required');
+ let anchor=null;
+ return {
+  capture(){const next=new THREE.Vector3();chain.at(-1).updateWorldMatrix(true,false);chain.at(-1).getWorldPosition(next);anchor=next;return next.clone();},
+  release(){anchor=null;},
+  get active(){return anchor!==null;},
+  apply(weight=1){
+   if(!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid plant weight');
+   if(!anchor||weight===0)return {applied:false};
+   const before=chain.map(n=>n.quaternion.clone()),end=chain.at(-1),position=new THREE.Vector3();
+   try{
+    end.updateWorldMatrix(true,false);end.getWorldPosition(position);
+    const target=position.lerp(anchor,weight);
+    const result=solveVerifiedCCD(chain,target,options);
+    return {...result,applied:true};
+   }catch(error){before.forEach((q,i)=>chain[i].quaternion.copy(q));chain[0].updateWorldMatrix(true,true);throw error;}
+  }
+ };
+}
+
 export function validatedChain(adapter,root,names){if(!Array.isArray(names)||names.length<2)throw Error('Explicit chain required');const nodes=names.map(n=>adapter.resolve(root,n));for(let i=1;i<nodes.length;i++)if(nodes[i].parent!==nodes[i-1])throw Error('Chain does not follow verified hierarchy');return nodes;}
 export function ikCommand(chain,target,options){let before;return {type:'ik',execute(){before??=chain.map(n=>n.quaternion.clone());const result=solveVerifiedCCD(chain,target,options);if(!Number.isFinite(result.residual))throw Error('IK failed');return result;},undo(){before?.forEach((q,i)=>chain[i].quaternion.copy(q));chain[0].updateWorldMatrix(true,true);}};}
