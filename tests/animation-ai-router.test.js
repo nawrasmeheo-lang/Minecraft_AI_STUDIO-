@@ -5,3 +5,20 @@ test('plans preserve boundaries and reject invalid steps',()=>{assert.deepEqual(
 test('chunks cover long timelines without gaps',()=>{assert.deepEqual(chunkFrames(1201),[{start:0,end:600},{start:600,end:1200},{start:1200,end:1201}]);assert.throws(()=>chunkFrames(0));assert.throws(()=>chunkFrames(20,601));});
 test('ledger separates key and model without leaking references',()=>{const l=createTokenLedger();assert.equal(l.record('key1','m',{totalTokenCount:100}),true);l.record('key2','m',{totalTokenCount:50});assert.equal(l.record('key1','m',{}),false);const a=l.snapshot();assert.equal(a[0].tokens,100);a[0].tokens=0;assert.equal(l.snapshot()[0].tokens,100);assert.equal(l.snapshot().length,2);});
 test('model routing rotates and deduplicates',()=>{assert.deepEqual(routeModels(['a','b','a','c'],1),['b','c','a']);assert.deepEqual(routeModels([],1),[]);});
+
+import {AIDirector,describeScene,validateMotion} from '../src/core/AIDirector.js';
+test('director rejects duplicate scene ids and empty tracks',()=>{
+ const node={userData:{modelId:'a'},name:'a',parent:null,position:{toArray:()=>[0,0,0]}};
+ assert.throws(()=>describeScene({traverse:fn=>[node,node].forEach(fn)}),/Duplicate/);
+ assert.throws(()=>validateMotion({fps:24,durationFrames:1,bones:[{id:'a',keys:[]}],camera:{keys:[]}},new Set(['a'])),/Empty/);
+});
+test('director refuses untrusted endpoint before loading secret',async()=>{
+ let loaded=false;
+ const d=new AIDirector({getKey:()=>{loaded=true;return 'secret';},endpoint:'https://example.com/v1beta/openai/chat/completions',model:'test'});
+ await assert.rejects(d.generate({},'walk'),/endpoint/);assert.equal(loaded,false);
+});
+test('director does not fetch if cancelled while loading key',async()=>{
+ const c=new AbortController();let fetched=false;
+ const d=new AIDirector({getKey:async()=>{c.abort();return 'secret';},endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'test',fetchImpl:()=>{fetched=true;}});
+ await assert.rejects(d.generate({traverse(){}},'walk',c.signal),{name:'AbortError'});assert.equal(fetched,false);
+});
