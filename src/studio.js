@@ -16,7 +16,7 @@ import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand,sceneInserti
 import {observeActor,solveCCD} from './core/CharacterControlTools.js';
 import {SceneToolExecutor,runGeminiTools,runGeminiToolFallback} from './core/SceneToolExecutor.js';
 import {inspectMotion} from './core/MotionVision.js';
-import {buildMotion,parseLocalMotionPlan} from './core/MotionCreator.js';
+import {buildMotion,parseLocalMotionPlan,createFollowCameraTrack} from './core/MotionCreator.js';
 import {generateLocalMotion,shouldUseLocalAnimation,localDirection} from './core/LocalDirector.js';
 import {createTokenLedger,routeModels} from './core/AnimationAIRouter.js';
 import {mountAssetWorkbench} from './core/AssetWorkbench.js';
@@ -171,6 +171,7 @@ manualPoseButton.onclick=async()=>{try{
  await commandBus.execute(replaceKeysCommand(object,keys));tracks();setFrame(frame);
  status('#ai-status','حُفظت الوضعية يدوياً عند الإطار '+frame+'؛ يمكنك التراجع عنها.');
  }catch(e){status('#ai-status',e.message||String(e));}};
+const followCameraButton=document.createElement('button');followCameraButton.type='button';followCameraButton.textContent='إنشاء كاميرا تتبع للحركة';followCameraButton.onclick=()=>{try{if(!motion?.plan?.length)throw Error('أنشئ حركة محلية أولاً');const track=motion.bones.find(t=>{let actor=null;root.traverse(o=>{if(o.uuid===t.id)actor=o;});return actor&&t.keys?.[0]?.position;});if(!track)throw Error('لا يوجد مسار انتقال للشخصية');motion.camera=createFollowCameraTrack(motion.plan,track.keys[0].position);setFrame(frame);status('#viewport-status','تم إنشاء كاميرا تتبع للمعاينة');}catch(e){status('#viewport-status',e.message);}};$('#generate').after(followCameraButton);
 const localButton=$('#local-ai-run');
 localButton.onclick=()=>{
  if(controller)return;
@@ -178,7 +179,7 @@ localButton.onclick=()=>{
  const output=$('#ai-status');
  try{
   const plan=parseLocalMotionPlan($('#direction').value);
-  if(!plan)throw Error('اكتب حركات مدعومة مثل: يمشي ثم يقفز');
+  if(!plan)throw Error('الوصف غير مدعوم محلياً؛ اكتب مثلاً: يمشي 3 بلوك ثم يقفز.');
   const candidate=buildMotion(rigIndex(root),plan,Number($('#fps').value)||24);
   const report=inspectMotion(candidate);
   if(!report.accepted)throw Error(report.diagnostics.map(d=>d.message).join('، '));
