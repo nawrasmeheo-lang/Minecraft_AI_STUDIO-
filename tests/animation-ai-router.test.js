@@ -164,3 +164,12 @@ test('offline locomotion requires complete unique rig controls',()=>{const rig=[
 test('gait samples have opposing limbs and rest boundaries',async()=>{const {semanticMotion}=await import('../src/core/CharacterMotion.js');for(const action of ['walk','run']){const t=semanticMotion(action,0,96,24);const a=t.find(x=>x.role==='leftArm').keys,b=t.find(x=>x.role==='rightArm').keys;assert.equal(a[0].rotation[0],0);assert.equal(a.at(-1).rotation[0],0);assert.ok(a.some(k=>Math.abs(k.rotation[0])>1));assert.ok(a.every((k,i)=>Math.abs(k.rotation[0]+b[i].rotation[0])<1e-9));}});
 
 test('reference gait poses expose contact down passing up and alternate continuously',async()=>{const {BIPED_GAIT_POSES,sampleBipedGait,semanticMotion}=await import('../src/core/CharacterMotion.js');assert.deepEqual(BIPED_GAIT_POSES.map(p=>p.name),['contact','down','passing','up','contact']);assert.ok(sampleBipedGait(.125).hipY<0);assert.ok(sampleBipedGait(.375).hipY>0);assert.equal(sampleBipedGait(0).leg,-sampleBipedGait(.5).leg);for(const p of [.5,1]){const a=sampleBipedGait(p-1e-6),b=sampleBipedGait(p+1e-6);assert.ok(Math.abs(a.leg-b.leg)<.001);assert.ok(Math.abs(a.arm-b.arm)<.001);}const t=semanticMotion('walk',0,96,24);assert.ok(t.find(x=>x.role==='leftArm').keys.some(k=>Math.abs(k.rotation[2])>0));assert.ok(t.every(x=>x.keys.every(k=>k.rotation.every(Number.isFinite))));});
+
+test('motion arcs and recovery preserve endpoints',async()=>{
+ const {resampleArc,inertialRecovery,measureFootSlip}=await import('../src/core/MotionTiming.js');
+ const keys=[{frame:0,position:[0,0,0],rotation:[0,0,0]},{frame:4,position:[4,0,0],rotation:[0,90,0]}];
+ const arc=resampleArc(keys,0,4,1);assert.equal(arc.length,5);assert.equal(arc[2].position[1],1);assert.deepEqual(arc[4].position,[4,0,0]);
+ const recovery=inertialRecovery(keys,0,4);assert.deepEqual(recovery.at(-1).rotation,[0,0,0]);
+ assert.equal(measureFootSlip([{contact:true,position:[0,0,0]},{contact:true,position:[.1,0,0]}]),.1);
+ assert.throws(()=>measureFootSlip([{contact:true,position:[NaN,0,0]}]));
+});
