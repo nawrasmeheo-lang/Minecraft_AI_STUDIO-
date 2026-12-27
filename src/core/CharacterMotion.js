@@ -6,11 +6,12 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
  if(action==='idle')return roles.map(role=>({role,keys:[key(start,[0,0,0]),key(end,[0,0,0])]}));
  if(action==='jump'){const middle=start+Math.floor((end-start)/2);for(const r of roles){put(r,start,0);if(middle>start&&middle<end)put(r,middle,r.includes('Arm')?35:-25);put(r,end,0);}return [...tracks].map(([role,keys])=>({role,keys}));}
  const duration=end-start,frequency=action==='run'?8:4;
- const intervals=Math.min(duration,4096,Math.max(1,Math.ceil(duration*frequency/fps)));
+ const cycles=Math.max(1,Math.min(Math.floor(duration/4)||1,Math.round(duration*frequency/(4*fps))));
+ const intervals=Math.min(duration,4096,Math.max(1,cycles*4));
  for(let n=0;n<=intervals;n++){
   const offset=Math.round(duration*(n/intervals)),f=start+offset;
-  const phase=(offset/fps)*frequency*(Math.PI/2);
-  const envelope=(n===0||n===intervals?0:Math.sin(Math.PI*n/intervals));
+  const phase=2*Math.PI*cycles*n/intervals;
+  const edge=Math.min(1,n/2,(intervals-n)/2);const envelope=edge*edge*(3-2*edge);
   const amp=(action==='run'?42:25)*Math.sin(phase)*envelope;
   roles.forEach((r,i)=>{
    if(action==='wave'){if(r==='rightArm')put(r,f,0,0,(45+15*Math.sin(phase))*envelope);}
