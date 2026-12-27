@@ -8,7 +8,7 @@ export function parseLocalMotionPlan(text){
  if(typeof text!=='string'||!text.trim()||text.length>1024)return null;
  const parts=normalize(text).split(/\s+(?:ثم|then|وبعدها|بعدها|and then)\s+|\s*[,،]\s*/u).filter(Boolean),steps=[];
  for(const part of parts){const tokens=part.split(/\s+/),hits=tokens.map((t,i)=>({action:aliases[t],i})).filter(x=>x.action);if(!hits.length)return null;
- for(let j=0;j<hits.length;j++){const {action,i}=hits[j],segment=tokens.slice(i,hits[j+1]?.i??tokens.length).join(' '),seconds=Number(segment.match(/(\d+(?:\.\d+)?)\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u)?.[1]??(action==='jump'?1:2));if(!(seconds>0&&seconds<=10))return null;
+ for(let j=0;j<hits.length;j++){const {action,i}=hits[j],segment=tokens.slice(i,hits[j+1]?.i??tokens.length).join(' '),seconds=Number(segment.match(/(\d+(?:\.\d+)?)\s*(?:ثانيه|ثواني|ثوان|seconds?|sec)/u)?.[1]??2);if(!(seconds>0&&seconds<=10))return null;
  const distanceMatch=segment.match(/(\d+(?:\.\d+)?)\s*(?:بلوك|blocks?|متر)/u);const distance=distanceMatch?Number(distanceMatch[1]):undefined;if(distance!==undefined&&(!Number.isFinite(distance)||distance<0||distance>40))return null;
  const turn=action==='turn'?(/يسار|left/u.test(segment)?90:/يمين|right/u.test(segment)?-90:180):undefined;
  const allowed=new Set(['يمين','يسار','left','right','بلوك','blocks','block','متر','meters','meter','seconds','second','sec','ثانيه','ثواني','ثوان']);for(const token of tokens.slice(i+1,hits[j+1]?.i??tokens.length)){if(/^\d+(?:\.\d+)?$/u.test(token)||allowed.has(token))continue;return null;}
