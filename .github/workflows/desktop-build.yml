@@ -78,7 +78,8 @@ jobs:
             $bmp.Save($ms,[System.Drawing.Imaging.ImageFormat]::Png)
             $bytes=$ms.ToArray()
             if($bytes.Length -lt 100){throw "Invalid PNG $size"}
-            if($size -in @(32,128,256)){$bmp.Save((Join-Path $dir "$size.png"),[System.Drawing.Imaging.ImageFormat]::Png)}
+            if($size -eq 32){$bmp.Save((Join-Path $dir '32x32.png'),[System.Drawing.Imaging.ImageFormat]::Png)}
+            if($size -eq 128){$bmp.Save((Join-Path $dir '128x128.png'),[System.Drawing.Imaging.ImageFormat]::Png)}
             if($size -eq 256){$bmp.Save((Join-Path $dir 'icon.png'),[System.Drawing.Imaging.ImageFormat]::Png);$bmp.Save((Join-Path $dir '128x128@2x.png'),[System.Drawing.Imaging.ImageFormat]::Png)}
             $images += ,$bytes
             $ms.Dispose();$bmp.Dispose()
