@@ -115,3 +115,16 @@ test('Gemini fallback never repeats potentially mutated scene',async()=>{
  await assert.rejects(runGeminiToolFallback({keys:['k1','k2'],models:['m'],endpoint:'https://example.test',prompt:'x',executor:{execute(){}},fetchImpl:async()=>{requests++;return requests===1?{ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:[{functionCall:{name:'get_timeline_state',args:{}}}]}}]})}:{ok:false,status:503};}}),/503/);
  assert.equal(requests,2);
 });
+
+test('Gemini tool runner rejects malformed and truncated responses',async()=>{
+ const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');
+ const base={endpoint:'https://example.test',key:'test',model:'test',prompt:'x',executor:{execute(){throw Error('must not execute');}}};
+ for(const payload of [null,{candidates:[]},{candidates:[{finishReason:'MAX_TOKENS',content:{parts:[{text:'partial'}]}}]}]){
+  await assert.rejects(runGeminiTools({...base,fetchImpl:async()=>({ok:true,json:async()=>payload})}),/Invalid Gemini tool response|incomplete/);
+ }
+});
+test('Gemini tool runner releases rejected HTTP response body',async()=>{
+ const {runGeminiTools}=await import('../src/core/SceneToolExecutor.js');let released=0;
+ await assert.rejects(runGeminiTools({endpoint:'https://example.test',key:'test',model:'test',prompt:'x',executor:{},fetchImpl:async()=>({ok:false,status:429,body:{async cancel(){released++;}}})}),/429/);
+ assert.equal(released,1);
+});
