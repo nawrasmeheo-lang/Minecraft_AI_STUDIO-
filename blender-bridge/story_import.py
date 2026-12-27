@@ -2,8 +2,8 @@
 import bpy, json, zipfile, os, sys, tempfile, shutil, math
 
 def apply_face(actor, rig, mapping, imported):
-    """Animate only explicitly mapped existing controls. Never create or alter rig data."""
-    from mathutils import Vector
+    """Apply explicitly mapped face controls; return semantics successfully keyed."""
+    resolved = set()
     for track in actor.get('face', []):
         frame = track['frame']
         for semantic, value in track['controls'].items():
@@ -26,6 +26,7 @@ def apply_face(actor, rig, mapping, imported):
                     if channel:
                         channel.value = max(channel.slider_min, min(channel.slider_max, v))
                         channel.keyframe_insert(data_path='value', frame=frame)
+                        resolved.add(semantic)
                     else:
                         print('FACE unresolved shape key:', target.get('key'))
                 elif kind == 'bone_property' and obj.type == 'ARMATURE':
@@ -34,6 +35,7 @@ def apply_face(actor, rig, mapping, imported):
                     if bone and prop in bone:
                         bone[prop] = v
                         bone.keyframe_insert(data_path='["' + bpy.utils.escape_identifier(prop) + '"]', frame=frame)
+                        resolved.add(semantic)
                     else:
                         print('FACE unresolved bone property:', target.get('bone'), prop)
                 elif kind == 'object_property':
@@ -41,10 +43,65 @@ def apply_face(actor, rig, mapping, imported):
                     if prop in obj:
                         obj[prop] = v
                         obj.keyframe_insert(data_path='["' + bpy.utils.escape_identifier(prop) + '"]', frame=frame)
+                        resolved.add(semantic)
                     else:
                         print('FACE unresolved object property:', prop)
                 else:
                     print('FACE unsupported target:', kind)
+
+    return resolved
+
+
+def apply_lecx_native_face(actor, imported, already_mapped=None):
+    """Use the bundled Lecx add-on's non-destructive MC_* keys plus existing ARKit keys.
+    This only keys shape-key values; it never edits armature drivers or bone transforms.
+    """
+    already_mapped = already_mapped or set()
+    addon = sys.modules.get('minecraft_studio_bundled_lecx')
+    meshes = [obj for obj in imported if obj.type == 'MESH' and obj.data]
+    if addon:
+        for obj in meshes:
+            name = obj.name.lower()
+            try:
+                if 'mouth' in name and hasattr(addon, '_ensure_mouth_shape_keys'):
+                    addon._ensure_mouth_shape_keys(obj)
+                elif 'eye' in name and hasattr(addon, '_ensure_blink_shape_key'):
+                    addon._ensure_blink_shape_key(obj)
+                elif 'brow' in name and hasattr(addon, '_ensure_brow_shape_key'):
+                    addon._ensure_brow_shape_key(obj)
+            except Exception as exc:
+                print('LECX face key setup skipped:', obj.name, str(exc))
+    aliases = {
+        'mouthOpen': ('MC_JawOpen', 'jawOpen', 'mouthOpen', 'mouth_open'),
+        'mouthRound': ('mouthFunnel', 'mouthPucker', 'mouthRound'),
+        'mouthWide': ('mouthStretchLeft', 'mouthStretchRight', 'mouthWide'),
+        'mouthPress': ('mouthPressLeft', 'mouthPressRight', 'mouthClose', 'mouthPress'),
+        'smile': ('MC_Smile', 'mouthSmileLeft', 'mouthSmileRight', 'smile'),
+        'blink': ('MC_Blink', 'eyeBlinkLeft', 'eyeBlinkRight', 'blink'),
+        'browRaise': ('MC_BrowUp', 'browInnerUp', 'browRaise'),
+    }
+    keyed = set()
+    for track in actor.get('face', []):
+        frame = track['frame']
+        for semantic, value in track.get('controls', {}).items():
+            if semantic in already_mapped:
+                continue
+            candidates = aliases.get(semantic, ())
+            for obj in meshes:
+                keys = getattr(getattr(obj.data, 'shape_keys', None), 'key_blocks', None)
+                if not keys:
+                    continue
+                for key_name in candidates:
+                    channel = keys.get(key_name)
+                    if channel is None:
+                        continue
+                    channel.value = max(channel.slider_min, min(channel.slider_max, float(value)))
+                    channel.keyframe_insert(data_path='value', frame=frame)
+                    keyed.add(semantic)
+    for semantic in {k for track in actor.get('face', []) for k in track.get('controls', {})} - keyed - already_mapped:
+        print('LECX face control unavailable:', actor.get('id'), semantic,
+              '(add a verified shape key or explicit face mapping)')
+    return keyed
 
 def apply_part_animation(actor, imported):
     # GLTFExporter preserves Three.js userData as glTF extras.
@@ -440,7 +497,8 @@ def main():
                         raise ValueError('Lecx skin operator property must be configured')
                     apply_lecx_operator(pose_rig,skin_cfg['operator'],skin_cfg.get('bone'),{prop:skin_path})
                 actors[actor['id']]=rig
-                apply_face(actor,pose_rig,rig_config[actor['id']].get('face',face_map.get(actor['id'],{})),imported)
+                resolved_face=apply_face(actor,pose_rig,rig_config[actor['id']].get('face',face_map.get(actor['id'],{})),imported)
+                apply_lecx_native_face(actor,imported,resolved_face)
                 apply_lecx_library_poses(actor,pose_rig,rig_config[actor['id']])
                 # Explicit original poses take precedence over procedural bone tracks.
                 if not rig_config[actor['id']].get('pose_cues'):

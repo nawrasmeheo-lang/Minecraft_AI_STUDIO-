@@ -44,7 +44,7 @@ const projectStore=new ProjectStore();projectStore.changed=()=>{projectStore.rev
 function applyFacePreview(actorId,keys,at){
  if(!keys?.length)return;let a=keys[0],b=keys[keys.length-1];for(let i=1;i<keys.length;i++)if(keys[i].frame>=at){a=keys[i-1];b=keys[i];break;}
  const t=Math.max(0,Math.min(1,(at-a.frame)/(b.frame-a.frame||1)));
- const aliases={blink:['blink'],smile:['smile'],mouthOpen:['mouthopen','mouth_open','jawopen','jaw_open'],browRaise:['browraise','brow_raise']};
+ const aliases={blink:['blink','eyeblinkleft','eyeblinkright'],smile:['smile','mouthsmileleft','mouthsmileright'],mouthOpen:['mouthopen','mouth_open','jawopen','jaw_open','mc_jawopen'],browRaise:['browraise','brow_raise','browinnerup','mc_browup'],mouthRound:['mouthround','mouthfunnel','mouthpucker'],mouthWide:['mouthwide','mouthstretchleft','mouthstretchright'],mouthPress:['mouthpress','mouthpressleft','mouthpressright','mouthclose']};
  const actor=storyPreview.find(o=>o.userData.modelId===actorId);if(!actor)return;
  actor.traverse(o=>{if(!o.morphTargetDictionary||!o.morphTargetInfluences)return;for(const [semantic,names] of Object.entries(aliases)){const value=(a.controls[semantic]??0)+((b.controls[semantic]??0)-(a.controls[semantic]??0))*t;for(const [name,index] of Object.entries(o.morphTargetDictionary))if(names.includes(name.toLowerCase()))o.morphTargetInfluences[index]=value;}});
 }
