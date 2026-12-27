@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createGateway} from '../src/core/ToolGateway.js';
-import {SceneToolExecutor} from '../src/core/SceneToolExecutor.js';
+import {SceneToolExecutor,runGeminiTools} from '../src/core/SceneToolExecutor.js';
 import {characterTools,solveCCD} from '../src/core/CharacterControlTools.js';
 import {createWorldCameraTools} from '../src/core/WorldCameraTools.js';
 import {parseMinuteRequest,compileOfflineMinute,compileArabicStory} from '../src/core/OfflineMinutePlanner.js';
@@ -75,4 +75,16 @@ test('offline minute rejects duplicate actor identifiers',()=>{
 
 test('Arabic story rejects duplicate actor identifiers instead of overwriting tracks',()=>{
  assert.throws(()=>compileArabicStory('البطل يمشي.',[{id:'hero',name:'البطل',position:[0,0,0]},{id:'hero',name:'الصديق',position:[1,0,0]}]),/مكررة/);
+});
+
+test('Gemini tool runner never sends API keys to arbitrary HTTPS hosts',async()=>{
+ let requests=0;
+ await assert.rejects(runGeminiTools({endpoint:'https://attacker.example/v1beta/models/x:generateContent',key:'secret',model:'x',prompt:'hello',executor:{execute(){}},fetchImpl:async()=>{requests++;}}),/Trusted Gemini endpoint/);
+ assert.equal(requests,0);
+});
+
+test('Gemini tool runner rejects invalid token budgets before network access',async()=>{
+ let requests=0;
+ await assert.rejects(runGeminiTools({endpoint:'https://generativelanguage.googleapis.com/v1beta/models/x:generateContent',key:'secret',model:'x',prompt:'hello',maxTokens:0,executor:{execute(){}},fetchImpl:async()=>{requests++;}}),/Invalid Gemini tool request/);
+ assert.equal(requests,0);
 });
