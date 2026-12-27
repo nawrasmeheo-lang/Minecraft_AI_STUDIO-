@@ -57,7 +57,7 @@ test('network failures retry once per distinct model; cancellation never retries
 });
 test('truncated animation output is rejected',async()=>{
  const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'a',fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify({choices:[{finish_reason:'length',message:{content:'{}'}}]})})});
- await assert.rejects(d.generate({traverse(){}},'animate'),/truncated/);
+ await assert.rejects(d.generate({traverse(){}},'animate'),/incomplete: length/);
 });
 
 test('AI pose interpolation uses shortest rotation and preserves exact endpoints',async()=>{
@@ -73,4 +73,13 @@ test('failed Gemini response body is released before fallback',async()=>{
  let calls=0,released=0;
  const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b'],fetchImpl:async()=>{calls++;if(calls===1)return {ok:false,status:429,body:{cancel:async()=>{released++;}}};assert.equal(released,1);return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify({fps:24,durationFrames:1,bones:[],camera:{keys:[]}})}}]})};}});
  await d.generate({traverse(){}},'animate');assert.equal(calls,2);
+});
+
+test('Gemini rejects incomplete reasons, malformed envelopes and blank credentials',async()=>{
+ const make=(key,payload)=>new AIDirector({getKey:async()=>key,endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'a',fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify(payload)})});
+ const root={traverse(){}};
+ await assert.rejects(make('  ',{}).generate(root,'walk'),/API key/);
+ await assert.rejects(make('key',null).generate(root,'walk'),/envelope/);
+ await assert.rejects(make('key',{choices:[{finish_reason:'content_filter',message:{content:'{}'}}]}).generate(root,'walk'),/incomplete: content_filter/);
+ await assert.rejects(make('key',{choices:[{finish_reason:'stop',message:{content:''}}]}).generate(root,'walk'),/empty/);
 });
