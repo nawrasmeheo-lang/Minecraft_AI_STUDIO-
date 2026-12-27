@@ -61,10 +61,11 @@ export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...opt
  const uniqueModels=[...new Set(models.filter(m=>typeof m==='string'&&m.trim()))];
  if(!uniqueKeys.length||!uniqueModels.length)throw Error('Gemini key and model required');
  let lastError;
- for(const key of uniqueKeys){for(const model of uniqueModels){
-  let calls=0;onAttempt({model});
+ for(let keyIndex=0;keyIndex<uniqueKeys.length;keyIndex++){const key=uniqueKeys[keyIndex];for(const model of uniqueModels){
+  let calls=0;onAttempt({model,keyLabel:'key-'+(keyIndex+1)});
   const executor={async execute(...args){calls++;return options.executor.execute(...args);}};
-  try{return await runGeminiTools({...options,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
+  const reportUsage=usage=>options.onUsage?.({...usage,keyLabel:'key-'+(keyIndex+1),model});
+  try{return await runGeminiTools({...options,onUsage:reportUsage,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
   catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\b/.test(error.message))throw error;}
  }}
  throw lastError||Error('Gemini unavailable');
