@@ -162,3 +162,8 @@ html,body{background:#101116;color:var(--text)}
 .panel-resize{position:absolute;z-index:12;touch-action:none}.scene-panel,.inspector-panel,.timeline{position:relative}.panel-resize-right{right:0;top:0;bottom:0;width:5px;cursor:col-resize}.panel-resize-left{left:0;top:0;bottom:0;width:5px;cursor:col-resize}.panel-resize-top{top:0;left:0;right:0;height:5px;cursor:row-resize}.panel-resize:hover{background:#5279aa88}
 #timeline-tracks .key{touch-action:none;cursor:grab}#timeline-tracks .key:active{cursor:grabbing}
 @media(max-width:800px){.panel-resize{display:none}}
+
+#timeline-tracks .key.selected{background:#fff;border:1px solid #f7c75b;box-shadow:0 0 0 2px #5279aa}
+.timeline-edit-tools,.panel-layout-tools{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.timeline-edit-tools button,.panel-layout-tools button{font-size:11px;padding:3px 6px}
+.panel-resize-bottom{bottom:0;left:0;right:0;height:5px;cursor:row-resize}
+@media(min-width:801px){.studio[data-swap-sides=true] .scene-panel{grid-column:3}.studio[data-swap-sides=true] .inspector-panel{grid-column:1}.studio[data-timeline-top=true] .editor-main .timeline{grid-row:1}.studio[data-timeline-top=true] .editor-main .viewport{grid-row:2}}
