@@ -5,6 +5,7 @@ on:
     paths:
       - 'src-tauri/**'
       - 'src/**'
+      - 'tests/**'
       - 'index.html'
       - 'vite.config.js'
       - 'package.json'
