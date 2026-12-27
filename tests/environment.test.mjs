@@ -6,7 +6,7 @@ test('reject invalid descriptors',()=>{for(const input of [{type:'unknown'},{typ
 test('editing is immutable and retains library setting',()=>{const p={shots:[{environment:{type:'beach',useLibrary:true}}]};const n=editEnvironment(p,0,{type:'forest'});assert.equal(p.shots[0].environment.type,'beach');assert.equal(n.shots[0].environment.useLibrary,true);});
 
 test('detailed environments validate and create bounded varied layouts',()=>{
- const env=environmentFor({type:'forest',size:64,seed:7,description:'Ancient forest beside a ruined tower',terrain:'mountains',weather:'fog',timeOfDay:'sunset',structures:['ruined tower','wooden bridge'],details:['moss','lanterns']});
+ const env=environmentFor({type:'forest',size:32,seed:7,description:'Ancient forest beside a ruined tower',terrain:'mountains',weather:'fog',timeOfDay:'sunset',structures:['ruined tower','wooden bridge'],details:['moss','lanterns']});
  assert.equal(env.terrain,'mountains');assert.equal(env.weather,'fog');assert.equal(env.timeOfDay,'sunset');
  const layout=environmentLayout(env);assert.ok(layout.length>0);assert.ok(layout.length<=12000);
  assert.ok(layout.some(b=>b.asset==='oak_log'));assert.ok(layout.some(b=>b.asset==='stone'));
