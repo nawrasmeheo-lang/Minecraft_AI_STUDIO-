@@ -9,7 +9,7 @@ test('detailed environments validate and create bounded varied layouts',()=>{
  const env=environmentFor({type:'forest',size:32,seed:7,description:'Ancient forest beside a ruined tower',terrain:'mountains',weather:'fog',timeOfDay:'sunset',structures:['ruined tower','wooden bridge'],details:['moss','lanterns']});
  assert.equal(env.terrain,'mountains');assert.equal(env.weather,'fog');assert.equal(env.timeOfDay,'sunset');
  const layout=environmentLayout(env);assert.ok(layout.length>0);assert.ok(layout.length<=12000);
- assert.ok(layout.some(b=>b.asset==='oak_log'));assert.ok(layout.some(b=>b.asset==='stone'));
+ assert.ok(layout.some(b=>b.asset==='oak_log'));assert.ok(layout.some(b=>b.asset==='stone'));assert.ok(layout.some(b=>b.asset==='moss_block'));assert.ok(layout.some(b=>b.asset==='glowstone'));
 });
 test('reject invalid descriptive environment fields',()=>{
  assert.throws(()=>environmentFor({type:'forest',weather:'hurricane'}));
