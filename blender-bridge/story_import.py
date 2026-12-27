@@ -230,11 +230,29 @@ def create_environment(scene, parent, spec):
             for point in fc.keyframe_points: point.interpolation='CONSTANT'
     return root
 
+def load_bundled_lecx(archive):
+    import types
+    name = 'minecraft_studio_bundled_lecx'
+    if hasattr(bpy.types.Scene, 'lm_target_rig'):
+        return
+    module = types.ModuleType(name)
+    module.__file__ = 'lecx_addon.py'
+    sys.modules[name] = module
+    try:
+        source = archive.read('blender_addons/lecx_addon.py')
+        exec(compile(source, module.__file__, 'exec'), module.__dict__)
+        module.register()
+    except Exception:
+        sys.modules.pop(name, None)
+        raise
+
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     if not args: raise ValueError('Pass bundle ZIP after --')
     archive=os.path.abspath(args[0])
     with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory() as tmp:
+        if 'blender_addons/lecx_addon.py' in z.namelist():
+            load_bundled_lecx(z)
         names=set(z.namelist())
         for name in names:
             if name.startswith('/') or '..' in name.split('/') or '\\' in name: raise ValueError('Unsafe path')
