@@ -49,3 +49,13 @@ test('animation director does not retry authorization or invalid output',async()
  await assert.rejects(make(async()=>{calls++;return {ok:false,status:401};}).generate({traverse(){}},'animate'),/401/);assert.equal(calls,1);
  calls=0;await assert.rejects(make(async()=>{calls++;return {ok:true,text:async()=>'{bad'};}).generate({traverse(){}},'animate'));assert.equal(calls,1);
 });
+
+test('network failures retry once per distinct model; cancellation never retries',async()=>{
+ const make=fetchImpl=>new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',models:['a','b','b'],fetchImpl});
+ let calls=0;await assert.rejects(make(async()=>{calls++;throw new TypeError('network');}).generate({traverse(){}},'animate'),/network/);assert.equal(calls,2);
+ calls=0;const controller=new AbortController();await assert.rejects(make(async()=>{calls++;controller.abort();return {ok:false,status:503};}).generate({traverse(){}},'animate',controller.signal),{name:'AbortError'});assert.equal(calls,1);
+});
+test('truncated animation output is rejected',async()=>{
+ const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'a',fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify({choices:[{finish_reason:'length',message:{content:'{}'}}]})})});
+ await assert.rejects(d.generate({traverse(){}},'animate'),/truncated/);
+});
