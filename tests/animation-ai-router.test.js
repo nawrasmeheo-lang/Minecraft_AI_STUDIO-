@@ -59,3 +59,12 @@ test('truncated animation output is rejected',async()=>{
  const d=new AIDirector({getKey:async()=> 'key',endpoint:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'a',fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify({choices:[{finish_reason:'length',message:{content:'{}'}}]})})});
  await assert.rejects(d.generate({traverse(){}},'animate'),/truncated/);
 });
+
+test('AI pose interpolation uses shortest rotation and preserves exact endpoints',async()=>{
+ const {applyPose}=await import('../src/core/AIDirector.js');
+ const target={position:{fromArray(){return {lerp(){}}}},rotation:{set(...args){this.values=args;}}};
+ const track={keys:[{frame:0,position:[0,0,0],rotation:[0,179,0]},{frame:10,position:[0,0,0],rotation:[0,-179,0]}]};
+ applyPose(target,track,5);assert.ok(Math.abs(Math.abs(target.rotation.values[1])-Math.PI)<1e-10);
+ applyPose(target,track,0);assert.ok(Math.abs(target.rotation.values[1]-179*Math.PI/180)<1e-10);
+ applyPose(target,track,10);assert.ok(Math.abs(target.rotation.values[1]+179*Math.PI/180)<1e-10);
+});
