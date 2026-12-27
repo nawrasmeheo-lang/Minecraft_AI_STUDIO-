@@ -150,3 +150,9 @@ html,body{background:#101116;color:var(--text)}
 #scene-tree .outliner-select[aria-pressed=true]{background:#293d58;outline:1px solid #5279aa}
 #scene-tree .outliner-visibility{flex:0 0 24px;color:#9ca6b6}
 #inspector section{padding:0}.inspector-heading{border-bottom:1px solid var(--line)}
+
+
+/* Timeline keys use a common absolute time axis. */
+#timeline-tracks .keys{position:relative;min-width:0;overflow:visible;cursor:crosshair}
+#timeline-tracks .key{position:absolute;top:5px;left:0;width:8px;height:8px;margin:0;background:#78a6dc;transform:translateX(-50%) rotate(45deg);cursor:pointer}
+#timeline-tracks .key:hover,#timeline-tracks .key:focus-visible{background:#fff;outline:1px solid #78a6dc}
