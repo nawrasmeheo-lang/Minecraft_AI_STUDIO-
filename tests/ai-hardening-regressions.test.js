@@ -20,7 +20,7 @@ test('gateway requires declared mandatory arguments and respects project frame l
 
 test('camera keyframes cannot exceed the studio timeline',async()=>{
  const root=new THREE.Group(),objects=new Map(),registry={objects,register:(id,o)=>objects.set(id,o)};
- const bus={execute:async command=>{await command.execute();}};
+ const bus={execute:async command=>await command.execute()};
  const tools=createWorldCameraTools({root,registry,bus});
  const {id}=await tools.create_camera({position:[0,2,5]});
  await assert.rejects(tools.move_camera({id,position:[1,2,3],frame:36001}),/Invalid frame/);
