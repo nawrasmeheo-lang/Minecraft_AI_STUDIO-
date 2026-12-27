@@ -267,3 +267,15 @@ test('motion resource limits reject malformed and excessive inputs',async()=>{
 });
 
 test('dedicated local AI creates compound motion without network',async()=>{const {createLocalAI}=await import('../src/core/MotionCreator.js');const rig=['leftArm','rightArm','leftLeg','rightLeg'].map((name,i)=>({id:String(i),name,position:[0,0,0],rotation:[0,0,0]}));const result=createLocalAI(rig,'يمشي ثم يقفز',24);assert.equal(result.provider,'local');assert.equal(result.network,false);assert.equal(result.motion.plan.length,2);assert.equal(result.quality.accepted,true);assert.throws(()=>createLocalAI(rig,'يطير بسرعة'),/Unsupported/);});
+
+test('studio rig snapshots include rest rotation required by local AI',async()=>{
+ const THREE=await import('three');
+ const {rigIndex}=await import('../src/core/AssetLibrary.js');
+ const {buildMotion}=await import('../src/core/MotionCreator.js');
+ const root=new THREE.Group(),bone=new THREE.Object3D();
+ bone.userData.modelId='body';bone.name='body';bone.position.set(1,2,3);bone.rotation.set(Math.PI/2,0,0);root.add(bone);
+ const rig=rigIndex(root);
+ assert.deepEqual(rig[0].position,[1,2,3]);assert.ok(Math.abs(rig[0].rotation[0]-90)<1e-9);
+ const motion=buildMotion(rig,[{action:'idle',seconds:1}],24);
+ assert.ok(motion.bones.length);
+});
