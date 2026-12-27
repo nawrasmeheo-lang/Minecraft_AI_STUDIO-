@@ -8,6 +8,10 @@ export function sampleTrack(keys,frame){
 }
 export function blendPose(a,b,t,arc=0){const u=ease(t);if(!Number.isFinite(arc))throw Error('Invalid arc');return {position:a.position.map((v,i)=>v+(b.position[i]-v)*u+(i===1?4*arc*u*(1-u):0)),rotation:a.rotation.map((v,i)=>v+(((b.rotation[i]-v+180)%360+360)%360-180)*u)};}
 
+export function measureFootSlip(samples){
+ if(!Array.isArray(samples)||samples.some(s=>!s||typeof s.contact!=='boolean'||!Array.isArray(s.position)||s.position.length!==3||!s.position.every(Number.isFinite)))throw Error('Invalid foot samples');
+ let max=0,anchor=null;for(const s of samples){if(!s.contact){anchor=null;continue;}if(!anchor)anchor=s.position;max=Math.max(max,Math.hypot(...s.position.map((v,i)=>v-anchor[i])));}return max;
+}
 export function resampleArc(keys,start,end,arc=0){
  if(!Number.isInteger(start)||!Number.isInteger(end)||end<=start)throw Error('Invalid arc interval');
  const a=sampleTrack(keys,start),b=sampleTrack(keys,end),out=[];
