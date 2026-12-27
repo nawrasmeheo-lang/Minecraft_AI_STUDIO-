@@ -14,3 +14,14 @@ export function bindKeyDrag(mark,frame,duration,commit){
  mark.addEventListener('pointerup',async e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(d.moved){e.preventDefault();try{await commit(frame,d.target);}catch(error){mark.style.left=(frame/Math.max(1,duration)*100)+'%';mark.title='Frame '+frame;mark.dispatchEvent(new CustomEvent('timelineerror',{bubbles:true,detail:error.message}));}}});
  mark.addEventListener('pointercancel',()=>{if(drag){mark.style.left=(frame/Math.max(1,duration)*100)+'%';drag=null;}});
 }
+
+export function editDirectKeys(keys,frames,{offset=0,copy=false}={}){
+ const chosen=new Set(frames);if(!Number.isInteger(offset))throw Error('الإزاحة غير صالحة');
+ if(!chosen.size||[...chosen].some(f=>!keys.some(k=>k.frame===f)))throw Error('المفاتيح غير موجودة');
+ const selected=keys.filter(k=>chosen.has(k.frame));
+ const occupied=new Set(keys.filter(k=>copy||!chosen.has(k.frame)).map(k=>k.frame));
+ const moved=selected.map(k=>{const frame=k.frame+offset;if(frame<0||frame>36000||occupied.has(frame))throw Error('إطار هدف غير صالح أو مشغول');return {...structuredClone(k),frame};});
+ return [...keys.filter(k=>copy||!chosen.has(k.frame)).map(k=>structuredClone(k)),...moved].sort((a,b)=>a.frame-b.frame);
+}
+export function replaceKeysCommand(object,after){const before=structuredClone(object.userData.aiKeys||[]);return {type:'timeline:edit-keys',execute(){object.userData.aiKeys=structuredClone(after);},undo(){object.userData.aiKeys=structuredClone(before);}};}
+export function pasteDirectKeys(keys,clipboard,target){if(!clipboard.length||!Number.isInteger(target))throw Error('لا توجد مفاتيح للّصق');const start=Math.min(...clipboard.map(k=>k.frame));const occupied=new Set(keys.map(k=>k.frame));const added=clipboard.map(k=>{const frame=target+k.frame-start;if(frame<0||frame>36000||occupied.has(frame))throw Error('إطار هدف غير صالح أو مشغول');return {...structuredClone(k),frame};});return [...structuredClone(keys),...added].sort((a,b)=>a.frame-b.frame);}
