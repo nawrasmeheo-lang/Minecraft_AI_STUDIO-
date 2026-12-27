@@ -1,11 +1,50 @@
+// Text-timed viseme approximation. Audio/phoneme timestamps can replace these keys later.
+const clamp=n=>Math.max(0,Math.min(1,n));
+function visemeFor(character){
+ const c=character.toLocaleLowerCase();
+ if(/[بمپbpm]/u.test(c))return {mouthOpen:0.02,mouthPress:0.9};
+ if(/[وؤُuow]/u.test(c))return {mouthOpen:0.32,mouthRound:0.9};
+ if(/[ييئِiey]/u.test(c))return {mouthOpen:0.28,mouthWide:0.85};
+ if(/[ااأإآعحخهَae]/u.test(c))return {mouthOpen:0.82,mouthWide:0.12};
+ if(/[قكغخ]/u.test(c))return {mouthOpen:0.48};
+ return {mouthOpen:0.2};
+}
 export function dialogueTracks(plan){
  const tracks=[];let offset=0;
- for(const shot of plan.shots){const frames=Math.max(1,Math.round(shot.seconds*plan.fps));const ids=new Set(shot.actors.map(a=>a.id));
- for(const line of shot.dialogue||[]){if(!line||!ids.has(line.actor)||typeof line.text!=='string'||!line.text.trim()||line.text.length>500||!Number.isFinite(line.start)||!Number.isFinite(line.end)||line.start<0||line.end>shot.seconds||line.start>=line.end)throw Error('Invalid dialogue');
- const words=line.text.trim().split(/\s+/);const start=offset+Math.floor(line.start*plan.fps),end=Math.min(offset+frames,offset+Math.ceil(line.end*plan.fps));const keys=[];
- const vowels=/[aeiouyаеёиоуыэюяاأإآوي]/i;
- for(let i=0;i<words.length;i++){const a=start+Math.floor((end-start)*i/words.length),b=start+Math.floor((end-start)*(i+1)/words.length);for(let f=a;f<b;f+=3){keys.push({frame:f,value:vowels.test(words[i][Math.floor((f-a)/3)%words[i].length])?.75:.4});}keys.push({frame:Math.max(a,b-1),value:0});}
- keys.push({frame:start,value:0},{frame:end,value:0});const unique=[...new Map(keys.map(k=>[k.frame,k])).values()].sort((a,b)=>a.frame-b.frame);tracks.push({actor:line.actor,text:line.text,start,end,keys:unique});}offset+=frames;}
+ for(const shot of plan.shots){
+  const frames=Math.max(1,Math.round(shot.seconds*plan.fps));
+  const ids=new Set(shot.actors.map(a=>a.id));
+  for(const line of shot.dialogue||[]){
+   if(!line||!ids.has(line.actor)||typeof line.text!=='string'||!line.text.trim()||line.text.length>500||!Number.isFinite(line.start)||!Number.isFinite(line.end)||line.start<0||line.end>shot.seconds||line.start>=line.end)throw Error('Invalid dialogue');
+   const text=line.text.trim().replace(/\s+/gu,' ');
+   const start=offset+Math.floor(line.start*plan.fps);
+   const end=Math.min(offset+frames,offset+Math.ceil(line.end*plan.fps));
+   const chars=[...text].filter(c=>!/\s/u.test(c));
+   const keys=[{frame:start,controls:{mouthOpen:0,mouthRound:0,mouthWide:0,mouthPress:0}}];
+   for(let i=0;i<chars.length;i++){
+    const a=start+Math.floor((end-start)*i/chars.length);
+    const b=start+Math.floor((end-start)*(i+1)/chars.length);
+    const controls=visemeFor(chars[i]);
+    if(b>a)keys.push({frame:a,controls},{frame:Math.max(a,b-1),controls});
+   }
+   keys.push({frame:end,controls:{mouthOpen:0,mouthRound:0,mouthWide:0,mouthPress:0}});
+   const unique=[...new Map(keys.map(k=>[k.frame,k])).values()].sort((a,b)=>a.frame-b.frame);
+   tracks.push({actor:line.actor,text:line.text,start,end,keys:unique});
+  }
+  offset+=frames;
+ }
  return tracks;
 }
-export function attachDialogue(plan){const tracks=dialogueTracks(plan);const copy=structuredClone(plan);let offset=0;for(const shot of copy.shots){const frames=Math.max(1,Math.round(shot.seconds*copy.fps));for(const track of tracks){if(track.start<offset||track.start>=offset+frames)continue;const actor=shot.actors.find(a=>a.id===track.actor);actor.face=[...(actor.face||[]),...track.keys.map(k=>({time:Math.min(1,(k.frame-offset)/frames),controls:{mouthOpen:k.value}}))];}offset+=frames;}return copy;}
+export function attachDialogue(plan){
+ const tracks=dialogueTracks(plan),copy=structuredClone(plan);let offset=0;
+ for(const shot of copy.shots){
+  const frames=Math.max(1,Math.round(shot.seconds*copy.fps));
+  for(const track of tracks){
+   if(track.start<offset||track.start>=offset+frames)continue;
+   const actor=shot.actors.find(a=>a.id===track.actor);
+   if(actor)actor.face=[...(actor.face||[]),...track.keys.map(k=>({time:Math.min(1,(k.frame-offset)/frames),controls:k.controls}))];
+  }
+  offset+=frames;
+ }
+ return copy;
+}
