@@ -279,3 +279,5 @@ test('studio rig snapshots include rest rotation required by local AI',async()=>
  const motion=buildMotion(rig,[{action:'idle',seconds:1}],24);
  assert.ok(motion.bones.length);
 });
+
+test('local animation rejects invalid rigs before rig detection',()=>{assert.throws(()=>generateLocalMotion(null,'walk'),/حمّل شخصية/);assert.throws(()=>generateLocalMotion(undefined,'idle'),/حمّل شخصية/);assert.throws(()=>generateLocalMotion([],'walk'),/حمّل شخصية/);});
