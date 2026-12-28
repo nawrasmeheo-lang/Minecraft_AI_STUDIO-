@@ -6,9 +6,10 @@ export function localDirection(text){return typeof text==='string'?commands.find
 // Lecx 2.8: use the confirmed FK deform controls, never guess IK or poles.
 const LECX_ROLES={'L Arm':'leftArm','R Arm':'rightArm','L Leg FK':'leftLeg','R Leg FK':'rightLeg','Pelvis':'hips','Torso':'chest'};
 export function lecXMotionRig(rig){
- const names=new Set(rig.map(b=>b.name.trim()));
+ if(!Array.isArray(rig))throw Error('حمّل شخصية أولاً.');
+ const names=new Set(rig.map(b=>String(b?.name||'').trim()));
  if(!names.has('Master')||!names.has('Torso')||!names.has('Pelvis'))return rig;
- const mapped=rig.map(b=>{const name=b.name.trim();return {...b,role:LECX_ROLES[name]||null,name:name==='Master'?'ActorRoot':b.name};});
+ const mapped=rig.map(b=>{const name=String(b?.name||'').trim();return {...b,role:LECX_ROLES[name]||null,name:name==='Master'?'ActorRoot':b.name};});
  for(const role of ['leftArm','rightArm','leftLeg','rightLeg'])if(mapped.filter(b=>b.role===role).length!==1)throw Error('ريغ لكزس غير مكتمل: '+role);
  return mapped;
 }
