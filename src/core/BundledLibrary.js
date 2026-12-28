@@ -2,8 +2,10 @@ import JSZip from 'jszip';
 // Original procedural fallback assets, packaged in memory as the same ZIP format as imports.
 export async function createBundledLibrary(){
  const zip=new JSZip(),base='assets/minecraft/models/character/';
- const part=(name,from,to,position=[0,0,0])=>({name,position,shapes:[{type:'block',from,to}]});
- const model=(name,slim=false)=>({name,texture_size:[64,64],parts:[{name:'Body',shapes:[{type:'block',from:[-4,0,-2],to:[4,12,2]}],children:[
+ const texture='studio_fallback';
+ zip.file('assets/minecraft/textures/studio_fallback.png','iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aWQAAAAASUVORK5CYII=',{base64:true});
+ const part=(name,from,to,position=[0,0,0])=>({name,position,shapes:[{type:'block',from,to,uv:[0,0]}]});
+ const model=(name,slim=false)=>({name,texture,texture_size:[64,64],parts:[{name:'Body',shapes:[{type:'block',from:[-4,0,-2],to:[4,12,2],uv:[0,0]}],children:[
  part('Head',[-4,0,-4],[4,8,4],[0,12,0]),part('LeftArm',[-(slim?3:4),-12,-2],[0,0,2],[4,12,0]),part('RightArm',[0,-12,-2],[slim?3:4,0,2],[-4,12,0]),part('LeftLeg',[-2,-12,-2],[2,0,2],[2,0,0]),part('RightLeg',[-2,-12,-2],[2,0,2],[-2,0,0])
  ]}]});
  zip.file(base+'studio-classic.mimodel',JSON.stringify(model('Studio Classic')));
