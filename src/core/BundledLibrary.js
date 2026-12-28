@@ -4,7 +4,7 @@ export async function createBundledLibrary(){
  const zip=new JSZip(),base='assets/minecraft/models/character/';
  const part=(name,from,to,position=[0,0,0])=>({name,position,shapes:[{type:'block',from,to}]});
  const model=(name,slim=false)=>({name,texture_size:[64,64],parts:[{name:'Body',shapes:[{type:'block',from:[-4,0,-2],to:[4,12,2]}],children:[
- part('Head',[-4,12,-4],[4,20,4]),part('LeftArm',[-(slim?3:4),0,-2],[0,12,2],[4,0,0]),part('RightArm',[0,0,-2],[slim?3:4,12,2],[-4,0,0]),part('LeftLeg',[-2,-12,-2],[2,0,2],[2,0,0]),part('RightLeg',[-2,-12,-2],[2,0,2],[-2,0,0])
+ part('Head',[-4,0,-4],[4,8,4],[0,12,0]),part('LeftArm',[-(slim?3:4),-12,-2],[0,0,2],[4,12,0]),part('RightArm',[0,-12,-2],[slim?3:4,0,2],[-4,12,0]),part('LeftLeg',[-2,-12,-2],[2,0,2],[2,0,0]),part('RightLeg',[-2,-12,-2],[2,0,2],[-2,0,0])
  ]}]});
  zip.file(base+'studio-classic.mimodel',JSON.stringify(model('Studio Classic')));
  zip.file(base+'studio-slim.mimodel',JSON.stringify(model('Studio Slim',true)));
