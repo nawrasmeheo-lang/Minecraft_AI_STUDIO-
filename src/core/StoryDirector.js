@@ -61,6 +61,18 @@ export async function requestStoryWithRepair(options){
   try{const plan=await requestStory({...options,direction:attempt?options.direction+'\nRepair the previous invalid plan. Validation error: '+String(last?.message||'').slice(0,400):options.direction});const issues=auditStoryAssets(plan,options.catalog);if(issues.length)throw Error('Unknown or ambiguous assets: '+issues.slice(0,12).map(i=>i.asset).join(', '));return plan;}catch(e){if(options.signal?.aborted||/AI HTTP (401|403|429)/.test(e.message))throw e;last=e;}
  }throw last;
 }
+// Deterministic preflight diagnostics for motion, dialogue and camera continuity.
+export function inspectStory(plan,catalog=[]){
+ const issues=auditStoryAssets(plan,catalog);const timeline=indexStory(plan);
+ for(let i=0;i<plan.shots.length;i++){const shot=plan.shots[i];if(!shot.camera.length)issues.push({shot:i,kind:'camera',reason:'missing camera'});for(const a of shot.actors){if(a.action==='walk'||a.action==='run'){if(a.target&&a.position.every((v,j)=>Math.abs(v-a.target[j])<0.001))issues.push({shot:i,kind:'motion',asset:a.id,reason:'zero displacement'});}}
+ for(const line of shot.dialogue||[]){if(!shot.actors.some(a=>a.id===line.actor))issues.push({shot:i,kind:'dialogue',asset:line.actor,reason:'speaker absent'});}
+ if(i>0){const previous=plan.shots[i-1];for(const a of shot.actors){const before=previous.actors.find(x=>x.id===a.id);if(before&&before.asset!==a.asset)issues.push({shot:i,kind:'continuity',asset:a.id,reason:'actor asset changed'});}}
+ }return {frames:timeline.frames,fps:timeline.fps,shots:timeline.shots.length,issues};
+}
+export function repairStory(plan){
+ const copy=structuredClone(validatePlan(plan));for(const shot of copy.shots){shot.dialogue=(shot.dialogue||[]).filter(line=>shot.actors.some(a=>a.id===line.actor)&&typeof line.text==='string'&&line.text.trim()&&Number.isFinite(line.start)&&Number.isFinite(line.end)&&line.start>=0&&line.end<=shot.seconds&&line.start<line.end);for(const a of shot.actors){if(['walk','run'].includes(a.action)&&a.target&&a.position.every((v,j)=>Math.abs(v-a.target[j])<0.001))a.action='idle';}}
+ return validatePlan(copy);
+}
 // Pure timeline index: frame ranges are half-open, including the final frame only as an endpoint.
 export function indexStory(plan){
  validatePlan(plan);let cursor=0;
