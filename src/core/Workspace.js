@@ -39,16 +39,17 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  function setQuality(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[quality.value]));renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);draw();try{localStorage.setItem('studio-quality',quality.value);}catch{}}
  try{quality.value=localStorage.getItem('studio-quality')||'low';}catch{}setQuality();quality.onchange=setQuality;
  const bounds=new THREE.Box3(),sphere=new THREE.Sphere();
- function frameObject(object){
-  if(!object)return false;bounds.setFromObject(object);if(bounds.isEmpty())return false;
-  bounds.getBoundingSphere(sphere);const center=sphere.center,radius=Math.max(.5,sphere.radius);
+ function frameBounds(box){
+  if(box.isEmpty())return false;bounds.copy(box);bounds.getBoundingSphere(sphere);const center=sphere.center,radius=Math.max(.5,sphere.radius);
   const direction=camera.position.clone().sub(orbit.target);if(direction.lengthSq()<1e-8)direction.set(1,.8,1);direction.normalize();
   const fov=THREE.MathUtils.degToRad(camera.fov||50),distance=(radius/Math.sin(fov/2))*1.2;
   orbit.target.copy(center);camera.position.copy(center).addScaledVector(direction,distance);
   camera.near=Math.max(.01,distance/1000);camera.far=Math.max(1000,distance*20);camera.updateProjectionMatrix();orbit.update();draw();return true;
  }
+ function frameObject(object){if(!object)return false;const box=new THREE.Box3().setFromObject(object);return frameBounds(box);}
+ function frameAll(){const box=new THREE.Box3();scene.traverse(object=>{if(object.isMesh||object.isInstancedMesh)box.expandByObject(object);});return frameBounds(box);}
  button('تأطير المحدد','تركيز الكاميرا على العنصر المحدد (F)',()=>frameObject(getSelected()));
- button('تأطير الكل','إظهار كامل محتوى المشهد',()=>frameObject(scene.children.filter(o=>o!==helper&&!o.isGridHelper&&!o.isAxesHelper).reduce((group,o)=>{group.add(o);return group;},new THREE.Group())));
+ button('تأطير الكل','إظهار كامل محتوى المشهد',frameAll);
  let isolated=null;
  const isolateButton=button('عزل المحدد','إخفاء بقية العناصر مؤقتاً',()=>{
   if(isolated){for(const [object,visible] of isolated)if(object) object.visible=visible;isolated=null;isolateButton.textContent='عزل المحدد';isolateButton.setAttribute('aria-pressed','false');draw();return;}
