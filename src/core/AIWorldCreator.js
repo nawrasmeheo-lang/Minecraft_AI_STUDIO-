@@ -42,6 +42,8 @@ export function planAIWorld(prompt,{seed=7,size=32}={}){
  let type=pick(text,biomes,'plains');
  if(type==='plains'&&contains(text,['غابه','غابة','اشجار','forest']))type='forest';
  if(type==='plains'&&contains(text,['ثلج','snow']))type='snowy';
+ const villageRequested=contains(text,['قريه','قرية','قريه','village']);
+ if(type==='village'&&contains(text,['غابه','غابة','اشجار','forest']))type='forest';
  const terrain=pick(text,terrains,type==='ocean'?'islands':type==='mountains'?'mountains':type==='cave'?'valley':'hills');
  const climate=pick(text,weather,'clear');
  const timeOfDay=pick(text,time,'day');
@@ -53,11 +55,12 @@ export function planAIWorld(prompt,{seed=7,size=32}={}){
  const structures=[];
  const add=(pattern,name)=>{if(contains(text,pattern)&&!structures.includes(name))structures.push(name);};
  add(['قلعه','قلعة','castle'],'castle');add(['برج','tower'],'tower');add(['جسر','bridge'],'bridge');
- add(['بيت','منزل','كوخ','house','hut'],'house');add(['معبد','temple'],'temple');add(['سور','جدار','wall'],'wall');
+ add(['بيت','منزل','كوخ','house','hut'],'house');add(['معبد','temple'],'temple');add(['سور','جدار','wall'],'wall');add(['طاحونه','طاحونة','windmill'],'windmill');add(['مسجد','mosque'],'mosque');add(['مناره','منارة','lighthouse'],'lighthouse');
+ if(villageRequested&&type==='forest'&&!structures.includes('house'))structures.push('house');
  const details=[];
  const detail=(pattern,name)=>{if(contains(text,pattern))details.push(name);};
  detail(['نهر','انهار','river','stream'],'river');detail(['شلال','waterfall'],'waterfall');
- detail(['بحيره','بحيرة','lake'],'lake');detail(['فوانيس','فانوس','lantern'],'lanterns');
+ detail(['بحيره','بحيرة','lake','واحه','واحة','oasis'],'lake');detail(['فوانيس','فانوس','lantern'],'lanterns');
  detail(['زهور','ازهار','flower','garden','حديقه','حديقة'],'flowers');
  detail(['طحلب','moss'],'moss');detail(['طريق','شارع','road','path'],'road');
  detail(['صخور','صخر','rocks','boulders'],'rocks');detail(['سياج','سور خشبي','fence'],'fence');
