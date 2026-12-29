@@ -45,7 +45,7 @@ export function planAIWorld(prompt,{seed=7,size=32}={}){
  const terrain=pick(text,terrains,type==='ocean'?'islands':type==='mountains'?'mountains':type==='cave'?'valley':'hills');
  const climate=pick(text,weather,'clear');
  const timeOfDay=pick(text,time,'day');
- const sizeMatch=text.match(/(?:حجم|مساحه|مساحة|size)\s*(\d{1,2})/);
+ const sizeMatch=text.match(/(?:حجم|مساحه|مساحة|size)\s*(\d{1,3})/);
  const resolvedSize=sizeMatch?Number(sizeMatch[1]):size;
  if(!Number.isInteger(resolvedSize)||resolvedSize<4||resolvedSize>64)throw Error('حجم العالم يجب أن يكون بين 4 و64.');
  const seedMatch=text.match(/(?:seed|بذره|بذرة)\s*(\d+)/);
