@@ -3,26 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1016">
 <title>Minecraft AI Studio</title>
 <link rel="stylesheet" href="/src/styles.css">
+<link rel="stylesheet" href="/src/studio-ui.css">
 </head>
 <body>
 <div class="studio">
 <header class="studio-header">
  <div class="brand"><strong>Minecraft AI Studio</strong><small>استوديو المشاهد والتحريك</small></div>
- <div class="header-actions"><button id="open-settings">الإعدادات</button><button id="open-plugins">الإضافات</button></div>
+ <div class="header-actions"><button id="open-settings" type="button">الإعدادات</button><button id="open-plugins" type="button">الإضافات</button></div>
 </header>
 <aside class="scene-panel" aria-label="مستكشف المشهد">
  <section class="outliner"><h2>مستكشف المشهد</h2><ul id="scene-tree"></ul></section>
- <section class="assets-panel"><h2>مكتبة الأصول</h2><label>مجلد الأصول<input id="asset-folder" placeholder="مسار المجلد"></label><div class="asset-actions"><button id="scan">بحث</button><button id="more" hidden>المزيد</button></div><ul id="assets" aria-live="polite"></ul></section>
+ <section class="assets-panel"><h2>مكتبة الأصول</h2><label>مجلد الأصول<input id="asset-folder" placeholder="مسار المجلد"></label><div class="asset-actions"><button id="scan" type="button">بحث</button><button id="more" type="button" hidden>المزيد</button></div><ul id="assets" aria-live="polite"></ul></section>
 </aside>
 <main class="editor-main">
  <section class="viewport" aria-label="نافذة العرض ثلاثية الأبعاد"><div class="viewport-heading">منظور ثلاثي الأبعاد</div><div id="app"></div><output id="viewport-status" role="status" aria-live="polite">جاهز — أضف شخصية أو عنصراً للبدء</output></section>
- <section class="timeline"><h2>الخط الزمني</h2><div class="transport"><button id="play">▶ تشغيل</button><button id="stop">■ إيقاف</button><label>الإطار<input id="frame" type="range" min="0" max="600" value="0"></label><label>FPS<input id="fps" type="number" min="1" max="120" value="24"></label></div><div id="timeline-tracks"></div></section>
+ <section class="timeline" aria-label="الخط الزمني للتحريك"><h2>الخط الزمني</h2><div class="transport"><button id="play" type="button">▶ تشغيل</button><button id="stop" type="button">■ إيقاف</button><label>الإطار<input id="frame" type="range" min="0" max="600" value="0"></label><label>FPS<input id="fps" type="number" min="1" max="120" value="24"></label></div><div id="timeline-tracks"></div></section>
 </main>
 <aside class="inspector-panel" aria-label="خصائص المشهد والمساعد">
  <section class="inspector-heading"><h2>خصائص العنصر</h2><div id="inspector"></div></section>
- <section class="assistant-panel"><h2>المساعد الذكي</h2><label>وصف الحركة أو القصة<textarea id="direction" rows="5" aria-describedby="ai-status" placeholder="مثال: يمشي البطل ثم يقفز"></textarea></label><section aria-labelledby="local-ai-title"><h3 id="local-ai-title">ذكاء صناعي محلي</h3><p>إنشاء حركات مركبة وفحصها على جهازك بدون مفاتيح أو توكنز.</p><button id="local-ai-run" type="button" aria-describedby="ai-status">إنشاء وفحص الحركة محلياً</button></section><div class="assistant-actions"><button id="generate">توليد بالذكاء الاصطناعي</button><button id="cancel-ai" disabled>إلغاء التوليد</button></div><output id="ai-status" role="status" aria-live="polite" aria-atomic="true">جاهز لتوليد الحركة</output><details><summary>إعدادات الاتصال بالذكاء الاصطناعي</summary><p>الاتصال الافتراضي يدعم التوليد وأوامر المشهد. الأوامر المحلية وفحص الحركة لا يحتاجان إلى مفتاح أو إنترنت. أدوات Gemini المباشرة تستخدم اتصال Google الرسمي.</p><label>نقطة اتصال التوليد المتقدم<input id="endpoint" value="https://generativelanguage.googleapis.com/v1beta/models"></label><label>النموذج<input id="model" value="gemini-2.0-flash"></label><label>نموذج إضافي<input id="model-2"></label><label>نموذج إضافي<input id="model-3"></label><label>توزيع الطلب<select id="model-routing"><option value="fallback">بديل عند الفشل</option><option value="sequential">بالتناوب</option></select></label></details></section>
+ <section class="assistant-panel"><h2>المساعد الذكي</h2><label>وصف الحركة أو القصة<textarea id="direction" rows="5" aria-describedby="ai-status" placeholder="مثال: يمشي البطل ثم يقفز"></textarea></label><section aria-labelledby="local-ai-title"><h3 id="local-ai-title">ذكاء صناعي محلي</h3><p>إنشاء حركات مركبة وفحصها على جهازك بدون مفاتيح أو توكنز.</p><button id="local-ai-run" type="button" aria-describedby="ai-status">إنشاء وفحص الحركة محلياً</button></section><div class="assistant-actions"><button id="generate" type="button">توليد بالذكاء الاصطناعي</button><button id="cancel-ai" type="button" disabled>إلغاء التوليد</button></div><output id="ai-status" role="status" aria-live="polite" aria-atomic="true">جاهز لتوليد الحركة</output><details><summary>إعدادات الاتصال بالذكاء الاصطناعي</summary><p>الاتصال الافتراضي يدعم التوليد وأوامر المشهد. الأوامر المحلية وفحص الحركة لا يحتاجان إلى مفتاح أو إنترنت. أدوات Gemini المباشرة تستخدم اتصال Google الرسمي.</p><label>نقطة اتصال التوليد المتقدم<input id="endpoint" value="https://generativelanguage.googleapis.com/v1beta/models"></label><label>النموذج<input id="model" value="gemini-2.0-flash"></label><label>نموذج إضافي<input id="model-2"></label><label>نموذج إضافي<input id="model-3"></label><label>توزيع الطلب<select id="model-routing"><option value="fallback">بديل عند الفشل</option><option value="sequential">بالتناوب</option></select></label></details></section>
 </aside>
 </div>
 <dialog id="settings"><form id="settings-form"><h2>الإعدادات</h2><label>مسار Blender<input id="blender"></label><label>مفتاح API<input id="api-key" type="password" autocomplete="off"></label><output id="settings-status"></output><menu><button id="settings-cancel" value="cancel" type="button">إلغاء</button><button value="save" type="submit">حفظ</button></menu></form></dialog>
