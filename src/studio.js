@@ -68,6 +68,72 @@ function evaluateDirectTrack(o,at){const keys=o.userData.aiKeys||[];const positi
 let footRuntime=null,footMotion=null;const setFrame=f=>{if(!Number.isFinite(f))throw Error('Invalid frame');frame=Math.max(0,Math.min(timelineDuration(),Math.floor(f)));projectStore.frame=frame;$('#frame').value=frame;$('#frame').max=timelineDuration();root.traverse(o=>{if(o.userData.localAssetMotion)applyMineImatorMotion(o,o.userData.localAssetMotion,frame);});if(motion){const map=new Map();root.traverse(o=>{map.set(o.uuid,o);if(o.userData.modelId)map.set(o.userData.modelId,o);});for(const t of motion.bones||[]){const o=map.get(t.id);if(o)applyPose(o,t,frame);}if(motion.camera?.keys?.length)applyPose(viewportCamera,motion.camera,frame);for(const face of motion.faces||[])applyFacePreview(face.id,face.keys,frame);}root.traverse(o=>{evaluateDirectTrack(o,frame);projectStore.applyLecxFace?.(o,frame);});const activeEnvironment=storyEnvironmentPreview.find(env=>frame>=env.start&&frame<env.end);for(const env of storyEnvironmentPreview)env.group.visible=env===activeEnvironment;const environment=activeEnvironment||generatedEnvironment;if(environment){const sky={day:0x87b6e8,sunset:0xd67c4a,night:0x101a35}[environment.timeOfDay]??0x87b6e8;const weather={clear:1,rain:.72,snow:.82,fog:.58,storm:.35}[environment.weather]??1;scene.background.set(sky);keyLight.intensity=2*weather;}else{scene.background.set(0x202830);keyLight.intensity=2;}root.updateMatrixWorld(true);if(playing&&motion?.gait?.length){try{if(footMotion!==motion){footRuntime=createMotionFootRuntime(root,motion.gait);footMotion=motion;}footRuntime.update(frame);}catch(error){footRuntime?.reset();footRuntime=null;footMotion=null;playing=false;status('#viewport-status','خطأ تثبيت القدم: '+error.message);}}else{footRuntime?.reset();footRuntime=null;footMotion=null;}root.traverse(o=>{if(o.userData.lecxRig===true){const report=lecAdapter.evaluateDrivers(o);o.userData.lecxDriverReport=report;}});window.draw();};
 const outlinerTools=document.createElement('div');outlinerTools.className='outliner-tools';const outlinerSearch=document.createElement('input');outlinerSearch.type='search';outlinerSearch.placeholder='بحث في عناصر المشهد…';outlinerSearch.setAttribute('aria-label','بحث في عناصر المشهد');const expandOutliner=document.createElement('button');expandOutliner.type='button';expandOutliner.textContent='توسيع الكل';const collapseOutliner=document.createElement('button');collapseOutliner.type='button';collapseOutliner.textContent='طي الكل';outlinerTools.append(outlinerSearch,expandOutliner,collapseOutliner);const outlinerCount=document.createElement('output');outlinerCount.className='outliner-result-count';outlinerCount.setAttribute('aria-live','polite');outlinerTools.append(outlinerCount);$('#scene-tree').before(outlinerTools);let outlinerExpandMode='root';function tree(){renderSceneOutliner($('#scene-tree'),root,{selected:selectedObject,select:selectSceneObject,draw:()=>window.draw()});const query=outlinerSearch.value.trim().toLocaleLowerCase();const items=[...$('#scene-tree').querySelectorAll('li')];items.forEach(item=>{item.hidden=Boolean(query)&&!item.textContent.toLocaleLowerCase().includes(query);});const details=[...$('#scene-tree').querySelectorAll('details')];details.forEach((item,index)=>{if(query)item.open=true;else if(outlinerExpandMode==='all')item.open=true;else if(outlinerExpandMode==='none')item.open=false;else if(index===0)item.open=true;});if(selectedObject){let ancestor=selectedObject;while(ancestor){const entry=details.find(item=>item.dataset.id===ancestor.uuid);if(entry)entry.open=true;ancestor=ancestor.parent;}}outlinerCount.textContent=query?(items.filter(item=>!item.hidden).length+' نتيجة'):(items.length+' عنصر');}outlinerSearch.addEventListener('input',tree);expandOutliner.onclick=()=>{outlinerExpandMode='all';tree();};collapseOutliner.onclick=()=>{outlinerExpandMode='none';tree();};
 const timelineSelection=new Map();let timelineClipboard=[];function tracks(){const el=$('#timeline-tracks');el.replaceChildren();const duration=timelineDuration();const rows=new Map();const add=(id,keys,source)=>{if(!keys?.length)return;const entry=rows.get(id)||{id,keys:new Map(),sources:new Set()};entry.sources.add(source);for(const key of keys){const previous=entry.keys.get(key.frame)||{};entry.keys.set(key.frame,{...previous,...key});}rows.set(id,entry);};for(const t of motion?.bones||[])add(t.id,t.keys,'motion');add('Camera',motion?.camera?.keys,'motion');root.traverse(o=>add(o.userData.modelId||o.uuid,o.userData.aiKeys,'direct'));const ruler=document.createElement('div');ruler.className='timeline-ruler';const rulerLabel=document.createElement('span');rulerLabel.textContent='المسار / الإطار';const rulerScale=document.createElement('div');rulerScale.className='timeline-ruler-scale';for(let i=0;i<=4;i++){const tick=document.createElement('span');tick.textContent=String(Math.round(duration*i/4));tick.style.left=(i*25)+'%';rulerScale.append(tick);}ruler.append(rulerLabel,rulerScale);el.append(ruler);for(const entry of rows.values()){const row=document.createElement('div');row.className='track';const label=document.createElement('span');label.textContent=entry.id+' ('+[...entry.sources].join('+')+')';const keys=document.createElement('div');keys.className='keys';keys.style.setProperty('--playhead',(frame/Math.max(1,duration)*100)+'%');for(const k of [...entry.keys.values()].sort((a,b)=>a.frame-b.frame)){const mark=document.createElement('span');mark.className='key';mark.title='Frame '+k.frame;mark.style.left=(k.frame/Math.max(1,duration)*100)+'%';mark.setAttribute('role','button');mark.setAttribute('tabindex','0');mark.setAttribute('aria-label','الإطار '+k.frame);mark.onclick=e=>{if(e.shiftKey||e.ctrlKey||e.metaKey){const set=timelineSelection.get(entry.id)||new Set();set.has(k.frame)?set.delete(k.frame):set.add(k.frame);timelineSelection.set(entry.id,set);}else{timelineSelection.clear();timelineSelection.set(entry.id,new Set([k.frame]));}setFrame(k.frame);tracks();};if(timelineSelection.get(entry.id)?.has(k.frame)){mark.classList.add('selected');mark.setAttribute('aria-pressed','true');}mark.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mark.click();}};if(entry.sources.size===1&&entry.sources.has('direct')){let object=null;root.traverse(o=>{if(o.uuid===entry.id||o.userData.modelId===entry.id)object=o;});if(object)bindKeyDrag(mark,k.frame,duration,async(from,to)=>{const selected=timelineSelection.get(entry.id);const frames=selected?.has(from)?[...selected]:[from];await commandBus.execute(replaceKeysCommand(object,editDirectKeys(object.userData.aiKeys,frames,{offset:to-from})));timelineSelection.clear();timelineSelection.set(entry.id,new Set(frames.map(f=>f+to-from)));setFrame(to);refreshEditor();});}else mark.title+=' — عرض فقط';keys.append(mark);}keys.onclick=e=>{if(e.target!==keys)return;const rect=keys.getBoundingClientRect();if(rect.width)setFrame(Math.round((e.clientX-rect.left)/rect.width*duration));};row.append(label,keys);el.append(row);}for(const face of motion?.faces||[]){const row=document.createElement('div');row.className='track';row.textContent=face.id+' • Face: '+face.keys.map(k=>k.frame+' ['+Object.keys(k.controls).join(',')+']').join(' | ');el.append(row);}for(const shot of motion?.shots||[]){const button=document.createElement('button');button.textContent='Shot '+shot.index+' • '+shot.start+'–'+(shot.start+shot.frames);button.onclick=()=>setFrame(shot.start);el.append(button);}}
+
+/* Cinematic camera controls: presets, keyframes and an orbit shot. */
+const cameraShelf=document.createElement('section');
+cameraShelf.className='cinematic-camera';
+cameraShelf.setAttribute('aria-label','أدوات الكاميرا السينمائية');
+cameraShelf.innerHTML=`
+ <div class="cinematic-camera-heading"><strong>الكاميرا السينمائية</strong><span>لقطات ومسار حركة</span></div>
+ <div class="cinematic-camera-presets">
+  <button type="button" data-camera-shot="wide">لقطة واسعة</button>
+  <button type="button" data-camera-shot="close">لقطة قريبة</button>
+  <button type="button" data-camera-shot="top">لقطة علوية</button>
+  <button type="button" data-camera-shot="selected">تأطير المحدد</button>
+ </div>
+ <div class="cinematic-camera-controls">
+  <label>مجال الرؤية <input id="cinematic-fov" type="range" min="25" max="85" value="50"></label>
+  <button id="cinematic-save-key" type="button">حفظ موضع الكاميرا عند الإطار</button>
+  <button id="cinematic-orbit" type="button">إنشاء دوران سينمائي 360°</button>
+  <button id="cinematic-clear" type="button">مسح مسار الكاميرا</button>
+ </div>
+ <output id="cinematic-camera-status" role="status" aria-live="polite">اختر لقطة أو حرّك الكاميرا ثم احفظ مفتاحاً في الخط الزمني.</output>`;
+$('.viewport-heading').after(cameraShelf);
+const cameraFocus=()=>{
+ if(selectedObject){const box=new THREE.Box3().setFromObject(selectedObject);if(!box.isEmpty())return {center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()).length()};}
+ const box=new THREE.Box3().setFromObject(root);
+ if(!box.isEmpty())return {center:box.getCenter(new THREE.Vector3()),size:box.getSize(new THREE.Vector3()).length()};
+ return {center:controls?.target.clone()||new THREE.Vector3(),size:8};
+};
+const ensureCameraMotion=()=>{
+ if(!motion)motion={fps:Number($('#fps').value)||24,durationFrames:600,bones:[],camera:{keys:[]}};
+ if(!motion.camera)motion.camera={keys:[]};
+ if(!Array.isArray(motion.camera.keys))motion.camera.keys=[];
+ motion.durationFrames=Math.max(motion.durationFrames||0,600);
+ $('#frame').max=timelineDuration();
+ return motion.camera;
+};
+const cameraKey=(at=frame)=>{
+ const track=ensureCameraMotion(),key={frame:at,position:viewportCamera.position.toArray(),rotation:viewportCamera.rotation.toArray().slice(0,3).map(v=>THREE.MathUtils.radToDeg(v))};
+ track.keys=track.keys.filter(item=>item.frame!==at);track.keys.push(key);track.keys.sort((x,y)=>x.frame-y.frame);
+ tracks();setFrame(at);
+ cameraShelf.querySelector('#cinematic-camera-status').textContent='تم حفظ مفتاح الكاميرا عند الإطار '+at+'. اضغط تشغيل لمعاينة الحركة.';
+};
+const setCinematicShot=kind=>{
+ const focus=cameraFocus(),center=focus.center,distance=Math.max(7,focus.size*1.55);
+ if(kind==='selected'&&!selectedObject){cameraShelf.querySelector('#cinematic-camera-status').textContent='اختر عنصراً من المشهد أولاً.';return;}
+ const offsets={wide:new THREE.Vector3(distance*.9,distance*.58,distance),close:new THREE.Vector3(distance*.34,distance*.2,distance*.48),top:new THREE.Vector3(.01,distance*1.35,.01),selected:new THREE.Vector3(distance*.42,distance*.3,distance*.55)};
+ controls?.target.copy(center);viewportCamera.position.copy(center).add(offsets[kind]||offsets.wide);viewportCamera.lookAt(center);viewportCamera.updateProjectionMatrix();controls?.update();window.draw();cameraKey(frame);
+};
+cameraShelf.querySelectorAll('[data-camera-shot]').forEach(button=>button.addEventListener('click',()=>setCinematicShot(button.dataset.cameraShot)));
+cameraShelf.querySelector('#cinematic-fov').addEventListener('input',event=>{if(!viewportCamera.isPerspectiveCamera)return;viewportCamera.fov=Number(event.target.value);viewportCamera.updateProjectionMatrix();window.draw();});
+cameraShelf.querySelector('#cinematic-save-key').onclick=()=>cameraKey(frame);
+cameraShelf.querySelector('#cinematic-orbit').onclick=()=>{
+ const track=ensureCameraMotion(),focus=cameraFocus(),center=focus.center,radius=Math.max(7,focus.size*1.55),keys=[];
+ controls?.target.copy(center);
+ for(let i=0;i<=8;i++){
+  const angle=i/8*Math.PI*2,position=new THREE.Vector3(center.x+Math.cos(angle)*radius,center.y+radius*.34,center.z+Math.sin(angle)*radius);
+  const shot=new THREE.PerspectiveCamera(viewportCamera.fov,viewportCamera.aspect,viewportCamera.near,viewportCamera.far);shot.position.copy(position);shot.lookAt(center);
+  keys.push({frame:Math.round(i/8*600),position:position.toArray(),rotation:shot.rotation.toArray().slice(0,3).map(v=>THREE.MathUtils.radToDeg(v))});
+ }
+ track.keys=keys;motion.durationFrames=Math.max(motion.durationFrames||0,600);$('#frame').max=timelineDuration();$('#fps').value=motion.fps||Number($('#fps').value)||24;
+ tracks();setFrame(0);cameraShelf.querySelector('#cinematic-camera-status').textContent='تم إنشاء مسار دوران 360° خلال 600 إطار. اضغط تشغيل لمعاينة اللقطة.';
+};
+cameraShelf.querySelector('#cinematic-clear').onclick=()=>{
+ if(motion?.camera)motion.camera.keys=[];tracks();setFrame(frame);
+ cameraShelf.querySelector('#cinematic-camera-status').textContent='تم مسح مفاتيح الكاميرا؛ حركة الشخصيات لم تتغير.';
+};
+
 const settings=$('#settings');
 const extraKeys=[2,3,4].map(slot=>{const input=document.createElement('input');input.type='password';input.autocomplete='off';input.placeholder='Gemini API key '+slot;$('#api-key').after(input);return {slot,input};});
 async function geminiKeys(){const keys=[];for(let slot=1;slot<=4;slot++){const key=await invoke('load_api_key',{slot});if(key&&!keys.includes(key))keys.push(key);}return keys;}
