@@ -58,7 +58,7 @@ export function parseStoryResponse(answer){
 export async function requestStoryWithRepair(options){
  let last;for(let attempt=0;attempt<3;attempt++){
   if(options.signal?.aborted)throw options.signal.reason||new DOMException('Cancelled','AbortError');
-  try{const plan=await requestStory({...options,direction:attempt?options.direction+'\nRepair the previous invalid plan. Validation error: '+String(last?.message||'').slice(0,400):options.direction});const issues=auditStoryAssets(plan,options.catalog);if(issues.length)throw Error('Unknown or ambiguous assets: '+issues.slice(0,12).map(i=>i.asset).join(', '));return plan;}catch(e){if(options.signal?.aborted||/AI HTTP (401|403|429)/.test(e.message))throw e;last=e;}
+  try{const plan=await requestStory({...options,direction:attempt?options.direction+'\nRepair the previous invalid plan. Validation error: '+String(last?.message||'').slice(0,400):options.direction});dialogueTracks(plan);const issues=auditStoryAssets(plan,options.catalog);if(issues.length)throw Error('Unknown or ambiguous assets: '+issues.slice(0,12).map(i=>i.asset).join(', '));return plan;}catch(e){if(options.signal?.aborted||/AI HTTP (401|403|429)/.test(e.message))throw e;last=e;}
  }throw last;
 }
 // Deterministic preflight diagnostics for motion, dialogue and camera continuity.
