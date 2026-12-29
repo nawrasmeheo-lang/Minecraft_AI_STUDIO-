@@ -456,3 +456,16 @@ html,body{width:100%;height:100%;overflow:hidden}
 
 .prompt-character-count{display:block;text-align:left;color:#9299a8;font-size:10px;font-variant-numeric:tabular-nums}
 #direction{line-height:1.65}
+
+/* Procedural world builder */
+.world-builder{padding:10px;margin:10px 8px;border:1px solid #35485d;border-radius:8px;background:#192432;display:grid;gap:7px}
+.world-builder-heading{display:flex;align-items:center;justify-content:space-between;color:#dce8f5}
+.world-builder-heading span{font-size:10px;color:#8fa7c0;text-transform:uppercase;letter-spacing:.08em}
+.world-builder label{display:grid;gap:4px;margin:0;color:#aebfd1;font-size:11px}
+.world-builder input,.world-builder select{width:100%;min-width:0;padding:6px;background:#101923;border:1px solid #35485d;border-radius:5px;color:#e1eaf4}
+.world-builder-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.world-builder-actions{display:flex;gap:6px}
+.world-builder-actions button{flex:1;font-size:11px;padding:7px 5px}
+#world-generate{background:#244b3c;border-color:#3c795f}
+#world-builder-status{margin:0;color:#8fa7c0;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:760px){.world-builder{margin:8px 4px;padding:8px}.world-builder-actions{flex-wrap:wrap}}
