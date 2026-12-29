@@ -70,3 +70,15 @@ test('keeps forest biome for a village in a forest and understands an oasis',()=
  assert.equal(oasis.spec.type,'desert');
  assert.ok(oasis.spec.details.includes('lake'));
 });
+
+test('Gemini planner attaches supported reference images as inline data',async()=>{
+ const {requestAIWorldPlan}=await import('../src/core/AIWorldCreator.js');
+ let body;
+ const fetchImpl=async(_url,options)=>{body=JSON.parse(options.body);return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({type:'beach',terrain:'islands',weather:'clear',timeOfDay:'sunset',size:24,seed:7,structures:['lighthouse'],details:['rocks']})}]}}]})};};
+ const image=new Blob([new Uint8Array([1,2,3,4])],{type:'image/png'});
+ const result=await requestAIWorldPlan('Create a world matching this picture',{apiKey:'test',image,fetchImpl});
+ assert.equal(body.contents[0].parts[1].inlineData.mimeType,'image/png');
+ assert.ok(body.contents[0].parts[1].inlineData.data.length>0);
+ assert.equal(result.spec.type,'beach');
+ await assert.rejects(()=>requestAIWorldPlan('x',{apiKey:'test',image:new Blob(['x'],{type:'image/gif'}),fetchImpl}));
+});
