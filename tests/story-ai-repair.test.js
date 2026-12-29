@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditStoryAssets,inspectStory,parseStoryResponse,repairStory,validatePlan} from '../src/core/StoryDirector.js';
+
+const plan=()=>({fps:24,shots:[{seconds:2,actors:[{id:'hero',asset:'alex',position:[0,0,0],target:[0,0,0],action:'walk',face:[]}],camera:[{time:0,position:[4,3,6],rotation:[-10,30,0]}],blocks:[{asset:'stone',position:[0,-1,0]}],dialogue:[{actor:'ghost',text:'hello',start:0,end:1}]}]});
+const catalog=['models/character/alex.mimodel','models/block/stone.json'];
+
+test('AI asset audit separates character and block namespaces',()=>{
+ assert.deepEqual(auditStoryAssets(plan(),catalog),[]);
+ assert.equal(auditStoryAssets(plan(),['models/character/alex.mimodel']).length,1);
+});
+
+test('AI plan inspection reports motion and missing-speaker issues',()=>{
+ const report=inspectStory(plan(),catalog);
+ assert.ok(report.issues.some(x=>x.kind==='motion'&&x.asset==='hero'));
+ assert.ok(report.issues.some(x=>x.kind==='dialogue'&&x.asset==='ghost'));
+ assert.equal(report.frames,48);
+});
+
+test('AI repair removes invalid dialogue and stops zero-displacement walking',()=>{
+ const fixed=repairStory(plan());
+ assert.equal(fixed.shots[0].actors[0].action,'idle');
+ assert.deepEqual(fixed.shots[0].dialogue,[]);
+ assert.doesNotThrow(()=>validatePlan(fixed));
+});
+
+test('AI response parser accepts fenced JSON and rejects malformed payloads',()=>{
+ assert.deepEqual(parseStoryResponse('```json\\n'+JSON.stringify(plan())+'\\n```'),plan());
+ assert.throws(()=>parseStoryResponse('not json'),/Invalid AI plan/);
+});
