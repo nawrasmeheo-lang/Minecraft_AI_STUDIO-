@@ -14,3 +14,5 @@ test('replacement undo restores original keys',()=>{const o={userData:{aiKeys:[{
 
 import {insertPoseKey} from '../src/core/TimelineEdit.js';
 test('pose insertion replaces same frame and preserves ordering',()=>{const p={position:[1,2,3],rotation:[0,45,0]};const old=[{frame:10,position:[0,0,0]},{frame:20}];const next=insertPoseKey(old,10,p);assert.deepEqual(next.map(k=>k.frame),[10,20]);assert.deepEqual(next[0].rotation,[0,45,0]);assert.deepEqual(old[0].position,[0,0,0]);});
+
+test('direct animation keys upsert same-frame fields without duplicates',async()=>{const {upsertDirectKey}=await import('../src/core/TimelineEdit.js');const a=upsertDirectKey([],10,{position:[1,2,3]});const b=upsertDirectKey(a,10,{rotation:[0,45,0]});const d=upsertDirectKey(b,4,{position:[0,0,0],rotation:[0,0,0]});assert.deepEqual(d.map(k=>k.frame),[4,10]);assert.deepEqual(d[1],{frame:10,position:[1,2,3],rotation:[0,45,0]});assert.throws(()=>upsertDirectKey(d,-1,{rotation:[0,0,0]}));assert.throws(()=>upsertDirectKey(d,11,{position:[0,0]}));});
