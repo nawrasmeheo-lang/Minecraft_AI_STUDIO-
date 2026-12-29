@@ -32,14 +32,14 @@ export function semanticMotion(action,start,end,fps,intensity=1,profile='biped')
   const amp=(action==='run'?42:25)*Math.sin(phase)*envelope;
   roles.forEach((r,i)=>{
    if(action==='wave'){if(r==='rightArm')put(r,f,0,0,(45+15*Math.sin(phase))*envelope);}
-   else if(profile==='biped'){const pose=sampleBipedGait(cycles*n/intervals,intensity);const scale=(action==='run'?1.5:1)*envelope;const limb=i<2?pose.arm:pose.leg;put(r,f,limb*(i%2?-1:1)*scale/(intensity||1),0,(i%2?-1:1)*pose.chestTurn*envelope);}else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));
+   else if(profile==='biped'){const pose=sampleBipedGait(cycles*n/intervals,1);const scale=(action==='run'?1.5:1)*envelope;const limb=i<2?pose.arm:pose.leg;put(r,f,limb*(i%2?-1:1)*scale,0,(i%2?-1:1)*pose.chestTurn*envelope);}else put(r,f,amp*(i%2?1:-1)*(i<2?1:-1));
   });
  }
  return [...tracks].map(([role,keys])=>({role,keys}));
 }
 export function semanticBodyMotion(action,start,end,fps,intensity=1){
- if(['jump','sit','fall'].includes(action)){const peak=action==='jump'?0.7:action==='sit'?-0.5:-0.4;const frames=[start,start+Math.floor((end-start)/2),end].filter((v,i,a)=>i===0||v!==a[i-1]);return [{role:'chest',keys:frames.map((frame,i)=>({frame,position:[0,action==='jump'&&i===1?peak:action!=='jump'&&i>0?peak:0,0],rotation:[0,0,action==='fall'&&i>0?80:0]}))}];}if(!['walk','run'].includes(action))return [];
- if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||end<=start||!Number.isFinite(fps)||fps<=0||!Number.isFinite(intensity)||intensity<0||intensity>2)throw Error('Invalid body motion');
+ if(!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(end)||end<=start||!Number.isFinite(fps)||fps<=0||!Number.isFinite(intensity)||intensity<0||intensity>2)throw Error('Invalid body motion');
+ if(['jump','sit','fall'].includes(action)){const peak=(action==='jump'?0.7:action==='sit'?-0.5:-0.4)*intensity;const frames=[start,start+Math.floor((end-start)/2),end].filter((v,i,a)=>i===0||v!==a[i-1]);return [{role:'chest',keys:frames.map((frame,i)=>({frame,position:[0,action==='jump'&&i===1?peak:action!=='jump'&&i>0?peak:0,0],rotation:[0,0,action==='fall'&&i>0?80*intensity:0]}))}];}if(!['walk','run'].includes(action))return [];
  const duration=end-start,frequency=action==='run'?8:4,cycles=Math.max(1,Math.min(Math.floor(duration/4)||1,Math.round(duration*frequency/(4*fps)))),steps=duration/fps<Number.EPSILON?1:Math.min(duration,4096,cycles*4),tracks=[{role:'hips',keys:[]},{role:'chest',keys:[]}];
  for(let n=0;n<=steps;n++){const frame=start+Math.round(duration*n/steps),edge=Math.min(1,n/2,(steps-n)/2),weight=edge*edge*(3-2*edge),p=sampleBipedGait(cycles*n/steps,intensity),run=action==='run'?1.5:1;tracks[0].keys.push({frame,position:[0,p.hipY*weight,0],rotation:[0,p.hipTurn*weight,0]});tracks[1].keys.push({frame,position:[0,0,0],rotation:[(action==='run'?12:2)*intensity*weight,p.chestTurn*weight*run,0]});}return tracks;
 }
