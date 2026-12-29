@@ -47,7 +47,7 @@ test('Gemini world planner sends a structured request and validates the returned
   requestedUrl=String(url);requestedBody=JSON.parse(options.body);
   return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({type:'forest',terrain:'mountains',weather:'fog',timeOfDay:'sunset',size:48,seed:99,structures:['bridge','castle'],details:['river','waterfall']})}]}}]})};
  };
- const result=await requestAIWorldPlan('غابة جبلية فيها قلعة ونهر',{apiKey:'test-key',model:'gemini-2.0-flash',fetchImpl});
+ const result=await requestAIWorldPlan('غابة جبلية فيها قلعة ونهر',{apiKey:'test-key',model:'gemini-3.8-flash',fetchImpl});
  assert.match(requestedUrl,/generativelanguage\.googleapis\.com/);
  assert.equal(requestedBody.generationConfig.responseMimeType,'application/json');
  assert.equal(result.spec.type,'forest');assert.equal(result.spec.size,48);
@@ -93,4 +93,10 @@ test('AI world editing includes current settings and preserves context in the re
  assert.match(prompt,/house/);
  assert.match(prompt,/أضف قلعة/);
  assert.equal(result.spec.timeOfDay,'night');
+});
+
+test('Gemini planner reports the provider error detail for unavailable models',async()=>{
+ const {requestAIWorldPlan}=await import('../src/core/AIWorldCreator.js');
+ const fetchImpl=async()=>({ok:false,status:404,text:async()=>JSON.stringify({error:{message:'Model gemini-2.0-flash is not found or is not supported.'}})});
+ await assert.rejects(()=>requestAIWorldPlan('forest',{apiKey:'test',fetchImpl}),/Gemini HTTP 404: Model gemini-2.0-flash is not found/);
 });
