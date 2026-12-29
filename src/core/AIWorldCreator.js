@@ -37,7 +37,7 @@ const time=[
 ];
 const pick=(text,table,fallback)=>table.find(([value,words])=>contains(text,words))?.[0]??fallback;
 export function planAIWorld(prompt,{seed=7,size=32}={}){
- if(typeof prompt!=='string'||!prompt.trim()||prompt.length>6000)throw Error('World planning prompt is too long.');
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب وصفاً للعالم (حتى 4000 حرف).');
  const text=normalize(prompt);
  let type=pick(text,biomes,'plains');
  if(type==='plains'&&contains(text,['غابه','غابة','اشجار','forest']))type='forest';
@@ -108,7 +108,7 @@ export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash'
 
 export async function requestAIWorldEdit(prompt,currentSpec,options={}){
  const current=environmentFor(currentSpec);
- if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب التعديلات المطلوبة على العالم.');
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>3600)throw Error('اكتب التعديلات المطلوبة (حتى 3600 حرف).');
  const context='You are editing an existing voxel world. Current world settings: '+JSON.stringify({type:current.type,terrain:current.terrain,weather:current.weather,timeOfDay:current.timeOfDay,size:current.size,seed:current.seed,structures:current.structures,details:current.details})+'. Apply only the user requested changes and preserve every current setting and existing feature not explicitly changed. Return a complete updated world plan. User changes: '+prompt;
  return requestAIWorldPlan(context,{...options,seed:current.seed,size:current.size});
 }
