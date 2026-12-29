@@ -35,3 +35,27 @@ test('AI retry repairs unknown assets before accepting a story',async()=>{
  const result=await requestStoryWithRepair({endpoint:'https://api.openai.com/v1/chat/completions',model:'test-model',key:'test-key',direction:'make a short scene',catalog,fetchImpl});
  assert.equal(calls,2);assert.equal(result.shots[0].actors[0].asset,'alex');
 });
+
+
+test('AI repair supplies safe camera and environment defaults and removes malformed dialogue',()=>{
+ const broken=plan();
+ broken.shots[0].camera=[];
+ broken.shots[0].environment=null;
+ broken.shots[0].dialogue=[null,{actor:'hero',text:'   ',start:0,end:1},{actor:'hero',text:'hello',start:0,end:1}];
+ const fixed=repairStory(broken);
+ assert.equal(fixed.shots[0].camera.length,1);
+ assert.equal(fixed.shots[0].environment.type,'plains');
+ assert.deepEqual(fixed.shots[0].dialogue,[{actor:'hero',text:'hello',start:0,end:1}]);
+ assert.doesNotThrow(()=>validatePlan(fixed));
+});
+
+test('AI inspection reports missing camera and environment without crashing on malformed dialogue',()=>{
+ const broken=plan();
+ broken.shots[0].camera=[];
+ broken.shots[0].environment=null;
+ broken.shots[0].dialogue=[null];
+ const report=inspectStory(broken,catalog);
+ assert.ok(report.issues.some(x=>x.kind==='camera'));
+ assert.ok(report.issues.some(x=>x.kind==='environment'));
+ assert.ok(report.issues.some(x=>x.kind==='dialogue'));
+});
