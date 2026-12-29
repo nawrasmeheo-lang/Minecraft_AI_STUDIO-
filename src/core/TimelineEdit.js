@@ -30,7 +30,7 @@ export function insertPoseKey(keys,frame,pose){if(!Number.isInteger(frame)||fram
 export function poseKeyCommand(object,frame){const before=structuredClone(object.userData.aiKeys||[]);const pose={position:object.position.toArray(),rotation:object.rotation.toArray().slice(0,3).map(v=>v*180/Math.PI)};const after=insertPoseKey(before,frame,pose);return {type:'animation:pose-key',execute(){object.userData.aiKeys=structuredClone(after);},undo(){object.userData.aiKeys=structuredClone(before);}};}
 
 export function sampleDirectField(keys,field,frame){
- const list=keys.filter(k=>Array.isArray(k[field])).sort((a,b)=>a.frame-b.frame);if(!list.length)return null;
+ if(!Array.isArray(keys)||!Number.isFinite(frame)||!['position','rotation'].includes(field))return null;const byFrame=new Map();for(const key of keys)if(key&&Number.isSafeInteger(key.frame)&&key.frame>=0&&Array.isArray(key[field])&&key[field].length===3&&key[field].every(Number.isFinite))byFrame.set(key.frame,key);const list=[...byFrame.values()].sort((a,b)=>a.frame-b.frame);if(!list.length)return null;
  if(frame<=list[0].frame)return [...list[0][field]];
  if(frame>=list[list.length-1].frame)return [...list[list.length-1][field]];
  const right=list.findIndex(k=>k.frame>=frame),a=list[right-1],b=list[right],t=(frame-a.frame)/(b.frame-a.frame);
