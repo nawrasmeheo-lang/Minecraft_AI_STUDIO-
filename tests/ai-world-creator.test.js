@@ -60,3 +60,13 @@ test('Gemini planner rejects malformed and out-of-range model output',async()=>{
  await assert.rejects(()=>requestAIWorldPlan('forest',{apiKey:'test',fetchImpl}));
  await assert.rejects(()=>requestAIWorldPlan('forest',{fetchImpl}));
 });
+
+test('keeps forest biome for a village in a forest and understands an oasis',()=>{
+ const village=planAIWorld('قرية صغيرة وسط غابة كثيفة مع بيوت خشبية ونهر');
+ assert.equal(village.spec.type,'forest');
+ assert.ok(village.spec.structures.includes('house'));
+ assert.ok(village.spec.details.includes('river'));
+ const oasis=planAIWorld('واحة وسط صحراء مع نخيل');
+ assert.equal(oasis.spec.type,'desert');
+ assert.ok(oasis.spec.details.includes('lake'));
+});
