@@ -33,3 +33,10 @@ test('rejects unsupported sculpt and scatter settings',()=>{
  assert.throws(()=>sculptVoxelTerrain(world,{operation:'paint',material:'lava'}));
  assert.throws(()=>scatterVoxelDetails(world,{kind:'animals',count:4}));
 });
+
+test('scatters details on top of an already fully covered terrain',()=>{
+ const terrain=[];for(let x=-3;x<=3;x++)for(let z=-3;z<=3;z++)terrain.push({asset:'grass_block',position:[x,0,z]});
+ const scattered=scatterVoxelDetails(terrain,{kind:'trees',count:5,seed:17,area:7});
+ assert.ok(scattered.length>terrain.length);
+ assert.ok(scattered.some(block=>block.asset==='oak_log'));
+});
