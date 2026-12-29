@@ -478,3 +478,8 @@ html,body{width:100%;height:100%;overflow:hidden}
 .world-edit-tools summary{cursor:pointer;color:#c8d7e6;font-size:11px;font-weight:600}
 .world-edit-tools button{width:100%;padding:7px}
 .world-edit-tools button:disabled{opacity:.45;cursor:not-allowed}
+
+.world-image-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.world-image-tools output{font-size:10px;color:#aab9c8;overflow-wrap:anywhere}
+.world-image-tools button{padding:6px 8px}
+.world-image-tools button:disabled{opacity:.45;cursor:not-allowed}
