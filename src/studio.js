@@ -330,6 +330,7 @@ const worldBuilder=document.createElement('section');worldBuilder.id='world-buil
 worldBuilder.innerHTML=`
  <div class="world-builder-heading"><strong>AI World Creator</strong><span>Prompt to world</span></div>
  <label>Describe your world<textarea id="world-ai-prompt" rows="3" maxlength="4000" placeholder="أنشئ غابة كثيفة وسط الجبال مع نهر وجسر وضباب وقت الغروب..."></textarea></label>
+ <div class="world-image-tools"><button id="world-image-pick" type="button">Use reference image</button><button id="world-image-clear" type="button" disabled>Remove image</button><output id="world-image-status">No reference image</output></div>
  <button id="world-ai-generate" type="button">Build from AI description</button>
  <div class="world-builder-heading"><strong>World & Environment</strong><span>Manual controls</span></div>
  <label>Biome<select id="world-biome"><option value="plains">Plains</option><option value="forest">Forest</option><option value="desert">Desert</option><option value="snowy">Snow</option><option value="beach">Beach</option><option value="ocean">Ocean islands</option><option value="swamp">Swamp</option><option value="village">Village</option><option value="city">City</option><option value="cave">Cave</option></select></label>
@@ -363,6 +364,10 @@ worldBuilder.innerHTML=`
 region.after(worldBuilder);
 let generatedWorld=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
+let selectedWorldImage=null;const worldImageInput=document.createElement('input');worldImageInput.type='file';worldImageInput.accept='image/png,image/jpeg,image/webp';worldImageInput.hidden=true;worldBuilder.append(worldImageInput);
+worldBuilder.querySelector('#world-image-pick').onclick=()=>worldImageInput.click();
+worldBuilder.querySelector('#world-image-clear').onclick=()=>{selectedWorldImage=null;worldImageInput.value='';worldBuilder.querySelector('#world-image-status').textContent='No reference image';worldBuilder.querySelector('#world-image-clear').disabled=true;};
+worldImageInput.onchange=()=>{const file=worldImageInput.files?.[0];if(!file)return;if(file.size>12*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){worldImageInput.value='';worldBuilder.querySelector('#world-image-status').textContent='Use PNG, JPEG or WebP up to 12 MB.';return;}selectedWorldImage=file;worldBuilder.querySelector('#world-image-status').textContent=file.name+' · '+Math.ceil(file.size/1024)+' KB';worldBuilder.querySelector('#world-image-clear').disabled=false;};
 const schematicInput=document.createElement('input');schematicInput.type='file';schematicInput.accept='.schem,application/gzip';schematicInput.hidden=true;worldBuilder.append(schematicInput);
 worldBuilder.querySelector('#world-import').onclick=()=>schematicInput.click();
 schematicInput.onchange=async()=>{
@@ -382,9 +387,9 @@ worldBuilder.querySelector('#world-ai-generate').onclick=async()=>{
   const prompt=worldValue('world-ai-prompt'),options={seed:Number(worldValue('world-seed')),size:Number(worldValue('world-size'))};let plan,mode='local';
   const keys=await geminiKeys();
   if(keys.length){
-   try{plan=await requestAIWorldPlan(prompt,{...options,apiKey:keys[0],model:$('#model').value.trim()||'gemini-2.0-flash'});mode='Gemini AI';}
-   catch(error){if(error?.name==='AbortError')throw error;plan=planAIWorld(prompt,options);mode='Local fallback — Gemini unavailable: '+error.message;}
-  }else{plan=planAIWorld(prompt,options);mode='Local planner — add a Gemini API key in Settings for generative AI.';}
+   try{plan=await requestAIWorldPlan(prompt,{...options,image:selectedWorldImage,apiKey:keys[0],model:$('#model').value.trim()||'gemini-2.0-flash'});mode=selectedWorldImage?'Gemini AI · image guided':'Gemini AI';}
+   catch(error){if(error?.name==='AbortError'||selectedWorldImage)throw error;plan=planAIWorld(prompt,options);mode='Local fallback — Gemini unavailable: '+error.message;}
+  }else{if(selectedWorldImage)throw Error('Image-to-world needs a saved Gemini API key. Add it in Settings.');plan=planAIWorld(prompt,options);mode='Local planner — add a Gemini API key in Settings for generative AI.';}
   const spec=plan.spec;
   for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
   worldBuilder.querySelector('#world-generate').click();
