@@ -82,3 +82,15 @@ test('Gemini planner attaches supported reference images as inline data',async()
  assert.equal(result.spec.type,'beach');
  await assert.rejects(()=>requestAIWorldPlan('x',{apiKey:'test',image:new Blob(['x'],{type:'image/gif'}),fetchImpl}));
 });
+
+test('AI world editing includes current settings and preserves context in the request',async()=>{
+ const {requestAIWorldEdit}=await import('../src/core/AIWorldCreator.js');
+ let prompt='';
+ const fetchImpl=async(_url,options)=>{prompt=JSON.parse(options.body).contents[0].parts[0].text;return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({type:'forest',terrain:'mountains',weather:'rain',timeOfDay:'night',size:32,seed:12,structures:['castle'],details:['river','lanterns']})}]}}]})};};
+ const current={type:'forest',terrain:'mountains',weather:'clear',timeOfDay:'day',size:32,seed:12,structures:['house'],details:['river']};
+ const result=await requestAIWorldEdit('أضف قلعة وأجواء ليلية',current,{apiKey:'test',fetchImpl});
+ assert.match(prompt,/Current world settings/);
+ assert.match(prompt,/house/);
+ assert.match(prompt,/أضف قلعة/);
+ assert.equal(result.spec.timeOfDay,'night');
+});
