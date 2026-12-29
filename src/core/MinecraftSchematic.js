@@ -16,7 +16,7 @@ export function normalizeSchematicBlocks(blocks){
  const map=new Map();
  for(const block of blocks){if(!block||!Object.hasOwn(BLOCKS,block.asset)||!Array.isArray(block.position)||block.position.length!==3||!block.position.every(Number.isFinite))throw Error('World contains an unsupported block.');const p=block.position.map(Math.round);if(p.some(v=>Math.abs(v)>32767))throw Error('World coordinates exceed schematic limits.');map.set(p.join(','),{asset:BLOCKS[block.asset],position:p});}
  if(!map.size)throw Error('World has no exportable blocks.');
- const positions=[...map.values()],min=[0,1,2].map(i=>Math.min(...positions.map(v=>v.position[i]))),max=[0,1,2].map(i=>Math.max(...positions.map(v=>v.position[i]))),size=max.map((v,i)=>v-min[i]+1),volume=size[0]*size[1]*size[2];
+ const positions=[...map.values()],min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const item of positions)for(let i=0;i<3;i++){min[i]=Math.min(min[i],item.position[i]);max[i]=Math.max(max[i],item.position[i]);}const size=max.map((v,i)=>v-min[i]+1),volume=size[0]*size[1]*size[2];
  if(size.some(v=>v>32767)||volume>MAX_VOLUME)throw Error('World is too large for a single schematic (maximum 1,048,576 cells).');
  return {positions,min,max,size,volume};
 }
