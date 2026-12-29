@@ -76,18 +76,19 @@ export function ikCommand(chain,target,options){let before;return {type:'ik',exe
  */
 export function createGaitFootController(chain,{contact=0,toeOff=.6,fade=.1,...options}={}){
  if(![contact,toeOff,fade].every(Number.isFinite)||contact<0||contact>=1||toeOff<0||toeOff>=1||contact===toeOff||fade<0||fade>.5)throw Error('Invalid gait phase');
- const plant=createFootPlant(chain,options);
+ const plant=createFootPlant(chain,options);let lastPhase=null,lastCycle=null;
  const stance=(toeOff-contact+1)%1;
  return {
   update(phase,{enabled=true,weight=1}={}){
    if(!Number.isFinite(phase)||!Number.isFinite(weight)||weight<0||weight>1)throw Error('Invalid gait update');
+   const cycle=Math.floor(phase-contact+1e-12);if((lastPhase!==null&&phase<lastPhase)||(lastCycle!==null&&cycle!==lastCycle))plant.release();lastPhase=phase;lastCycle=cycle;
    const p=((phase%1)+1)%1;let d=(p-contact+1)%1;if(1-d<1e-12)d=0;
    if(!enabled||weight===0||d+1e-12>=stance){plant.release();return {applied:false,active:false};}
    if(!plant.active)plant.capture();
    const blend=fade===0?1:Math.min(1,d/fade,(stance-d)/fade);
    return {...plant.apply(weight*blend),active:true};
   },
-  reset(){plant.release();},
+  reset(){plant.release();lastPhase=null;lastCycle=null;},
   get active(){return plant.active;}
  };
 }
@@ -103,7 +104,7 @@ export function createMotionFootRuntime(root,definitions=[]){
  let last=null;
  return {reset(){entries.forEach(e=>e.controller.reset());last=null;},update(frame){
   if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid gait frame');
-  if(last!==null&&(frame<last||frame-last>1))entries.forEach(e=>e.controller.reset());
+  if(last!==null&&frame<last)entries.forEach(e=>e.controller.reset());
   last=frame;
   return entries.map(({d,controller})=>controller.update((frame-d.start)/(d.end-d.start)*d.cycles,{enabled:frame>=d.start&&frame<d.end}));
  }};
