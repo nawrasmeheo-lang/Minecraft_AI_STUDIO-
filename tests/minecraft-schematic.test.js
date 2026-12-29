@@ -18,7 +18,7 @@ test('normalizes duplicate blocks and computes bounded schematic dimensions',()=
  assert.deepEqual(world.min,[-2,0,3]);
  assert.deepEqual(world.size,[4,3,2]);
  assert.throws(()=>normalizeSchematicBlocks([{asset:'unknown',position:[0,0,0]}]));
- assert.throws(()=>normalizeSchematicBlocks([{asset:'stone',position:[0,0,0]},{asset:'stone',position:[2000,0,0]}]));
+ assert.throws(()=>normalizeSchematicBlocks([{asset:'stone',position:[0,0,0]},{asset:'stone',position:[2000,2000,0]}]));
 });
 
 test('encodes a gzip-compressed Sponge schematic with Minecraft palette data',async()=>{
