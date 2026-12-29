@@ -31,7 +31,7 @@ import * as THREE from 'three';
 import {mountWorkspace} from './core/Workspace.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {importWorld} from './core/WorldImporter.js';
-import {collectVoxelBlocks,encodeSchematic} from './core/MinecraftSchematic.js';
+import {collectVoxelBlocks,encodeSchematic,decodeSchematic} from './core/MinecraftSchematic.js';
 import {sculptVoxelTerrain,scatterVoxelDetails} from './core/WorldSculptor.js';
 import {requestAIWorldPlan} from './core/AIWorldCreator.js';
 import {invoke} from '@tauri-apps/api/core';
@@ -342,7 +342,7 @@ worldBuilder.innerHTML=`
  <label>Seed<input id="world-seed" type="number" min="0" max="2147483647" value="7"></label>
  <label>Structures<input id="world-structures" maxlength="400" placeholder="wooden bridge, ruined tower"></label>
  <label>Details<input id="world-details" maxlength="500" placeholder="lanterns, river, moss"></label>
- <div class="world-builder-actions"><button id="world-generate" type="button">Generate world</button><button id="world-clear" type="button">Clear generated</button><button id="world-export" type="button" disabled>Export .schem</button></div>
+ <div class="world-builder-actions"><button id="world-generate" type="button">Generate world</button><button id="world-clear" type="button">Clear generated</button><button id="world-export" type="button" disabled>Export .schem</button><button id="world-import" type="button">Import .schem</button></div>
  <details class="world-edit-tools"><summary>Terrain sculpt & details</summary>
   <div class="world-builder-grid">
    <label>Terrain tool<select id="world-sculpt-operation"><option value="raise">Raise</option><option value="lower">Lower</option><option value="flatten">Flatten</option><option value="smooth">Smooth</option><option value="paint">Paint surface</option></select></label>
@@ -363,6 +363,19 @@ worldBuilder.innerHTML=`
 region.after(worldBuilder);
 let generatedWorld=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
+const schematicInput=document.createElement('input');schematicInput.type='file';schematicInput.accept='.schem,application/gzip';schematicInput.hidden=true;worldBuilder.append(schematicInput);
+worldBuilder.querySelector('#world-import').onclick=()=>schematicInput.click();
+schematicInput.onchange=async()=>{
+ const file=schematicInput.files?.[0];if(!file)return;const button=worldBuilder.querySelector('#world-import');button.disabled=true;
+ try{
+  const blocks=await decodeSchematic(file),next=buildEnvironmentPreview(blocks);
+  if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
+  generatedWorld=next;generatedEnvironment=null;generatedWorld.name='Imported Sponge schematic';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);
+  worldBuilder.querySelector('#world-export').disabled=false;worldBuilder.querySelector('#world-sculpt-apply').disabled=false;worldBuilder.querySelector('#world-scatter-apply').disabled=false;
+  setFrame(frame);tree();worldBuilder.querySelector('#world-builder-status').textContent='Imported '+file.name+' · '+blocks.length.toLocaleString()+' blocks';
+ }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
+ finally{button.disabled=false;schematicInput.value='';}
+};
 worldBuilder.querySelector('#world-ai-generate').onclick=async()=>{
  const button=worldBuilder.querySelector('#world-ai-generate');button.disabled=true;const original=button.textContent;button.textContent='Generating…';
  try{
