@@ -281,3 +281,5 @@ test('studio rig snapshots include rest rotation required by local AI',async()=>
 });
 
 test('local animation rejects invalid rigs before rig detection',()=>{assert.throws(()=>generateLocalMotion(null,'walk'),/حمّل شخصية/);assert.throws(()=>generateLocalMotion(undefined,'idle'),/حمّل شخصية/);assert.throws(()=>generateLocalMotion([],'walk'),/حمّل شخصية/);});
+
+test('local semantic tracks reject malformed rig entries explicitly',async()=>{const {localBoneTracks}=await import('../src/core/LocalDirector.js');for(const rig of [null,[null],[{}],[{name:12}]])assert.throws(()=>localBoneTracks(rig,'walk',0,24,24),/هيكل الشخصية/);});
