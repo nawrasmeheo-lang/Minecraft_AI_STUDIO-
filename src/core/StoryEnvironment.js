@@ -26,7 +26,7 @@ function noise(x,z,seed){let n=Math.imul(x,374761393)+Math.imul(z,668265263)+Mat
 function smoothNoise(x,z,seed){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;const fade=t=>t*t*(3-2*t),lerp=(a,b,t)=>a+(b-a)*t;const a=lerp(noise(ix,iz,seed),noise(ix+1,iz,seed),fade(fx)),b=lerp(noise(ix,iz+1,seed),noise(ix+1,iz+1,seed),fade(fx));return lerp(a,b,fade(fz));}
 function fractal(x,z,seed){return smoothNoise(x*.22,z*.22,seed)*.55+smoothNoise(x*.49,z*.49,seed+17)*.3+smoothNoise(x*.93,z*.93,seed+43)*.15;}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-function structureBlocks(name,add,half,seed){
+function structureBlocks(name,add,half,seed,surfaceAt=()=>0){
  const n=name.normalize('NFKC').toLowerCase();
  const stone=/castle|castle|fort|tower|wall|ruin|قلعه|برج|سور|حصن|اطلال/.test(n);
  const wood=/house|home|hut|village|بيت|منزل|كوخ|قرية/.test(n);
@@ -34,14 +34,15 @@ function structureBlocks(name,add,half,seed){
  const material=stone?'stone':wood?'oak_log':'cobblestone';
  const cx=Math.floor((noise(seed,name.length,seed)*2-1)*Math.max(1,half-3));
  const cz=Math.floor((noise(name.length,seed,seed+7)*2-1)*Math.max(1,half-3));
- if(bridge){for(let x=-3;x<=3;x++)add('oak_log',cx+x,1,cz);for(const x of [-3,3])for(let y=0;y<3;y++)add('oak_log',cx+x,y,cz);return;}
+ const baseY=Math.max(0,surfaceAt(cx,cz));
+ if(bridge){for(let x=-3;x<=3;x++)add('oak_log',cx+x,baseY+1,cz);for(const x of [-3,3])for(let y=0;y<3;y++)add('oak_log',cx+x,baseY+y,cz);return;}
  const width=wood?5:7,height=wood?4:8;
  for(let x=-Math.floor(width/2);x<=Math.floor(width/2);x++)for(let z=-Math.floor(width/2);z<=Math.floor(width/2);z++){
   const edge=Math.abs(x)===Math.floor(width/2)||Math.abs(z)===Math.floor(width/2);
-  if(edge)for(let y=0;y<height;y++)add(material,cx+x,y,cz+z);
+  if(edge)for(let y=0;y<height;y++)add(material,cx+x,baseY+y,cz+z);
  }
- if(wood){for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)add('oak_planks',cx+x,0,cz+z);}
- else for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)add('stone',cx+x,height,cz+z);
+ if(wood){for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)add('oak_planks',cx+x,baseY,cz+z);}
+ else for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++)add('stone',cx+x,baseY+height,cz+z);
 }
 export function environmentLayout(input){
  const e=environmentFor(input),blocks=[],half=Math.floor(e.size/2);
@@ -91,8 +92,8 @@ export function environmentLayout(input){
    if(Math.abs(X)===half-1||Math.abs(Z)===half-1)for(let y=1;y<=5;y++)add('stone',X,y,Z);
   }
  }
- for(const [i,name] of e.structures.entries())structureBlocks(name,add,half,e.seed+i*31);
- if(e.type==='village'&&!e.structures.length)for(let i=0;i<4;i++)structureBlocks('village house',add,half,e.seed+i*47);
+ for(const [i,name] of e.structures.entries())structureBlocks(name,add,half,e.seed+i*31,heightAt);
+ if(e.type==='village'&&!e.structures.length)for(let i=0;i<4;i++)structureBlocks('village house',add,half,e.seed+i*47,heightAt);
  for(const [i,detail] of e.details.entries()){
   const n=detail.normalize('NFKC').toLowerCase(),x=Math.floor((noise(i,e.seed,e.seed+13)*2-1)*Math.max(1,half-2)),z=Math.floor((noise(e.seed,i,e.seed+29)*2-1)*Math.max(1,half-2)),h=Math.max(0,heightAt(x,z));
   if(/lamp|lantern|light|مصابيح|فوانيس|اضاءه/.test(n))add('glowstone',x,h+2,z);
