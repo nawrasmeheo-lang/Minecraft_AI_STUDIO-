@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {collectVoxelBlocks,normalizeSchematicBlocks,encodeSchematic} from '../src/core/MinecraftSchematic.js';
+import {collectVoxelBlocks,normalizeSchematicBlocks,encodeSchematic,decodeSchematic} from '../src/core/MinecraftSchematic.js';
 
 test('collects block positions from instanced world meshes',()=>{
  const group=new THREE.Group(),geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshBasicMaterial();
@@ -27,4 +27,10 @@ test('encodes a gzip-compressed Sponge schematic with Minecraft palette data',as
  const bytes=new Uint8Array(await blob.arrayBuffer());
  assert.deepEqual([...bytes.slice(0,2)],[0x1f,0x8b]);
  assert.ok(bytes.length>32);
+});
+
+test('round-trips Sponge schematics including negative world offsets',async()=>{
+ const source=[{asset:'grass_block',position:[-4,2,7]},{asset:'oak_log',position:[-3,3,7]},{asset:'water',position:[-4,3,8]}];
+ const blob=await encodeSchematic(source),decoded=await decodeSchematic(blob);
+ assert.deepEqual(decoded.sort((a,b)=>a.position.join(',').localeCompare(b.position.join(','))),source.sort((a,b)=>a.position.join(',').localeCompare(b.position.join(','))));
 });
