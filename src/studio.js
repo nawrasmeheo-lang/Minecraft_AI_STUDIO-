@@ -293,7 +293,7 @@ const region=document.createElement('button');region.textContent='Generate regio
 
 
 import {requestStoryWithRepair,inspectStory,compileStory} from './core/StoryDirector.js';
-import {environmentLayout} from './core/StoryEnvironment.js';
+import {environmentFor,environmentLayout} from './core/StoryEnvironment.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
 import lecXAddonSource from '../blender-bridge/lecx_addon.py?raw';
 const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
@@ -321,6 +321,46 @@ function buildEnvironmentPreview(spec){
  group.userData.instanceCount=[...batches.values()].reduce((n,b)=>n+b.positions.length,0);
  return group;
 }
+// Standalone procedural world builder.
+const worldBuilder=document.createElement('section');worldBuilder.id='world-builder';worldBuilder.className='world-builder';
+worldBuilder.innerHTML=`
+ <div class="world-builder-heading"><strong>World & Environment</strong><span>Procedural</span></div>
+ <label>Biome<select id="world-biome"><option value="plains">Plains</option><option value="forest">Forest</option><option value="desert">Desert</option><option value="snowy">Snow</option><option value="beach">Beach</option><option value="ocean">Ocean islands</option><option value="swamp">Swamp</option><option value="village">Village</option><option value="city">City</option><option value="cave">Cave</option></select></label>
+ <div class="world-builder-grid">
+  <label>Terrain<select id="world-terrain"><option value="flat">Flat</option><option value="hills">Hills</option><option value="mountains">Mountains</option><option value="islands">Islands</option><option value="valley">Valley</option></select></label>
+  <label>Weather<select id="world-weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="fog">Fog</option><option value="storm">Storm</option></select></label>
+  <label>Time<select id="world-time"><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night</option></select></label>
+  <label>Size<select id="world-size"><option>16</option><option selected>24</option><option>32</option><option>40</option><option>48</option><option>64</option></select></label>
+ </div>
+ <label>Seed<input id="world-seed" type="number" min="0" max="2147483647" value="7"></label>
+ <label>Structures<input id="world-structures" maxlength="400" placeholder="wooden bridge, ruined tower"></label>
+ <label>Details<input id="world-details" maxlength="500" placeholder="lanterns, river, moss"></label>
+ <div class="world-builder-actions"><button id="world-generate" type="button">Generate world</button><button id="world-clear" type="button">Clear generated</button></div>
+ <p id="world-builder-status" role="status" aria-live="polite">Choose a biome and generate a world.</p>`;
+region.after(worldBuilder);
+let generatedWorld=null;
+const worldValue=id=>worldBuilder.querySelector('#'+id).value;
+worldBuilder.querySelector('#world-biome').addEventListener('change',()=>{
+ const biome=worldValue('world-biome'),terrainField=worldBuilder.querySelector('#world-terrain');
+ if(biome==='ocean')terrainField.value='islands';else if(biome==='cave')terrainField.value='valley';
+});
+worldBuilder.querySelector('#world-generate').onclick=()=>{
+ const button=worldBuilder.querySelector('#world-generate');button.disabled=true;
+ try{
+  const spec=environmentFor({type:worldValue('world-biome'),size:Number(worldValue('world-size')),seed:Number(worldValue('world-seed')),terrain:worldValue('world-terrain'),weather:worldValue('world-weather'),timeOfDay:worldValue('world-time'),structures:worldValue('world-structures').split(',').map(v=>v.trim()).filter(Boolean),details:worldValue('world-details').split(',').map(v=>v.trim()).filter(Boolean)});
+  const next=buildEnvironmentPreview(spec);
+  if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
+  generatedWorld=next;generatedWorld.name='Generated '+spec.type+' world';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);
+  tree();window.draw();
+  worldBuilder.querySelector('#world-builder-status').textContent='Generated '+spec.type+' · '+spec.size+'×'+spec.size+' · seed '+spec.seed+' · '+generatedWorld.userData.instanceCount.toLocaleString()+' blocks';
+  status('#viewport-status','World generated: '+spec.type);
+ }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
+ finally{button.disabled=false;}
+};
+worldBuilder.querySelector('#world-clear').onclick=()=>{
+ if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;tree();window.draw();}
+ worldBuilder.querySelector('#world-builder-status').textContent='Generated world cleared.';
+};
 async function previewStory(plan){
  const staged=[],stagedEnvironments=[];
  try{
