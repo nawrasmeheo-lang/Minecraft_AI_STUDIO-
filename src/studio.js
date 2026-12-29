@@ -266,13 +266,20 @@ function clearStoryPreview(){
 function buildEnvironmentPreview(spec){
  const group=new THREE.Group();group.name='Environment '+spec.type;group.userData.storyEnvironment=true;
  const colors={grass_block:0x558b45,dirt:0x795548,sand:0xd9c28c,water:0x3975b5,stone:0x777777,oak_log:0x7a4b27,oak_leaves:0x3e7f37,oak_planks:0x9a7446,cobblestone:0x666a70,glowstone:0xf5cf62,poppy:0xc83d48,oak_fence:0x8a6138,moss_block:0x426d37,snow_block:0xf0f5fa,spruce_log:0x60452f,spruce_leaves:0x315b46,cactus:0x3b8b4b};
- const byAsset=new Map();for(const item of environmentLayout(spec)){if(!byAsset.has(item.asset))byAsset.set(item.asset,[]);byAsset.get(item.asset).push(item.position);}
- for(const [asset,positions] of byAsset){
-  const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshStandardMaterial({color:colors[asset]??0x888888,transparent:asset==='water',opacity:asset==='water'?.72:1});
-  const mesh=new THREE.InstancedMesh(geometry,material,positions.length),dummy=new THREE.Object3D();
-  for(let i=0;i<positions.length;i++){dummy.position.fromArray(positions[i]);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
-  mesh.instanceMatrix.needsUpdate=true;mesh.name=asset;group.add(mesh);
+ // Spatial batches limit each GPU draw and allow Three.js frustum culling.
+ const batches=new Map(),chunkSize=32;
+ for(const item of environmentLayout(spec)){
+  const p=item.position,key=item.asset+'|'+p.map(v=>Math.floor(v/chunkSize)).join(',');
+  let batch=batches.get(key);if(!batch){batch={asset:item.asset,positions:[]};batches.set(key,batch);}batch.positions.push(p);
  }
+ const dummy=new THREE.Object3D(),geometry=new THREE.BoxGeometry(1,1,1),materials=new Map();
+ for(const {asset,positions} of batches.values()){
+  let material=materials.get(asset);if(!material){material=new THREE.MeshStandardMaterial({color:colors[asset]??0x888888,transparent:asset==='water',opacity:asset==='water'?.72:1});materials.set(asset,material);}
+  const mesh=new THREE.InstancedMesh(geometry,material,positions.length);
+  for(let i=0;i<positions.length;i++){dummy.position.fromArray(positions[i]);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
+  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.name=asset;mesh.userData.instanceCount=positions.length;group.add(mesh);
+ }
+ group.userData.instanceCount=[...batches.values()].reduce((n,b)=>n+b.positions.length,0);
  return group;
 }
 async function previewStory(plan){
