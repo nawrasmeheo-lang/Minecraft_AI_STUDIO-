@@ -53,3 +53,54 @@ export async function encodeSchematic(blocks,{dataVersion=3465}={}){
  const compressed=new Blob([w.result()]).stream().pipeThrough(new CompressionStream('gzip'));
  return new Blob([await new Response(compressed).arrayBuffer()],{type:'application/octet-stream'});
 }
+
+const BLOCK_NAMES=Object.fromEntries(Object.entries(BLOCKS).map(([name,id])=>[id,name]));
+class NBTReader{
+ constructor(bytes){this.bytes=bytes;this.offset=0;}
+ need(n){if(!Number.isSafeInteger(n)||n<0||this.offset+n>this.bytes.length)throw Error('Truncated or invalid schematic NBT.');}
+ byte(){this.need(1);return this.bytes[this.offset++];}
+ short(){this.need(2);const v=(this.bytes[this.offset]<<8)|this.bytes[this.offset+1];this.offset+=2;return v>32767?v-65536:v;}
+ int(){this.need(4);const v=(this.bytes[this.offset]*0x1000000)+(this.bytes[this.offset+1]<<16)+(this.bytes[this.offset+2]<<8)+this.bytes[this.offset+3];this.offset+=4;return v|0;}
+ string(){const n=this.byte()*256+this.byte();this.need(n);const value=new TextDecoder().decode(this.bytes.subarray(this.offset,this.offset+n));this.offset+=n;return value;}
+ payload(type,depth=0){
+  if(depth>16)throw Error('Schematic NBT nesting limit.');
+  if(type===1)return this.byte()<<24>>24;
+  if(type===2)return this.short();
+  if(type===3)return this.int();
+  if(type===4){this.need(8);const v=new DataView(this.bytes.buffer,this.bytes.byteOffset+this.offset,8).getBigInt64(0,false);this.offset+=8;return Number(v);}
+  if(type===5){this.need(4);const v=new DataView(this.bytes.buffer,this.bytes.byteOffset+this.offset,4).getFloat32(0,false);this.offset+=4;return v;}
+  if(type===6){this.need(8);const v=new DataView(this.bytes.buffer,this.bytes.byteOffset+this.offset,8).getFloat64(0,false);this.offset+=8;return v;}
+  if(type===7){const n=this.int();if(n<0||n>1048576)throw Error('Invalid NBT byte array length.');this.need(n);const v=this.bytes.slice(this.offset,this.offset+n);this.offset+=n;return v;}
+  if(type===8)return this.string();
+  if(type===9){const child=this.byte(),n=this.int();if(n<0||n>1048576||child>12)throw Error('Invalid NBT list.');const list=[];for(let i=0;i<n;i++)list.push(this.payload(child,depth+1));return list;}
+  if(type===10){const out={};while(true){const child=this.byte();if(child===0)break;if(child>12)throw Error('Unknown NBT tag.');const name=this.string();if(Object.hasOwn(out,name))throw Error('Duplicate NBT tag.');out[name]=this.payload(child,depth+1);}return out;}
+  if(type===11){const n=this.int();if(n<0||n>1048576)throw Error('Invalid NBT int array length.');const v=[];for(let i=0;i<n;i++)v.push(this.int());return v;}
+  if(type===12){const n=this.int();if(n<0||n>1048576)throw Error('Invalid NBT long array length.');const v=[];for(let i=0;i<n;i++){this.need(8);v.push(new DataView(this.bytes.buffer,this.bytes.byteOffset+this.offset,8).getBigInt64(0,false));this.offset+=8;}return v;}
+  throw Error('Unsupported NBT tag type.');
+ }
+}
+function decodeVarints(bytes,count){
+ const values=new Uint32Array(count);let cursor=0;
+ for(let i=0;i<count;i++){let value=0,shift=0,done=false;while(cursor<bytes.length&&shift<=28){const b=bytes[cursor++];value|=(b&127)<<shift;if(!(b&128)){done=true;break;}shift+=7;}if(!done)throw Error('Invalid schematic block palette data.');values[i]=value>>>0;}
+ if(cursor!==bytes.length)throw Error('Unexpected trailing schematic palette bytes.');
+ return values;
+}
+export async function decodeSchematic(input){
+ if(typeof DecompressionStream!=='function')throw Error('GZIP decompression is unavailable in this browser.');
+ const blob=input instanceof Blob?input:new Blob([input]);if(blob.size<10||blob.size>32*1024*1024)throw Error('Schematic file size is invalid.');
+ const stream=blob.stream().pipeThrough(new DecompressionStream('gzip'));
+ const reader=stream.getReader(),chunks=[];let total=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>32*1024*1024)throw Error('Decompressed schematic exceeds 32 MB.');chunks.push(value);}}finally{reader.releaseLock();}
+ const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+ const nbt=new NBTReader(bytes),rootType=nbt.byte();if(rootType!==10)throw Error('Sponge schematic root must be a compound.');const rootName=nbt.string();if(rootName!=='Schematic'&&rootName!=='')throw Error('Unsupported schematic root.');
+ const root=nbt.payload(10);if(nbt.offset!==bytes.length)throw Error('Unexpected trailing NBT content.');
+ const width=root.Width,height=root.Height,length=root.Length,volume=width*height*length;
+ if(!Number.isInteger(width)||!Number.isInteger(height)||!Number.isInteger(length)||width<1||height<1||length<1||width>32767||height>32767||length>32767||!Number.isSafeInteger(volume)||volume>MAX_VOLUME)throw Error('Schematic dimensions exceed the supported limit.');
+ const palette=root.Blocks?.Palette,data=root.Blocks?.Data,offsets=root.Offset;
+ if(!palette||typeof palette!=='object'||!(data instanceof Uint8Array)||!Array.isArray(offsets)||offsets.length!==3||offsets.some(v=>!Number.isInteger(v)))throw Error('Schematic is missing required Sponge block data.');
+ const paletteByIndex=new Map();for(const [name,index] of Object.entries(palette)){if(!Number.isInteger(index)||index<0||index>1048575||paletteByIndex.has(index))throw Error('Invalid schematic palette.');paletteByIndex.set(index,name);}
+ const cells=decodeVarints(data,volume),blocks=[];
+ for(let index=0;index<cells.length;index++){const paletteIndex=cells[index],id=paletteByIndex.get(paletteIndex);if(id===undefined)throw Error('Schematic references a missing palette entry.');if(id==='minecraft:air')continue;const asset=BLOCK_NAMES[id];if(!asset)throw Error('Unsupported block in schematic: '+id);const x=index%width,z=Math.floor(index/width)%length,y=Math.floor(index/(width*length));blocks.push({asset,position:[offsets[0]+x,offsets[1]+y,offsets[2]+z]});}
+ if(!blocks.length)throw Error('Schematic contains no supported blocks.');
+ return blocks;
+}
