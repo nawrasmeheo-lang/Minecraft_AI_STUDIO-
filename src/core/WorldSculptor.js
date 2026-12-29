@@ -30,11 +30,11 @@ export function sculptVoxelTerrain(input,{operation,center=[0,0],radius=4,streng
 }
 export function scatterVoxelDetails(input,{kind='trees',count=12,seed=7,area=24}={}){
  if(!Array.isArray(input)||input.length>32000||!['trees','rocks','flowers','lanterns'].includes(kind)||!Number.isInteger(count)||count<1||count>128||!Number.isInteger(seed)||seed<0||seed>2147483647||!Number.isInteger(area)||area<4||area>64)throw Error('Invalid detail scatter settings.');
- const blocks=[...input],occupied=new Set(input.map(b=>key(b.position[0],b.position[2]))),half=Math.floor(area/2);
+ const blocks=[...input],added=new Set(),surface=new Map(),half=Math.floor(area/2);for(const block of input)if(SOLID.has(block.asset)){const k=key(block.position[0],block.position[2]),old=surface.get(k);if(old===undefined||block.position[1]>old)surface.set(k,block.position[1]);}
  const random=i=>{let n=Math.imul(seed+i*374761393,668265263);n=Math.imul(n^(n>>>13),1274126177);return (n^(n>>>16))>>>0;};
  for(let i=0;i<count&&blocks.length<32000;i++){
-  const x=(random(i)%area)-half,z=(random(i+count)%area)-half,k=key(x,z);if(occupied.has(k))continue;occupied.add(k);
-  const ground=input.filter(b=>b.position[0]===x&&b.position[2]===z&&SOLID.has(b.asset)).sort((a,b)=>b.position[1]-a.position[1])[0];const y=ground?.position[1]??0;
+  const x=(random(i)%area)-half,z=(random(i+count)%area)-half,k=key(x,z);if(added.has(k))continue;added.add(k);
+  const y=surface.get(k)??0;
   if(kind==='trees'){for(let h=1;h<=4;h++)blocks.push({asset:'oak_log',position:[x,y+h,z]});for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)blocks.push({asset:'oak_leaves',position:[x+dx,y+4+Math.max(0,1-Math.abs(dx)-Math.abs(dz)),z+dz]});}
   if(kind==='rocks')for(let h=1;h<=2;h++)blocks.push({asset:'stone',position:[x,y+h,z]});
   if(kind==='flowers')blocks.push({asset:'poppy',position:[x,y+1,z]});
