@@ -16,7 +16,7 @@ export function sculptVoxelTerrain(input,{operation,center=[0,0],radius=4,streng
  for(const [k,height] of surface){const [x,z]=k.split(',').map(Number);if(!inside(x,z))continue;let delta=0;
   if(operation==='raise')delta=strength;
   if(operation==='lower')delta=-strength;
-  if(operation==='flatten')delta=clamp(strength-height,-strength,strength);
+  if(operation==='flatten')delta=clamp(strength-height,-16,16);
   if(operation==='smooth'){let total=0,count=0;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const h=surface.get(key(x+dx,z+dz));if(h!==undefined){total+=h;count++;}}delta=clamp(Math.round(total/Math.max(1,count))-height,-strength,strength);}
   target.set(k,{delta,paint:operation==='paint'});
  }
