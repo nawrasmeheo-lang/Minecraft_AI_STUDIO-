@@ -29,3 +29,11 @@ test('large forests use layered tree canopies',()=>{
  assert.ok(forest.filter(block=>block.asset==='oak_log').length>10);
  assert.ok(forest.filter(block=>block.asset==='oak_leaves').length>10);
 });
+
+test('desert oasis with palms generates water and palm canopies',()=>{
+ const spec=environmentFor({type:'desert',size:32,seed:21,details:['lake','palm']});
+ const blocks=environmentLayout(spec);
+ assert.ok(blocks.some(block=>block.asset==='water'));
+ assert.ok(blocks.some(block=>block.asset==='oak_log'&&block.position[1]>=5));
+ assert.ok(blocks.some(block=>block.asset==='oak_leaves'&&block.position[1]>=5));
+});
