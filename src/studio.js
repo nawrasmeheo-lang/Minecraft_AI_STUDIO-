@@ -46,7 +46,11 @@ window.addEventListener('error',event=>status('#ai-status','تعذر تشغيل 
 window.addEventListener('unhandledrejection',event=>status('#ai-status','تعذر تنفيذ العملية: '+String(event.reason?.message||event.reason||'خطأ غير معروف')));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x202830);
 const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(3,2,4);camera.lookAt(0,0,0);
-const grid=new THREE.GridHelper(20,20);scene.add(grid);scene.add(new THREE.HemisphereLight(0xffffff,0x46566a,1.5));const keyLight=new THREE.DirectionalLight(0xffffff,2);keyLight.position.set(4,8,6);scene.add(keyLight);
+const grid=new THREE.GridHelper(20,20);scene.add(grid);
+const hemiLight=new THREE.HemisphereLight(0xffffff,0x46566a,1.5);scene.add(hemiLight);
+const keyLight=new THREE.DirectionalLight(0xffffff,2);keyLight.position.set(4,8,6);scene.add(keyLight);
+scene.fog=new THREE.Fog(0x202830,45,180);
+
 window.__studioModelCamera=camera;let renderer,controls,viewportCamera=camera;const setViewportCamera=next=>{viewportCamera=next;window.__studioModelCamera=next;const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);if(next.isOrthographicCamera){const span=next.userData.viewHeight||10;next.left=-span*w/h/2;next.right=span*w/h/2;next.top=span/2;next.bottom=-span/2;}else next.aspect=w/h;next.updateProjectionMatrix();window.draw?.();};try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;$('#app').prepend(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',()=>window.draw());const resize=()=>{const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);renderer.setSize(w,h,false);setViewportCamera(viewportCamera);};const observer=new ResizeObserver(resize);observer.observe($('#app'));resize();window.addEventListener('pagehide',()=>{observer.disconnect();grid.geometry.dispose();[].concat(grid.material).forEach(m=>m.dispose());controls.dispose();renderer.dispose();},{once:true});renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();status('#viewport-status','فُقد اتصال الرسوميات. أعد فتح التطبيق إذا لم تعد المعاينة.');});const perf=document.createElement('output');perf.setAttribute('aria-label','أداء العرض');Object.assign(perf.style,{position:'absolute',insetInlineStart:'8px',top:'8px',zIndex:'5',pointerEvents:'none',padding:'4px 8px',background:'#000b',color:'#fff',borderRadius:'4px',font:'12px monospace'});$('#app').append(perf);let pending=0,lastPerf=0;const samples=[];window.draw=()=>{if(pending)return;pending=requestAnimationFrame(now=>{pending=0;const start=performance.now();renderer.render(scene,viewportCamera);const elapsed=performance.now()-start;samples.push(elapsed);if(samples.length>60)samples.shift();if(now-lastPerf<250)return;lastPerf=now;const info=renderer.info.render,avg=samples.reduce((a,b)=>a+b,0)/samples.length;perf.textContent='المثلثات: '+info.triangles.toLocaleString('ar')+' | استدعاءات الرسم: '+info.calls.toLocaleString('ar')+' | زمن العرض CPU: '+avg.toFixed(1)+' ms | الذاكرة الهندسية: '+renderer.info.memory.geometries;});};renderer.domElement.addEventListener('webglcontextrestored',()=>{status('#viewport-status','تمت استعادة الرسوميات');window.draw();});}catch(e){status('#viewport-status','تعذر تشغيل المعاينة ثلاثية الأبعاد: '+String(e));window.draw=()=>{};}
 const workbenchHost=document.createElement('div');workbenchHost.setAttribute('aria-label','مكتبة الشخصيات والحركات');workbenchHost.className='workbench-host';document.querySelector('.assets-panel').append(workbenchHost);let assetWorkbench=null;assetWorkbench=mountAssetWorkbench(workbenchHost,{onAdd:(model,assetMotion)=>{const actorId=crypto.randomUUID();model.userData.actorId=actorId;model.traverse(o=>{if(o.userData.modelId&&!o.userData.modelId.startsWith(actorId+'/'))o.userData.modelId=actorId+'/'+o.userData.modelId;});root.add(model);if(assetMotion){model.userData.localAssetMotion=assetMotion;model.userData.localAssetMotionName=assetMotion.name||'Imported motion';}refreshEditor();selectSceneObject(model);if(assetMotion){setFrame(0);status('#viewport-status','أُضيفت الشخصية والحركة المحلية إلى المشهد دون استهلاك توكنز.');}},onTexture:(texture,path)=>{if(!selectedObject){texture.dispose();throw Error('اختر مجسماً أو شخصية أولاً');}const meshes=[];if(selectedObject.isMesh)meshes.push(selectedObject);else selectedObject.traverse?.(o=>{if(o.isMesh)meshes.push(o);});if(!meshes.length){texture.dispose();throw Error('العنصر المحدد لا يحتوي على أسطح قابلة لتطبيق الخامة');}const replacements=[];try{for(const mesh of meshes){const oldMaterials=Array.isArray(mesh.material)?mesh.material:[mesh.material];const next=oldMaterials.map(old=>{const copy=old.clone();copy.map=texture;copy.transparent=true;copy.alphaTest=Math.max(copy.alphaTest||0,.1);copy.needsUpdate=true;return copy;});replacements.push({mesh,old:mesh.material,next: Array.isArray(mesh.material)?next:next[0]});}for(const item of replacements)item.mesh.material=item.next;}catch(error){for(const item of replacements)for(const m of [].concat(item.next||[]))m?.dispose();texture.dispose();throw error;}selectedObject.userData.catalogTexture=path;selectedObject.userData.catalogTextureMap?.dispose();selectedObject.userData.catalogTextureMap=texture;window.draw();status('#viewport-status','طُبقت الخامة على '+meshes.length+' سطحاً مع الحفاظ على خصائص المواد الأخرى.');}});
 let root=new THREE.Group(),motion=null,playing=false,frame=0,raf=0,controller=null,scanId=null,folder='',loaded=false,storyEnvironmentPreview=[],generatedEnvironment=null;scene.add(root);
@@ -428,6 +432,59 @@ worldBuilder.innerHTML=`
  </details>
  <p id="world-builder-status" role="status" aria-live="polite">Choose a biome and generate a world.</p>`;
 region.after(worldBuilder);
+
+/* Cinematic sky, sun and lighting controls. Kept lightweight for integrated GPUs. */
+const skyPanel=document.createElement('section');skyPanel.className='cinematic-sky';
+skyPanel.innerHTML=`
+ <div class="world-builder-heading"><strong>Sun · Sky · Lighting</strong><span>Environment studio</span></div>
+ <div class="world-builder-grid">
+  <label>Sky preset<select id="sky-preset"><option value="day">Clear day</option><option value="sunrise">Sunrise</option><option value="sunset">Golden sunset</option><option value="bluehour">Blue hour</option><option value="night">Night</option><option value="overcast">Overcast</option></select></label>
+  <label>Weather<select id="sky-weather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="fog">Fog</option><option value="storm">Storm</option></select></label>
+ </div>
+ <label>Sun direction <input id="sky-sun-angle" type="range" min="0" max="359" value="225"></label>
+ <label>Sun height <input id="sky-sun-height" type="range" min="-10" max="80" value="42"></label>
+ <div class="world-builder-grid">
+  <label>Sun intensity <input id="sky-sun-power" type="range" min="0" max="4" step=".1" value="2"></label>
+  <label>Ambient light <input id="sky-ambient" type="range" min="0" max="3" step=".1" value="1.5"></label>
+ </div>
+ <label>Fog distance <input id="sky-fog-distance" type="range" min="20" max="400" step="5" value="180"></label>
+ <div class="cinematic-sky-actions"><button id="sky-apply" type="button">Apply environment</button><button id="sky-reset" type="button">Reset lighting</button></div>
+ <output id="sky-status" role="status" aria-live="polite">Lighting controls ready. Choose a sky preset.</output>`;
+worldBuilder.after(skyPanel);
+const skyPresets={
+ day:{sky:0x87b9e8,ground:0x52634c,sun:0xffffff,hemi:0xffffff,sunPower:2,ambient:1.5,angle:225,height:42,fog:0x87b9e8,fogDistance:180},
+ sunrise:{sky:0xf2a878,ground:0x584b49,sun:0xffc18b,hemi:0xffd4ae,sunPower:1.35,ambient:1.1,angle:100,height:8,fog:0xe7a98d,fogDistance:125},
+ sunset:{sky:0xe58c68,ground:0x493d42,sun:0xffad72,hemi:0xffc09b,sunPower:1.2,ambient:.9,angle:255,height:5,fog:0xd78b72,fogDistance:115},
+ bluehour:{sky:0x334d78,ground:0x252d43,sun:0x91a9dc,hemi:0x9eb6e6,sunPower:.45,ambient:.65,angle:270,height:-2,fog:0x405477,fogDistance:95},
+ night:{sky:0x101a32,ground:0x111827,sun:0x8295c7,hemi:0x7185b7,sunPower:.12,ambient:.32,angle:270,height:-8,fog:0x17233d,fogDistance:85},
+ overcast:{sky:0x87939f,ground:0x48535a,sun:0xc8d2dc,hemi:0xd0d8e2,sunPower:.65,ambient:1.35,angle:225,height:35,fog:0x87939f,fogDistance:100}
+};
+function applySkySettings(){
+ const id=skyPanel.querySelector('#sky-preset').value,p=skyPresets[id]||skyPresets.day,weather=skyPanel.querySelector('#sky-weather').value;
+ const angle=Number(skyPanel.querySelector('#sky-sun-angle').value)*Math.PI/180,height=Number(skyPanel.querySelector('#sky-sun-height').value);
+ const sunPower=Number(skyPanel.querySelector('#sky-sun-power').value),ambient=Number(skyPanel.querySelector('#sky-ambient').value),fogDistance=Number(skyPanel.querySelector('#sky-fog-distance').value);
+ const horizontal=Math.cos(height*Math.PI/180)*18;
+ keyLight.position.set(Math.cos(angle)*horizontal,Math.sin(height*Math.PI/180)*18,Math.sin(angle)*horizontal);
+ keyLight.color.setHex(p.sun);keyLight.intensity=sunPower;
+ hemiLight.color.setHex(p.hemi);hemiLight.groundColor.setHex(p.ground);hemiLight.intensity=ambient;
+ scene.background.setHex(p.sky);scene.fog.color.setHex(weather==='fog'||weather==='storm'?0x87919c:p.fog);
+ scene.fog.near=Math.max(5,fogDistance*.22);scene.fog.far=weather==='clear'?fogDistance:fogDistance*.62;
+ keyLight.visible=sunPower>0.01;window.draw();
+ skyPanel.querySelector('#sky-status').textContent='Applied '+id+' · '+weather+' · sun '+sunPower.toFixed(1)+' · ambient '+ambient.toFixed(1);
+}
+skyPanel.querySelector('#sky-preset').addEventListener('change',()=>{
+ const p=skyPresets[skyPanel.querySelector('#sky-preset').value];if(!p)return;
+ for(const [id,value] of [['sky-sun-angle',p.angle],['sky-sun-height',p.height],['sky-sun-power',p.sunPower],['sky-ambient',p.ambient],['sky-fog-distance',p.fogDistance]])skyPanel.querySelector('#'+id).value=value;
+ applySkySettings();
+});
+skyPanel.querySelector('#sky-apply').onclick=applySkySettings;
+skyPanel.querySelector('#sky-reset').onclick=()=>{
+ skyPanel.querySelector('#sky-preset').value='day';skyPanel.querySelector('#sky-weather').value='clear';
+ const p=skyPresets.day;for(const [id,value] of [['sky-sun-angle',p.angle],['sky-sun-height',p.height],['sky-sun-power',p.sunPower],['sky-ambient',p.ambient],['sky-fog-distance',p.fogDistance]])skyPanel.querySelector('#'+id).value=value;
+ applySkySettings();
+};
+for(const id of ['sky-weather','sky-sun-angle','sky-sun-height','sky-sun-power','sky-ambient','sky-fog-distance'])skyPanel.querySelector('#'+id).addEventListener('change',applySkySettings);
+
 let generatedWorld=null,generatedWorldSpec=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
 let selectedWorldImage=null;const worldImageInput=document.createElement('input');worldImageInput.type='file';worldImageInput.accept='image/png,image/jpeg,image/webp';worldImageInput.hidden=true;worldBuilder.append(worldImageInput);
