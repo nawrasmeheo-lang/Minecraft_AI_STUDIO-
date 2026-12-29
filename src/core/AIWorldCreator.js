@@ -65,3 +65,38 @@ export function planAIWorld(prompt,{seed=7,size=32}={}){
  const spec=environmentFor({type,size:resolvedSize,seed:resolvedSeed,terrain,weather:climate,timeOfDay,structures,details,description:prompt.slice(0,600)});
  return {spec,prompt:prompt.trim(),summary:`عالم ${type} · تضاريس ${terrain} · ${climate} · ${timeOfDay} · ${resolvedSize}×${resolvedSize}`,assumptions:[...(sizeMatch?[]:['الحجم الافتراضي '+resolvedSize]),...(seedMatch?[]:['البذرة الافتراضية '+resolvedSeed])]};
 }
+
+const worldSchema={
+ type:'OBJECT',
+ properties:{
+  type:{type:'STRING',enum:['beach','ocean','city','forest','cave','plains','desert','snowy','swamp','village']},
+  terrain:{type:'STRING',enum:['flat','hills','mountains','islands','valley']},
+  weather:{type:'STRING',enum:['clear','rain','snow','fog','storm']},
+  timeOfDay:{type:'STRING',enum:['day','sunset','night']},
+  size:{type:'INTEGER'},
+  seed:{type:'INTEGER'},
+  structures:{type:'ARRAY',items:{type:'STRING'}},
+  details:{type:'ARRAY',items:{type:'STRING'}}
+ },
+ required:['type','terrain','weather','timeOfDay','size','seed','structures','details']
+};
+export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash',seed=7,size=32,fetchImpl=fetch,signal}={}){
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب وصفاً للعالم (حتى 4000 حرف).');
+ if(typeof apiKey!=='string'||!apiKey.trim())throw Error('أضف مفتاح Gemini من الإعدادات لاستخدام التخطيط التوليدي.');
+ if(typeof model!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(model))throw Error('اسم نموذج Gemini غير صالح.');
+ const endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
+ const response=await fetchImpl(endpoint,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},signal,body:JSON.stringify({
+  contents:[{role:'user',parts:[{text:'Design a Minecraft-style voxel world from this user description. Return only the requested JSON. Preserve the user intent; infer biome, terrain, weather, time, size, seed, structures and details. Do not invent unsupported block identifiers. Choose at most 8 structures and 12 details, each a short simple English phrase. World size must be an integer from 4 to 64. Seed must be an integer from 0 to 2147483647.\nUser description: '+prompt}]}],
+  generationConfig:{temperature:.25,maxOutputTokens:700,responseMimeType:'application/json',responseSchema:worldSchema}
+ })});
+ if(!response.ok){try{await response.body?.cancel?.();}catch{}throw Error('Gemini HTTP '+response.status);}
+ const payload=await response.json();
+ const raw=payload?.candidates?.[0]?.content?.parts?.filter(part=>typeof part?.text==='string').map(part=>part.text).join('');
+ if(!raw)throw Error('لم يرجع Gemini مخطط عالم صالحاً.');
+ let parsed;try{parsed=JSON.parse(raw);}catch{throw Error('رد Gemini ليس JSON صالحاً.');}
+ const allowed=new Set(['type','terrain','weather','timeOfDay','size','seed','structures','details']);
+ if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||Object.keys(parsed).some(key=>!allowed.has(key)))throw Error('مخطط Gemini يحتوي حقولاً غير مسموحة.');
+ if(!Array.isArray(parsed.structures)||parsed.structures.length>8||!Array.isArray(parsed.details)||parsed.details.length>12)throw Error('عدد المنشآت أو التفاصيل يتجاوز الحد.');
+ const spec=environmentFor({...parsed,origin:[0,0,0],description:prompt.slice(0,600)});
+ return {spec,prompt:prompt.trim(),summary:'Gemini AI · '+spec.type+' · '+spec.terrain+' · '+spec.weather+' · '+spec.timeOfDay+' · '+spec.size+'×'+spec.size,assumptions:[]};
+}
