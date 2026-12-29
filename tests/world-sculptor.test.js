@@ -28,6 +28,23 @@ test('procedurally scatters reproducible trees, rocks, flowers and lanterns',()=
  }
 });
 
+
+test('supports linear and smooth radial brush falloff without changing blocks outside the brush',()=>{
+ const linear=sculptVoxelTerrain(world,{operation:'raise',center:[0,0],radius:2,strength:4,falloff:'linear'});
+ const topAt=(blocks,x,z)=>blocks.filter(b=>b.position[0]===x&&b.position[2]===z&&b.asset==='grass_block')[0].position[1];
+ assert.equal(topAt(linear,0,0),6);
+ assert.equal(topAt(linear,1,0),4);
+ assert.equal(topAt(linear,2,0),2);
+ const smooth=sculptVoxelTerrain(world,{operation:'raise',center:[0,0],radius:2,strength:4,falloff:'smooth'});
+ assert.equal(topAt(smooth,0,0),6);
+ assert.equal(topAt(smooth,2,0),2);
+ assert.equal(topAt(smooth,3,0),2);
+});
+
+test('validates terrain brush falloff modes',()=>{
+ assert.throws(()=>sculptVoxelTerrain(world,{operation:'raise',falloff:'unknown'}),/falloff/i);
+});
+
 test('rejects unsupported sculpt and scatter settings',()=>{
  assert.throws(()=>sculptVoxelTerrain(world,{operation:'explode'}));
  assert.throws(()=>sculptVoxelTerrain(world,{operation:'paint',material:'lava'}));
