@@ -33,6 +33,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {importWorld} from './core/WorldImporter.js';
 import {collectVoxelBlocks,encodeSchematic} from './core/MinecraftSchematic.js';
 import {sculptVoxelTerrain,scatterVoxelDetails} from './core/WorldSculptor.js';
+import {requestAIWorldPlan} from './core/AIWorldCreator.js';
 import {invoke} from '@tauri-apps/api/core';
 import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
@@ -362,16 +363,21 @@ worldBuilder.innerHTML=`
 region.after(worldBuilder);
 let generatedWorld=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
-worldBuilder.querySelector('#world-ai-generate').onclick=()=>{
- const button=worldBuilder.querySelector('#world-ai-generate');button.disabled=true;
+worldBuilder.querySelector('#world-ai-generate').onclick=async()=>{
+ const button=worldBuilder.querySelector('#world-ai-generate');button.disabled=true;const original=button.textContent;button.textContent='Generating…';
  try{
-  const plan=planAIWorld(worldValue('world-ai-prompt'),{seed:Number(worldValue('world-seed')),size:Number(worldValue('world-size'))});
+  const prompt=worldValue('world-ai-prompt'),options={seed:Number(worldValue('world-seed')),size:Number(worldValue('world-size'))};let plan,mode='local';
+  const keys=await geminiKeys();
+  if(keys.length){
+   try{plan=await requestAIWorldPlan(prompt,{...options,apiKey:keys[0],model:$('#model').value.trim()||'gemini-2.0-flash'});mode='Gemini AI';}
+   catch(error){if(error?.name==='AbortError')throw error;plan=planAIWorld(prompt,options);mode='Local fallback — Gemini unavailable: '+error.message;}
+  }else{plan=planAIWorld(prompt,options);mode='Local planner — add a Gemini API key in Settings for generative AI.';}
   const spec=plan.spec;
   for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
-  worldBuilder.querySelector('#world-builder-status').textContent=plan.summary+' — generating…';
+  worldBuilder.querySelector('#world-builder-status').textContent=mode+' · '+plan.summary+' — generating…';
   worldBuilder.querySelector('#world-generate').click();
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
- finally{button.disabled=false;}
+ finally{button.disabled=false;button.textContent=original;}
 };
 worldBuilder.querySelector('#world-biome').addEventListener('change',()=>{
  const biome=worldValue('world-biome'),terrainField=worldBuilder.querySelector('#world-terrain');
