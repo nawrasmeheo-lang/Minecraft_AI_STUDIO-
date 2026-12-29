@@ -39,3 +39,24 @@ test('rejects empty, oversized and invalid world descriptions',()=>{
  assert.throws(()=>planAIWorld('x'.repeat(4001)));
  assert.throws(()=>planAIWorld('غابة حجم 100'));
 });
+
+test('Gemini world planner sends a structured request and validates the returned spec',async()=>{
+ const {requestAIWorldPlan}=await import('../src/core/AIWorldCreator.js');
+ let requestedUrl='',requestedBody;
+ const fetchImpl=async(url,options)=>{
+  requestedUrl=String(url);requestedBody=JSON.parse(options.body);
+  return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({type:'forest',terrain:'mountains',weather:'fog',timeOfDay:'sunset',size:48,seed:99,structures:['bridge','castle'],details:['river','waterfall']})}]}}]})};
+ };
+ const result=await requestAIWorldPlan('غابة جبلية فيها قلعة ونهر',{apiKey:'test-key',model:'gemini-2.0-flash',fetchImpl});
+ assert.match(requestedUrl,/generativelanguage\.googleapis\.com/);
+ assert.equal(requestedBody.generationConfig.responseMimeType,'application/json');
+ assert.equal(result.spec.type,'forest');assert.equal(result.spec.size,48);
+ assert.deepEqual(result.spec.structures,['bridge','castle']);
+});
+
+test('Gemini planner rejects malformed and out-of-range model output',async()=>{
+ const {requestAIWorldPlan}=await import('../src/core/AIWorldCreator.js');
+ const fetchImpl=async()=>({ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({type:'forest',terrain:'mountains',weather:'fog',timeOfDay:'sunset',size:999,seed:99,structures:[],details:[]})}]}}]})});
+ await assert.rejects(()=>requestAIWorldPlan('forest',{apiKey:'test',fetchImpl}));
+ await assert.rejects(()=>requestAIWorldPlan('forest',{fetchImpl}));
+});
