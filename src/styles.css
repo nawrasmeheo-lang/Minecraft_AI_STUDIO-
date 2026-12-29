@@ -500,3 +500,14 @@ html,body{width:100%;height:100%;overflow:hidden}
 .cinematic-camera-controls input{width:110px;accent-color:#72b7ff}
 #cinematic-camera-status{font-size:10px;color:#9db1c7;line-height:1.5}
 @media(max-width:760px){.cinematic-camera-controls{align-items:stretch}.cinematic-camera-controls button{flex:1}.cinematic-camera-presets button{flex:1}}
+
+/* Cinematic sun, sky and lighting panel */
+.cinematic-sky{display:grid;gap:8px;padding:10px;margin:8px;border:1px solid #40536a;border-radius:8px;background:linear-gradient(145deg,#202e42,#182330);color:#dce8f5}
+.cinematic-sky .world-builder-heading span{font-size:10px;color:#9eb6cf}
+.cinematic-sky label{display:grid;gap:5px;margin:0;color:#b9cadd;font-size:11px}
+.cinematic-sky input[type=range]{width:100%;accent-color:#f4bd72}
+.cinematic-sky select{width:100%;min-width:0;padding:6px;background:#101923;border:1px solid #40536a;border-radius:5px;color:#e1eaf4}
+.cinematic-sky-actions{display:flex;gap:6px}
+.cinematic-sky-actions button{flex:1;padding:7px 9px;border:1px solid #526a83;border-radius:5px;background:#293d52;color:#edf5ff;font-size:11px}
+.cinematic-sky-actions button:first-child{background:#73502e;border-color:#a87a48}
+#sky-status{font-size:10px;line-height:1.5;color:#a9bdd1}
