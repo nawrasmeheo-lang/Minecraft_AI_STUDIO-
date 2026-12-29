@@ -33,7 +33,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {importWorld} from './core/WorldImporter.js';
 import {collectVoxelBlocks,encodeSchematic,decodeSchematic} from './core/MinecraftSchematic.js';
 import {sculptVoxelTerrain,scatterVoxelDetails} from './core/WorldSculptor.js';
-import {requestAIWorldPlan} from './core/AIWorldCreator.js';
+import {requestAIWorldPlan,requestAIWorldEdit} from './core/AIWorldCreator.js';
 import {invoke} from '@tauri-apps/api/core';
 import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
@@ -331,7 +331,7 @@ worldBuilder.innerHTML=`
  <div class="world-builder-heading"><strong>AI World Creator</strong><span>Prompt to world</span></div>
  <label>Describe your world<textarea id="world-ai-prompt" rows="3" maxlength="4000" placeholder="أنشئ غابة كثيفة وسط الجبال مع نهر وجسر وضباب وقت الغروب..."></textarea></label>
  <div class="world-image-tools"><button id="world-image-pick" type="button">Use reference image</button><button id="world-image-clear" type="button" disabled>Remove image</button><output id="world-image-status">No reference image</output></div>
- <button id="world-ai-generate" type="button">Build from AI description</button>
+ <div class="world-ai-actions"><button id="world-ai-generate" type="button">Build from AI description</button><button id="world-ai-update" type="button" disabled>Modify current world with AI</button></div>
  <div class="world-builder-heading"><strong>World & Environment</strong><span>Manual controls</span></div>
  <label>Biome<select id="world-biome"><option value="plains">Plains</option><option value="forest">Forest</option><option value="desert">Desert</option><option value="snowy">Snow</option><option value="beach">Beach</option><option value="ocean">Ocean islands</option><option value="swamp">Swamp</option><option value="village">Village</option><option value="city">City</option><option value="cave">Cave</option></select></label>
  <div class="world-builder-grid">
@@ -375,11 +375,23 @@ schematicInput.onchange=async()=>{
  try{
   const blocks=await decodeSchematic(file),next=buildEnvironmentPreview(blocks);
   if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
-  generatedWorld=next;generatedEnvironment=null;generatedWorld.name='Imported Sponge schematic';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);
+  generatedWorld=next;generatedEnvironment=null;worldBuilder.querySelector('#world-ai-update').disabled=true;generatedWorld.name='Imported Sponge schematic';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);
   worldBuilder.querySelector('#world-export').disabled=false;worldBuilder.querySelector('#world-sculpt-apply').disabled=false;worldBuilder.querySelector('#world-scatter-apply').disabled=false;
   setFrame(frame);tree();worldBuilder.querySelector('#world-builder-status').textContent='Imported '+file.name+' · '+blocks.length.toLocaleString()+' blocks';
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
  finally{button.disabled=false;schematicInput.value='';}
+};
+worldBuilder.querySelector('#world-ai-update').onclick=async()=>{
+ const button=worldBuilder.querySelector('#world-ai-update');if(!generatedEnvironment)return;button.disabled=true;const original=button.textContent;button.textContent='Updating…';
+ try{
+  const keys=await geminiKeys();if(!keys.length)throw Error('AI world editing needs a saved Gemini API key in Settings.');
+  const plan=await requestAIWorldEdit(worldValue('world-ai-prompt'),generatedEnvironment,{apiKey:keys[0],model:$('#model').value.trim()||'gemini-2.0-flash',image:selectedWorldImage});
+  const spec=plan.spec;
+  for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
+  worldBuilder.querySelector('#world-generate').click();
+  worldBuilder.querySelector('#world-builder-status').textContent='Gemini AI edit · '+worldBuilder.querySelector('#world-builder-status').textContent;
+ }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
+ finally{button.disabled=!generatedEnvironment;button.textContent=original;}
 };
 worldBuilder.querySelector('#world-ai-generate').onclick=async()=>{
  const button=worldBuilder.querySelector('#world-ai-generate');button.disabled=true;const original=button.textContent;button.textContent='Generating…';
@@ -407,7 +419,7 @@ worldBuilder.querySelector('#world-generate').onclick=()=>{
   const spec=environmentFor({type:worldValue('world-biome'),size:Number(worldValue('world-size')),seed:Number(worldValue('world-seed')),terrain:worldValue('world-terrain'),weather:worldValue('world-weather'),timeOfDay:worldValue('world-time'),structures:worldValue('world-structures').split(',').map(v=>v.trim()).filter(Boolean),details:worldValue('world-details').split(',').map(v=>v.trim()).filter(Boolean)});
   const next=buildEnvironmentPreview(spec);
   if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
-  generatedWorld=next;generatedEnvironment=spec;generatedWorld.name='Generated '+spec.type+' world';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);worldBuilder.querySelector('#world-export').disabled=false;worldBuilder.querySelector('#world-sculpt-apply').disabled=false;worldBuilder.querySelector('#world-scatter-apply').disabled=false;
+  generatedWorld=next;generatedEnvironment=spec;worldBuilder.querySelector('#world-ai-update').disabled=false;generatedWorld.name='Generated '+spec.type+' world';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);worldBuilder.querySelector('#world-export').disabled=false;worldBuilder.querySelector('#world-sculpt-apply').disabled=false;worldBuilder.querySelector('#world-scatter-apply').disabled=false;
   setFrame(frame);tree();
   worldBuilder.querySelector('#world-builder-status').textContent='Generated '+spec.type+' · '+spec.size+'×'+spec.size+' · seed '+spec.seed+' · '+generatedWorld.userData.instanceCount.toLocaleString()+' blocks';
   status('#viewport-status','World generated: '+spec.type);
@@ -442,7 +454,7 @@ worldBuilder.querySelector('#world-export').onclick=async()=>{
  finally{button.disabled=false;}
 };
 worldBuilder.querySelector('#world-clear').onclick=()=>{
- if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;worldBuilder.querySelector('#world-export').disabled=true;worldBuilder.querySelector('#world-sculpt-apply').disabled=true;worldBuilder.querySelector('#world-scatter-apply').disabled=true;setFrame(frame);tree();}
+ if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;worldBuilder.querySelector('#world-ai-update').disabled=true;worldBuilder.querySelector('#world-export').disabled=true;worldBuilder.querySelector('#world-sculpt-apply').disabled=true;worldBuilder.querySelector('#world-scatter-apply').disabled=true;setFrame(frame);tree();}
  worldBuilder.querySelector('#world-builder-status').textContent='Generated world cleared.';
 };
 async function previewStory(plan){
