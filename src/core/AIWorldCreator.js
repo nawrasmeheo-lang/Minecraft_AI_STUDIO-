@@ -60,7 +60,7 @@ export function planAIWorld(prompt,{seed=7,size=32}={}){
  const details=[];
  const detail=(pattern,name)=>{if(contains(text,pattern))details.push(name);};
  detail(['نهر','انهار','river','stream'],'river');detail(['شلال','waterfall'],'waterfall');
- detail(['بحيره','بحيرة','lake','واحه','واحة','oasis'],'lake');detail(['فوانيس','فانوس','lantern'],'lanterns');
+ detail(['بحيره','بحيرة','lake','واحه','واحة','oasis'],'lake');detail(['نخيل','نخله','palm'],'palm');detail(['فوانيس','فانوس','lantern'],'lanterns');
  detail(['زهور','ازهار','flower','garden','حديقه','حديقة'],'flowers');
  detail(['طحلب','moss'],'moss');detail(['طريق','شارع','road','path'],'road');
  detail(['صخور','صخر','rocks','boulders'],'rocks');detail(['سياج','سور خشبي','fence'],'fence');
