@@ -102,6 +102,7 @@ export function environmentLayout(input){
   if(/road|path|طريق|ممر/.test(n))for(let j=-half;j<=half;j++)add('cobblestone',j,h+1,z);
   if(/rock|boulder|صخور|صخر/.test(n))for(let j=0;j<3;j++)add('stone',x+j,h+1,z);
   if(/moss|طحلب/.test(n))add('moss_block',x,h+1,z);
+  if(/palm|نخيل|نخله/.test(n)){for(let j=1;j<=5;j++)add('oak_log',x,h+j,z);for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(Math.abs(dx)+Math.abs(dz)<=3)add('oak_leaves',x+dx,h+5,z+dz);}
   if(/waterfall|river|stream|نهر|شلال|جدول/.test(n))for(let j=-2;j<=2;j++)for(let y=0;y<3;y++)add('water',x,y,z+j);
  }
  return blocks;
