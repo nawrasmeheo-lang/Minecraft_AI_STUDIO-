@@ -511,3 +511,11 @@ html,body{width:100%;height:100%;overflow:hidden}
 .cinematic-sky-actions button{flex:1;padding:7px 9px;border:1px solid #526a83;border-radius:5px;background:#293d52;color:#edf5ff;font-size:11px}
 .cinematic-sky-actions button:first-child{background:#73502e;border-color:#a87a48}
 #sky-status{font-size:10px;line-height:1.5;color:#a9bdd1}
+
+/* Narrow desktop character workbench: prevent side-by-side controls from collapsing. */
+@media (max-width: 1180px) {
+ .workbench-host { width: min(360px, 40vw); }
+ .workbench-host .asset-workbench { grid-template-columns: minmax(0,1fr); }
+ .asset-library-columns { grid-template-columns: minmax(0,1fr); }
+ .asset-workbench .asset-preview { height: 150px !important; min-height: 120px !important; }
+}
