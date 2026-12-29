@@ -25,6 +25,6 @@ test('AI repair removes invalid dialogue and stops zero-displacement walking',()
 });
 
 test('AI response parser accepts fenced JSON and rejects malformed payloads',()=>{
- assert.deepEqual(parseStoryResponse('```json\\n'+JSON.stringify(plan())+'\\n```'),plan());
+ assert.deepEqual(parseStoryResponse('```json\n'+JSON.stringify(plan())+'\n```'),plan());
  assert.throws(()=>parseStoryResponse('not json'),/Invalid AI plan/);
 });
