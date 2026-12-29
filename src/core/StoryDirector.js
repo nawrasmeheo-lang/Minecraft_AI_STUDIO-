@@ -45,9 +45,9 @@ export function validatePlan(p){
 // Verify generated references before scene construction; never silently substitute an asset.
 export function auditStoryAssets(plan,catalog){
  validatePlan(plan);if(!Array.isArray(catalog))throw Error('Invalid asset catalog');
- const names=new Map();
- for(const item of catalog){const path=typeof item==='string'?item:item?.path;if(typeof path!=='string')continue;const name=path.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase();names.set(name,(names.get(name)||0)+1);}
- const issues=[];for(let i=0;i<plan.shots.length;i++){const shot=plan.shots[i];for(const a of shot.actors){const n=names.get(a.asset.toLowerCase())||0;if(n!==1)issues.push({shot:i,kind:'character',asset:a.asset,reason:n?'ambiguous':'missing'});}for(const b of shot.blocks){const n=names.get(b.asset.toLowerCase())||0;if(n!==1)issues.push({shot:i,kind:'block',asset:b.asset,reason:n?'ambiguous':'missing'});}}
+ const names={character:new Map(),block:new Map()};
+ for(const item of catalog){const path=typeof item==='string'?item:item?.path;if(typeof path!=='string')continue;const kind=/\/models\/block\//i.test(path)?'block':/\/models\/character\//i.test(path)?'character':null;if(!kind)continue;const name=path.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase();const entries=names[kind];entries.set(name,(entries.get(name)||0)+1);}
+ const issues=[];for(let i=0;i<plan.shots.length;i++){const shot=plan.shots[i];for(const a of shot.actors){const n=names.character.get(a.asset.toLowerCase())||0;if(n!==1)issues.push({shot:i,kind:'character',asset:a.asset,reason:n?'ambiguous':'missing'});}for(const b of shot.blocks){const n=names.block.get(b.asset.toLowerCase())||0;if(n!==1)issues.push({shot:i,kind:'block',asset:b.asset,reason:n?'ambiguous':'missing'});}}
  return issues;
 }
 export function parseStoryResponse(answer){
