@@ -83,7 +83,7 @@ const worldSchema={
  },
  required:['type','terrain','weather','timeOfDay','size','seed','structures','details']
 };
-export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash',seed=7,size=32,image=null,fetchImpl=fetch,signal}={}){
+export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-3.8-flash',seed=7,size=32,image=null,fetchImpl=fetch,signal}={}){
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب وصفاً للعالم (حتى 4000 حرف).');
  if(typeof apiKey!=='string'||!apiKey.trim())throw Error('أضف مفتاح Gemini من الإعدادات لاستخدام التخطيط التوليدي.');
  if(typeof model!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(model))throw Error('اسم نموذج Gemini غير صالح.');
@@ -94,7 +94,7 @@ export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash'
   contents:[{role:'user',parts}],
   generationConfig:{temperature:.25,maxOutputTokens:700,responseMimeType:'application/json',responseSchema:worldSchema}
  })});
- if(!response.ok){try{await response.body?.cancel?.();}catch{}throw Error('Gemini HTTP '+response.status);}
+ if(!response.ok){let detail='';try{const raw=await response.text();if(raw&&raw.length<12000){const parsed=JSON.parse(raw);detail=parsed?.error?.message||'';}}catch{}throw Error('Gemini HTTP '+response.status+(detail?': '+detail:''));}
  const payload=await response.json();
  const raw=payload?.candidates?.[0]?.content?.parts?.filter(part=>typeof part?.text==='string').map(part=>part.text).join('');
  if(!raw)throw Error('لم يرجع Gemini مخطط عالم صالحاً.');
