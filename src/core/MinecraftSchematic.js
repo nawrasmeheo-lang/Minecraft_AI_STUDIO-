@@ -39,7 +39,7 @@ export async function encodeSchematic(blocks,{dataVersion=3465}={}){
  for(const block of world.positions){const [x,y,z]=block.position.map((v,i)=>v-world.min[i]),index=(y*world.size[2]+z)*world.size[0]+x;cells[index]=palette.get(block.asset);}
  for(const value of cells)varint(value,encoded);
  const w=writer();
- w.byte(10);w.string('');
+ w.byte(10);w.string('Schematic');
  tagInt(w,'Version',2);tagInt(w,'DataVersion',dataVersion);
  tagShort(w,'Width',world.size[0]);tagShort(w,'Height',world.size[1]);tagShort(w,'Length',world.size[2]);
  tagIntArray(w,'Offset',world.min);
