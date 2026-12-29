@@ -1,3 +1,4 @@
+// Local feedback and visual QA findings are reused as bounded context for later AI motion requests.
 const STORAGE_KEY='minecraft-ai-studio:motion-learning:v1';
 const VISION_KEY='minecraft-ai-studio:vision-learning:v1';
 const LIMIT=200;
