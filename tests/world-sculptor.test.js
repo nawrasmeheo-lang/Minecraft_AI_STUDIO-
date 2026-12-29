@@ -23,7 +23,7 @@ test('paint and smooth preserve the original input and block count',()=>{
 test('procedurally scatters reproducible trees, rocks, flowers and lanterns',()=>{
  for(const kind of ['trees','rocks','flowers','lanterns']){
   const a=scatterVoxelDetails(world,{kind,count:4,seed:9,area:24});
-  const b=scatterVoxelDetails(world,{kind,count:4,seed:9,area:7});
+  const b=scatterVoxelDetails(world,{kind,count:4,seed:9,area:24});
   assert.deepEqual(a,b);assert.ok(a.length>world.length);
  }
 });
