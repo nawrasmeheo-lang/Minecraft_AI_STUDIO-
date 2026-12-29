@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateProjectEnvelope} from '../src/core/ProjectFormat.js';
+const scene={metadata:{version:4,type:'Object',generator:'Object3D.toJSON'},object:{uuid:'scene',type:'Scene',children:[]}};
+const motion={fps:24,durationFrames:24,bones:[{id:'actor/root',keys:[{frame:0,position:[0,0,0],rotation:[0,0,0]},{frame:24,position:[1,0,0],rotation:[0,90,0]}]}],camera:{keys:[]}};
+const editor={selected:null,camera:{position:[0,2,5],quaternion:[0,0,0,1],zoom:1},target:[0,0,0]};
+test('accepts version 2 projects with saved animation and editor state',()=>{const result=validateProjectEnvelope({version:2,frame:12,fps:24,scene,motion,editor});assert.equal(result.version,2);assert.deepEqual(result.editor,editor);});
+test('continues to accept legacy version 1 projects',()=>{const result=validateProjectEnvelope({version:1,frame:0,fps:24,scene,motion:null});assert.equal(result.version,1);assert.equal(result.editor,null);});
+test('rejects unsupported versions and invalid timeline ranges',()=>{for(const data of [{version:3,frame:0,fps:24,scene},{version:2,frame:-1,fps:24,scene},{version:2,frame:0,fps:241,scene},{version:2,frame:0,fps:24}])assert.throws(()=>validateProjectEnvelope(data));});
+test('rejects malformed animation tracks before project import',()=>{for(const invalid of [{...motion,bones:[{id:'x',keys:[{frame:1,position:[0,0,0],rotation:[0,0,0]},{frame:1,position:[0,0,0],rotation:[0,0,0]}]}]},{...motion,bones:[{id:'x',keys:[{frame:25,position:[0,0,0],rotation:[0,0,0]}]}]},{...motion,bones:[{id:'x',keys:[{frame:0,position:[0,0],rotation:[0,0,0]}]}]}])assert.throws(()=>validateProjectEnvelope({version:2,frame:0,fps:24,scene,motion:invalid,editor}));});
+test('rejects invalid camera and facial animation data',()=>{assert.throws(()=>validateProjectEnvelope({version:2,frame:0,fps:24,scene,editor:{...editor,camera:{...editor.camera,quaternion:[0,0,0]}}}));assert.throws(()=>validateProjectEnvelope({version:2,frame:0,fps:24,scene,motion:{...motion,faces:[{id:'actor',keys:[{frame:0,controls:null}]}]},editor}));});
