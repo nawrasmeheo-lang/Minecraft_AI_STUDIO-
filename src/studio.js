@@ -294,6 +294,7 @@ const region=document.createElement('button');region.textContent='Generate regio
 
 import {requestStoryWithRepair,inspectStory,compileStory} from './core/StoryDirector.js';
 import {environmentFor,environmentLayout} from './core/StoryEnvironment.js';
+import {planAIWorld} from './core/AIWorldCreator.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
 import lecXAddonSource from '../blender-bridge/lecx_addon.py?raw';
 const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
@@ -324,7 +325,10 @@ function buildEnvironmentPreview(spec){
 // Standalone procedural world builder.
 const worldBuilder=document.createElement('section');worldBuilder.id='world-builder';worldBuilder.className='world-builder';
 worldBuilder.innerHTML=`
- <div class="world-builder-heading"><strong>World & Environment</strong><span>Procedural</span></div>
+ <div class="world-builder-heading"><strong>AI World Creator</strong><span>Prompt to world</span></div>
+ <label>Describe your world<textarea id="world-ai-prompt" rows="3" maxlength="4000" placeholder="أنشئ غابة كثيفة وسط الجبال مع نهر وجسر وضباب وقت الغروب..."></textarea></label>
+ <button id="world-ai-generate" type="button">Build from AI description</button>
+ <div class="world-builder-heading"><strong>World & Environment</strong><span>Manual controls</span></div>
  <label>Biome<select id="world-biome"><option value="plains">Plains</option><option value="forest">Forest</option><option value="desert">Desert</option><option value="snowy">Snow</option><option value="beach">Beach</option><option value="ocean">Ocean islands</option><option value="swamp">Swamp</option><option value="village">Village</option><option value="city">City</option><option value="cave">Cave</option></select></label>
  <div class="world-builder-grid">
   <label>Terrain<select id="world-terrain"><option value="flat">Flat</option><option value="hills">Hills</option><option value="mountains">Mountains</option><option value="islands">Islands</option><option value="valley">Valley</option></select></label>
@@ -340,6 +344,17 @@ worldBuilder.innerHTML=`
 region.after(worldBuilder);
 let generatedWorld=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
+worldBuilder.querySelector('#world-ai-generate').onclick=()=>{
+ const button=worldBuilder.querySelector('#world-ai-generate');button.disabled=true;
+ try{
+  const plan=planAIWorld(worldValue('world-ai-prompt'),{seed:Number(worldValue('world-seed')),size:Number(worldValue('world-size'))});
+  const spec=plan.spec;
+  for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
+  worldBuilder.querySelector('#world-builder-status').textContent=plan.summary+' — generating…';
+  worldBuilder.querySelector('#world-generate').click();
+ }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
+ finally{button.disabled=false;}
+};
 worldBuilder.querySelector('#world-biome').addEventListener('change',()=>{
  const biome=worldValue('world-biome'),terrainField=worldBuilder.querySelector('#world-terrain');
  if(biome==='ocean')terrainField.value='islands';else if(biome==='cave')terrainField.value='valley';
