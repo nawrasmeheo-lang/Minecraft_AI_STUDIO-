@@ -36,3 +36,10 @@ export function sampleDirectField(keys,field,frame){
  const right=list.findIndex(k=>k.frame>=frame),a=list[right-1],b=list[right],t=(frame-a.frame)/(b.frame-a.frame);
  return a[field].map((v,i)=>{const end=b[field][i];if(field!=='rotation')return v+(end-v)*t;const delta=((end-v+180)%360+360)%360-180;return v+delta*t;});
 }
+
+export function upsertDirectKey(keys,frame,patch){
+ if(!Array.isArray(keys)||!Number.isSafeInteger(frame)||frame<0||frame>36000||!patch||typeof patch!=='object'||Array.isArray(patch))throw Error('مفتاح حركة غير صالح');
+ for(const field of ['position','rotation'])if(Object.hasOwn(patch,field)&&(!Array.isArray(patch[field])||patch[field].length!==3||!patch[field].every(Number.isFinite)))throw Error('قيمة مفتاح غير صالحة: '+field);
+ const map=new Map();for(const key of keys){if(!key||!Number.isSafeInteger(key.frame)||key.frame<0||key.frame>36000)throw Error('إطار موجود غير صالح');map.set(key.frame,structuredClone(key));}
+ const previous=map.get(frame)||{frame};map.set(frame,{...previous,...structuredClone(patch),frame});return [...map.values()].sort((a,b)=>a.frame-b.frame);
+}
