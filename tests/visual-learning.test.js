@@ -36,3 +36,13 @@ test('motion feedback persists bounded ratings and returns a learned preference 
  assert.equal(restored.commonIssues[0].issue,'angular jump');
  assert.ok(restored.confidence>0);
 });
+
+test('visual findings are retained and exposed to the next generation profile',()=>{
+ const data=new Map();
+ const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
+ const store=createMotionLearningStore(storage);
+ store.recordVision({score:42,issues:[{category:'floating',severity:'high',description:'The feet visibly float'}]},'motion-a');
+ const profile=createMotionLearningStore(storage).profile();
+ assert.equal(profile.visualSamples,1);
+ assert.equal(profile.commonVisualIssues[0].category,'floating');
+});
