@@ -2,22 +2,24 @@ const SOLID=new Set(['grass_block','dirt','sand','stone','cobblestone','snow_blo
 const MATERIALS=new Set(['grass_block','sand','stone','snow_block','moss_block']);
 const key=(x,z)=>x+','+z;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export function sculptVoxelTerrain(input,{operation,center=[0,0],radius=4,strength=1,material='grass_block'}={}){
+export function sculptVoxelTerrain(input,{operation,center=[0,0],radius=4,strength=1,material='grass_block',falloff='constant'}={}){
  if(!Array.isArray(input)||!input.length||input.length>32000)throw Error('World data is empty or too large.');
  if(!['raise','lower','flatten','smooth','paint'].includes(operation))throw Error('Unknown terrain operation.');
  if(!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite)||!Number.isInteger(radius)||radius<1||radius>64||!Number.isInteger(strength)||strength<1||strength>16)throw Error('Invalid terrain brush settings.');
  if(operation==='paint'&&!MATERIALS.has(material))throw Error('Unsupported terrain material.');
+ if(!['constant','linear','smooth'].includes(falloff))throw Error('Unknown brush falloff.');
  const columns=new Map();
  for(const block of input){if(!block||!Array.isArray(block.position)||block.position.length!==3||!block.position.every(Number.isFinite)||typeof block.asset!=='string')throw Error('Invalid world block.');const [x,y,z]=block.position,k=key(x,z);if(!columns.has(k))columns.set(k,[]);columns.get(k).push({...block,position:[x,y,z]});}
  const surface=new Map();
  for(const [k,blocks] of columns){const ground=blocks.filter(b=>SOLID.has(b.asset));if(ground.length)surface.set(k,Math.max(...ground.map(b=>b.position[1])));}
- const [cx,cz]=center,inside=(x,z)=>Math.hypot(x-cx,z-cz)<=radius;
+ const [cx,cz]=center,distance=(x,z)=>Math.hypot(x-cx,z-cz),inside=(x,z)=>distance(x,z)<=radius;
+ const weightAt=(x,z)=>{const t=clamp(distance(x,z)/radius,0,1);if(falloff==='linear')return 1-t;if(falloff==='smooth')return 1-(t*t*(3-2*t));return 1;};
  const target=new Map();
  for(const [k,height] of surface){const [x,z]=k.split(',').map(Number);if(!inside(x,z))continue;let delta=0;
-  if(operation==='raise')delta=strength;
-  if(operation==='lower')delta=-strength;
-  if(operation==='flatten')delta=clamp(strength-height,-16,16);
-  if(operation==='smooth'){let total=0,count=0;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const h=surface.get(key(x+dx,z+dz));if(h!==undefined){total+=h;count++;}}delta=clamp(Math.round(total/Math.max(1,count))-height,-strength,strength);}
+  if(operation==='raise')delta=Math.round(strength*weightAt(x,z));
+  if(operation==='lower')delta=-Math.round(strength*weightAt(x,z));
+  if(operation==='flatten')delta=Math.round(clamp(strength-height,-16,16)*weightAt(x,z));
+  if(operation==='smooth'){let total=0,count=0;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const h=surface.get(key(x+dx,z+dz));if(h!==undefined){total+=h;count++;}}delta=Math.round(clamp(Math.round(total/Math.max(1,count))-height,-strength,strength)*weightAt(x,z));}
   target.set(k,{delta,paint:operation==='paint'});
  }
  const result=[];
