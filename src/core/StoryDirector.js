@@ -42,6 +42,25 @@ export function validatePlan(p){
  if(frames>36000)throw Error('Story frame limit');return p;
 }
 
+// Verify generated references before scene construction; never silently substitute an asset.
+export function auditStoryAssets(plan,catalog){
+ validatePlan(plan);if(!Array.isArray(catalog))throw Error('Invalid asset catalog');
+ const names=new Map();
+ for(const item of catalog){const path=typeof item==='string'?item:item?.path;if(typeof path!=='string')continue;const name=path.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase();names.set(name,(names.get(name)||0)+1);}
+ const issues=[];for(let i=0;i<plan.shots.length;i++){const shot=plan.shots[i];for(const a of shot.actors){const n=names.get(a.asset.toLowerCase())||0;if(n!==1)issues.push({shot:i,kind:'character',asset:a.asset,reason:n?'ambiguous':'missing'});}for(const b of shot.blocks){const n=names.get(b.asset.toLowerCase())||0;if(n!==1)issues.push({shot:i,kind:'block',asset:b.asset,reason:n?'ambiguous':'missing'});}}
+ return issues;
+}
+export function parseStoryResponse(answer){
+ if(typeof answer!=='string'||answer.length>2_000_000)throw Error('Invalid AI response');
+ const trimmed=answer.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+ try{return validatePlan(JSON.parse(trimmed));}catch(e){throw Error('Invalid AI plan: '+e.message);}
+}
+export async function requestStoryWithRepair(options){
+ let last;for(let attempt=0;attempt<3;attempt++){
+  if(options.signal?.aborted)throw options.signal.reason||new DOMException('Cancelled','AbortError');
+  try{const plan=await requestStory({...options,direction:attempt?options.direction+'\nRepair the previous invalid plan. Validation error: '+String(last?.message||'').slice(0,400):options.direction});const issues=auditStoryAssets(plan,options.catalog);if(issues.length)throw Error('Unknown or ambiguous assets: '+issues.slice(0,12).map(i=>i.asset).join(', '));return plan;}catch(e){if(options.signal?.aborted||/AI HTTP (401|403|429)/.test(e.message))throw e;last=e;}
+ }throw last;
+}
 // Pure timeline index: frame ranges are half-open, including the final frame only as an endpoint.
 export function indexStory(plan){
  validatePlan(plan);let cursor=0;
@@ -88,7 +107,7 @@ export async function requestStory({endpoint,model,key,direction,catalog,signal,
  const raw=await response.text();if(raw.length>2_000_000)throw Error('AI response too large');
  const payload=JSON.parse(raw);const answer=gemini?payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join(''):payload.choices?.[0]?.message?.content;
  if(typeof answer!=='string')throw Error('Missing AI plan');
- return validatePlan(JSON.parse(answer));
+ return parseStoryResponse(answer);
 }
 
 // Generate sequential chapters with explicit continuity and bounded aggregate validation.
