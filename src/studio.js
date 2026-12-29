@@ -351,14 +351,14 @@ worldBuilder.querySelector('#world-generate').onclick=()=>{
   const next=buildEnvironmentPreview(spec);
   if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
   generatedWorld=next;generatedEnvironment=spec;generatedWorld.name='Generated '+spec.type+' world';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);
-  tree();window.draw();
+  setFrame(frame);tree();
   worldBuilder.querySelector('#world-builder-status').textContent='Generated '+spec.type+' · '+spec.size+'×'+spec.size+' · seed '+spec.seed+' · '+generatedWorld.userData.instanceCount.toLocaleString()+' blocks';
   status('#viewport-status','World generated: '+spec.type);
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
  finally{button.disabled=false;}
 };
 worldBuilder.querySelector('#world-clear').onclick=()=>{
- if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;tree();window.draw();}
+ if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;setFrame(frame);tree();}
  worldBuilder.querySelector('#world-builder-status').textContent='Generated world cleared.';
 };
 async function previewStory(plan){
