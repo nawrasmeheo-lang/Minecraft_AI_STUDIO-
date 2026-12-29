@@ -374,3 +374,29 @@ html,body{width:100%;height:100%;overflow:hidden}
 .asset-workbench input[type=search]{min-height:38px;background:#101923}
 .asset-workbench button:focus-visible,.workspace-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:800px){.asset-library-columns{grid-template-columns:1fr}.studio[data-workspace=characters] .scene-panel{min-width:0}.studio[data-workspace=characters] .asset-workbench{overflow:visible}}
+
+
+/* Viewport workflow polish: compact tool groups, focus mode and readable states. */
+.viewport-tools{align-items:center;gap:4px;padding:4px;background:#171b22eF;border:1px solid #343b49;border-radius:6px;max-width:min(78%,900px);box-shadow:0 4px 14px #0005}
+.viewport-tools button,.viewport-tools select{min-height:30px;padding:4px 8px;border-radius:4px;font-size:11px}
+.viewport-tools button[aria-pressed=true]{background:#3a2b57;border-color:#9270c5;color:#fff}
+.viewport-tools button:hover{border-color:#8a75b2}
+.workspace-tabs{gap:5px;padding-inline:10px}
+.workspace-tabs button{min-height:31px;padding-inline:14px}
+.workspace-tabs button[aria-pressed=true]{background:#3b2b58;border-color:#9675ca;box-shadow:inset 0 -2px #b9a0e8}
+.camera-shelf{padding:5px;background:#171b22eF;border:1px solid #343b49;border-radius:6px;width:max-content;max-width:calc(100% - 16px)}
+.camera-shelf button{min-height:30px;padding:4px 10px;border-radius:4px}
+.studio[data-presentation=true]{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42px 38px minmax(0,1fr)!important}
+.studio[data-presentation=true]>.scene-panel,
+.studio[data-presentation=true]>.inspector-panel{display:none!important}
+.studio[data-presentation=true]>.editor-main{grid-column:1/-1!important;grid-row:3!important;grid-template-rows:minmax(0,1fr)!important}
+.studio[data-presentation=true]>.editor-main>.timeline{display:none!important}
+.studio[data-presentation=true]>.editor-main>.viewport{min-height:0}
+.studio[data-presentation=true] .viewport-tools{max-width:calc(100% - 12px)}
+@media(max-width:800px){
+ .viewport-tools{max-width:none;left:4px;right:4px;flex-wrap:nowrap}
+ .viewport-tools button,.viewport-tools select{flex:none}
+ .studio[data-presentation=true]{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42px 36px minmax(0,1fr)!important}
+ .studio[data-presentation=true]>.editor-main{grid-row:3!important}
+ .studio[data-presentation=true] .viewport-tools{top:4px;overflow-x:auto}
+}
