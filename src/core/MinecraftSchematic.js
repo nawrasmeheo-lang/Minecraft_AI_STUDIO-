@@ -100,7 +100,7 @@ export async function decodeSchematic(input){
  if(!palette||typeof palette!=='object'||!(data instanceof Uint8Array)||!Array.isArray(offsets)||offsets.length!==3||offsets.some(v=>!Number.isInteger(v)))throw Error('Schematic is missing required Sponge block data.');
  const paletteByIndex=new Map();for(const [name,index] of Object.entries(palette)){if(!Number.isInteger(index)||index<0||index>1048575||paletteByIndex.has(index))throw Error('Invalid schematic palette.');paletteByIndex.set(index,name);}
  const cells=decodeVarints(data,volume),blocks=[];
- for(let index=0;index<cells.length;index++){const paletteIndex=cells[index],id=paletteByIndex.get(paletteIndex);if(id===undefined)throw Error('Schematic references a missing palette entry.');if(id==='minecraft:air')continue;const asset=BLOCK_NAMES[id.replace(/\\[.*\\]$/,'')];if(!asset)throw Error('Unsupported block in schematic: '+id);const x=index%width,z=Math.floor(index/width)%length,y=Math.floor(index/(width*length));blocks.push({asset,position:[offsets[0]+x,offsets[1]+y,offsets[2]+z]});}
+ for(let index=0;index<cells.length;index++){const paletteIndex=cells[index],id=paletteByIndex.get(paletteIndex);if(id===undefined)throw Error('Schematic references a missing palette entry.');if(id==='minecraft:air')continue;const asset=BLOCK_NAMES[id.replace(/\[.*\]$/,'')];if(!asset)throw Error('Unsupported block in schematic: '+id);const x=index%width,z=Math.floor(index/width)%length,y=Math.floor(index/(width*length));blocks.push({asset,position:[offsets[0]+x,offsets[1]+y,offsets[2]+z]});}
  if(!blocks.length)throw Error('Schematic contains no supported blocks.');
  return blocks;
 }
