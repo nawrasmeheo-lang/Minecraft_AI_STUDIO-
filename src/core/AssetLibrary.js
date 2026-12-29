@@ -69,5 +69,3 @@ export function rigIndex(root){const a=[];root.traverseVisible(o=>{if(o.userData
 export function terrain(seed=1,size=12){const root=new THREE.Group();root.name='Generated terrain';const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshLambertMaterial({color:0x648b43});const mesh=new THREE.InstancedMesh(geo,mat,size*size);const m=new THREE.Matrix4();for(let x=0;x<size;x++)for(let z=0;z<size;z++){const h=Math.floor(2*Math.sin(x*.5+seed)*Math.cos(z*.4+seed));m.makeTranslation(x,h,z);mesh.setMatrixAt(x*size+z,m);}root.add(mesh);return root;}
 
 export function actorRoots(root){const actors=[];root.traverse(o=>{if(o.userData?.actorId||o.userData?.assetKind==='mineimator-character')actors.push(o);});return actors;}
-
-export function actorRoots(root){const actors=[];root.traverse(o=>{if(o.userData?.actorId||o.userData?.assetKind==='mineimator-character')actors.push(o);});return actors;}
