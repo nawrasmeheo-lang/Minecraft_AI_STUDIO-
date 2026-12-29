@@ -26,7 +26,7 @@ permissions:
   contents: read
 jobs:
   windows:
-    if: true # Windows build explicitly requested.
+    if: false # Installer and artifact generation intentionally disabled.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
