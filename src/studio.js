@@ -420,6 +420,7 @@ worldBuilder.innerHTML=`
    <label>Terrain tool<select id="world-sculpt-operation"><option value="raise">Raise</option><option value="lower">Lower</option><option value="flatten">Flatten</option><option value="smooth">Smooth</option><option value="paint">Paint surface</option></select></label>
    <label>Brush radius<input id="world-sculpt-radius" type="number" min="1" max="64" value="4"></label>
    <label>Strength / level<input id="world-sculpt-strength" type="number" min="1" max="16" value="1"></label>
+   <label>Brush edge<select id="world-sculpt-falloff"><option value="constant">Hard edge</option><option value="linear">Linear fade</option><option value="smooth" selected>Soft smooth edge</option></select></label>
    <label>Surface material<select id="world-sculpt-material"><option value="grass_block">Grass</option><option value="sand">Sand</option><option value="stone">Stone</option><option value="snow_block">Snow</option><option value="moss_block">Moss</option></select></label>
    <label>Brush X<input id="world-sculpt-x" type="number" value="0"></label>
    <label>Brush Z<input id="world-sculpt-z" type="number" value="0"></label>
@@ -553,7 +554,7 @@ worldBuilder.querySelector('#world-generate').onclick=()=>{
 worldBuilder.querySelector('#world-sculpt-apply').onclick=()=>{
  if(!generatedWorld)return;const button=worldBuilder.querySelector('#world-sculpt-apply');button.disabled=true;
  try{
-  const blocks=collectVoxelBlocks(generatedWorld),nextBlocks=sculptVoxelTerrain(blocks,{operation:worldValue('world-sculpt-operation'),center:[Number(worldValue('world-sculpt-x')),Number(worldValue('world-sculpt-z'))],radius:Number(worldValue('world-sculpt-radius')),strength:Number(worldValue('world-sculpt-strength')),material:worldValue('world-sculpt-material')});
+  const blocks=collectVoxelBlocks(generatedWorld),nextBlocks=sculptVoxelTerrain(blocks,{operation:worldValue('world-sculpt-operation'),center:[Number(worldValue('world-sculpt-x')),Number(worldValue('world-sculpt-z'))],radius:Number(worldValue('world-sculpt-radius')),strength:Number(worldValue('world-sculpt-strength')),material:worldValue('world-sculpt-material'),falloff:worldValue('world-sculpt-falloff')});
   const next=buildEnvironmentPreview(nextBlocks);root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=next;generatedWorld.name='Edited generated world';generatedWorld.userData.generatedWorld=true;generatedWorldSpec=null;worldBuilder.querySelector('#world-ai-update').disabled=true;root.add(generatedWorld);setFrame(frame);tree();
   worldBuilder.querySelector('#world-builder-status').textContent='Terrain updated · '+nextBlocks.length.toLocaleString()+' blocks';
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;}
