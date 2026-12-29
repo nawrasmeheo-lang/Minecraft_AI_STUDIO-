@@ -14,6 +14,7 @@ export function lecXMotionRig(rig){
  return mapped;
 }
 export function localBoneTracks(rig,action,start,end,fps,profile='biped',intensity=1){
+ if(!Array.isArray(rig)||rig.some(b=>!b||typeof b.name!=='string'))throw Error('بيانات هيكل الشخصية غير صالحة.');
  const semantic=[...semanticMotion(action,start,end,fps,intensity,profile),...(profile==='biped'?semanticBodyMotion(action,start,end,fps,intensity):[])];const tracks=[];
  for(const t of semantic){const pattern=roles[t.role];const candidates=rig.filter(b=>b.role===t.role||(!b.role&&pattern.test(b.name.trim())));const preferred=candidates.find(b=>!/(ik|wrist|pole|holder)/i.test(b.name))||candidates[0];if(!preferred)continue;const base=preferred.rotation||[0,0,0];const pos=preferred.position||[0,0,0];tracks.push({id:preferred.id,name:preferred.name,role:t.role,keys:t.keys.map(k=>({frame:k.frame,position:pos.map((v,i)=>v+(k.position?.[i]||0)),rotation:k.rotation.map((v,i)=>v+base[i])}))});}
  return tracks;
