@@ -253,7 +253,7 @@ skinInput.onchange=async()=>{
 const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{assetRoot=terrain(1,12);root.add(assetRoot);tree();window.draw();};
 
 
-import {requestStory,compileStory} from './core/StoryDirector.js';
+import {requestStoryWithRepair,inspectStory,compileStory} from './core/StoryDirector.js';
 import {environmentLayout} from './core/StoryEnvironment.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
 import lecXAddonSource from '../blender-bridge/lecx_addon.py?raw';
@@ -303,9 +303,11 @@ storyButton.onclick=async()=>{
  try{
   if(!library)throw Error('افتح حزمة Minecraft ZIP أولاً');
   status('#ai-status','Planning story…');
-  const catalog=[...library.list('character'),...library.list('block')].map(p=>p.split('/').pop().replace(/\.[^.]+$/,''));
-  const plan=await requestStory({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
-  status('#ai-status','Compiling '+plan.shots.length+' shots…');
+  const catalog=[...library.list('character'),...library.list('block')];
+  const plan=await requestStoryWithRepair({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
+  const report=inspectStory(plan,catalog);
+  if(report.issues.length){const summary=report.issues.slice(0,8).map(issue=>issue.kind+': '+(issue.asset||issue.reason)).join('، ');throw Error('فشل فحص الخطة: '+summary);}
+  status('#ai-status','فحص ناجح — '+report.shots+' لقطات، '+report.frames+' إطاراً. جارٍ بناء المشهد…');
   const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal,lecxAddon:lecXAddonSource});
   await previewStory(result.plan);
   const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
