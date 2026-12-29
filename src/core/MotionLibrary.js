@@ -3,7 +3,7 @@ const LEGACY_KEY='minecraft-ai-studio:saved-motions:v1';
 const LIMIT=100,MAX_BYTES=5*1024*1024,MAX_NAME=80;
 const clone=value=>JSON.parse(JSON.stringify(value));
 const validMotion=data=>data&&typeof data==='object'&&Number.isInteger(data.fps)&&data.fps>0&&data.fps<=240&&Number.isInteger(data.durationFrames)&&data.durationFrames>=0&&data.durationFrames<=36000&&Array.isArray(data.bones)&&data.bones.length>0&&data.bones.length<=512&&data.bones.every(track=>track&&typeof track.id==='string'&&track.id.length<=256&&Array.isArray(track.keys)&&track.keys.length<=20000);
-const cleanName=name=>String(name||'').trim().replace(/[\\u0000-\\u001f]/g,'').slice(0,MAX_NAME);
+const cleanName=name=>String(name||'').trim().replace(/[\x00-\x1f]/g,'').slice(0,MAX_NAME);
 const normalize=(entry,index=0)=>{if(!entry||!validMotion(entry.data))return null;const name=cleanName(entry.name)||'حركة '+(index+1);return {id:typeof entry.id==='string'&&entry.id.length<=128?entry.id:'legacy-'+index+'-'+name,name,data:clone(entry.data),rigIds:Array.isArray(entry.rigIds)?entry.rigIds.filter(x=>typeof x==='string').slice(0,512):[],createdAt:Number.isFinite(entry.createdAt)?entry.createdAt:Date.now(),updatedAt:Number.isFinite(entry.updatedAt)?entry.updatedAt:Date.now()};};
 export function createMotionLibrary(storage){
  if(storage===undefined){try{storage=globalThis.localStorage;}catch{storage=null;}}
