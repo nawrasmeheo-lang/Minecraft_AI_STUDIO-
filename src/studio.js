@@ -31,6 +31,7 @@ import * as THREE from 'three';
 import {mountWorkspace} from './core/Workspace.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {importWorld} from './core/WorldImporter.js';
+import {collectVoxelBlocks,encodeSchematic} from './core/MinecraftSchematic.js';
 import {invoke} from '@tauri-apps/api/core';
 import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
@@ -339,7 +340,7 @@ worldBuilder.innerHTML=`
  <label>Seed<input id="world-seed" type="number" min="0" max="2147483647" value="7"></label>
  <label>Structures<input id="world-structures" maxlength="400" placeholder="wooden bridge, ruined tower"></label>
  <label>Details<input id="world-details" maxlength="500" placeholder="lanterns, river, moss"></label>
- <div class="world-builder-actions"><button id="world-generate" type="button">Generate world</button><button id="world-clear" type="button">Clear generated</button></div>
+ <div class="world-builder-actions"><button id="world-generate" type="button">Generate world</button><button id="world-clear" type="button">Clear generated</button><button id="world-export" type="button" disabled>Export .schem</button></div>
  <p id="world-builder-status" role="status" aria-live="polite">Choose a biome and generate a world.</p>`;
 region.after(worldBuilder);
 let generatedWorld=null;
@@ -365,15 +366,24 @@ worldBuilder.querySelector('#world-generate').onclick=()=>{
   const spec=environmentFor({type:worldValue('world-biome'),size:Number(worldValue('world-size')),seed:Number(worldValue('world-seed')),terrain:worldValue('world-terrain'),weather:worldValue('world-weather'),timeOfDay:worldValue('world-time'),structures:worldValue('world-structures').split(',').map(v=>v.trim()).filter(Boolean),details:worldValue('world-details').split(',').map(v=>v.trim()).filter(Boolean)});
   const next=buildEnvironmentPreview(spec);
   if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
-  generatedWorld=next;generatedEnvironment=spec;generatedWorld.name='Generated '+spec.type+' world';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);
+  generatedWorld=next;generatedEnvironment=spec;generatedWorld.name='Generated '+spec.type+' world';generatedWorld.userData.generatedWorld=true;root.add(generatedWorld);worldBuilder.querySelector('#world-export').disabled=false;
   setFrame(frame);tree();
   worldBuilder.querySelector('#world-builder-status').textContent='Generated '+spec.type+' · '+spec.size+'×'+spec.size+' · seed '+spec.seed+' · '+generatedWorld.userData.instanceCount.toLocaleString()+' blocks';
   status('#viewport-status','World generated: '+spec.type);
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
  finally{button.disabled=false;}
 };
+worldBuilder.querySelector('#world-export').onclick=async()=>{
+ const button=worldBuilder.querySelector('#world-export');if(!generatedWorld)return;button.disabled=true;
+ try{
+  const blocks=collectVoxelBlocks(generatedWorld),blob=await encodeSchematic(blocks);
+  const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download='minecraft-ai-studio-world.schem';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  worldBuilder.querySelector('#world-builder-status').textContent='Exported '+blocks.length.toLocaleString()+' blocks as Sponge .schem.';
+ }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
+ finally{button.disabled=false;}
+};
 worldBuilder.querySelector('#world-clear').onclick=()=>{
- if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;setFrame(frame);tree();}
+ if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;worldBuilder.querySelector('#world-export').disabled=true;setFrame(frame);tree();}
  worldBuilder.querySelector('#world-builder-status').textContent='Generated world cleared.';
 };
 async function previewStory(plan){
