@@ -54,7 +54,7 @@ export function chunkWorld(world,size=32){
 export function optimizeInstances(world){
  const batches=new Map();let saved=0;
  world.traverse(parent=>{const groups=new Map();for(const o of [...parent.children]){
-  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.geometry||!o.material||o.children.length||Object.keys(o.userData).length||o.morphTargetInfluences)continue;
+  if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.geometry||!o.material||o.children.length||Object.keys(o.userData).length||o.morphTargetInfluences||!o.visible||o.renderOrder!==0||o.layers.mask!==1||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||o.onAfterRender!==THREE.Object3D.prototype.onAfterRender||[].concat(o.material).some(m=>m.transparent)||o.castShadow||o.receiveShadow)continue;
   const key=o.geometry.uuid+':'+[].concat(o.material).map(m=>m.uuid).join(',');
   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
  }
