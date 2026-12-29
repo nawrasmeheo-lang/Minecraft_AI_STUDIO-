@@ -11,7 +11,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  const cameraViews=[['perspective','منظور'],['front','أمامي'],['side','جانبي'],['top','علوي']];
  const viewButtons=[];
  for(const [id,label] of cameraViews){
-  const b=document.createElement('button');b.textContent=label;b.type='button';
+  const b=document.createElement('button');b.textContent=label;b.type='button';b.setAttribute('aria-pressed',String(id==='perspective'));b.title='زاوية '+label;
   b.onclick=()=>{const target=orbit.target.clone(),distance=Math.max(4,camera.position.distanceTo(target));const offsets={perspective:new THREE.Vector3(1,.8,1).normalize(),front:new THREE.Vector3(0,0,1),side:new THREE.Vector3(1,0,0),top:new THREE.Vector3(0,1,0)};camera.position.copy(target).add(offsets[id].clone().multiplyScalar(distance));camera.up.copy(id==='top'?new THREE.Vector3(0,0,-1):new THREE.Vector3(0,1,0));camera.lookAt(target);orbit.update();draw();for(const [key,button] of viewButtons)button.setAttribute('aria-pressed',String(key===id));};
   cameraShelf.append(b);viewButtons.push([id,b]);
  }
@@ -37,7 +37,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  const quality=document.createElement('select');quality.setAttribute('aria-label','جودة العرض');quality.title='جودة العرض';for(const [id,label] of [['low','أداء'],['balanced','متوازن'],['high','تفاصيل']])quality.add(new Option(label,id));tools.append(quality);
  const profiles={low:.75,balanced:1,high:1.5};
  function setQuality(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[quality.value]));renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);draw();try{localStorage.setItem('studio-quality',quality.value);}catch{}}
- try{quality.value=localStorage.getItem('studio-quality')||'low';}catch{}setQuality();quality.onchange=setQuality;
+ try{quality.value=localStorage.getItem('studio-quality')||'balanced';}catch{quality.value='balanced';}if(!profiles[quality.value])quality.value='balanced';setQuality();quality.onchange=setQuality;
  const bounds=new THREE.Box3(),sphere=new THREE.Sphere();
  function frameBounds(box){
   if(box.isEmpty())return false;bounds.copy(box);bounds.getBoundingSphere(sphere);const center=sphere.center,radius=Math.max(.5,sphere.radius);
