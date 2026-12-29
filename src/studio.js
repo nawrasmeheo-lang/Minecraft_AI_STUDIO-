@@ -387,8 +387,8 @@ worldBuilder.querySelector('#world-ai-generate').onclick=async()=>{
   }else{plan=planAIWorld(prompt,options);mode='Local planner — add a Gemini API key in Settings for generative AI.';}
   const spec=plan.spec;
   for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
-  worldBuilder.querySelector('#world-builder-status').textContent=mode+' · '+plan.summary+' — generating…';
   worldBuilder.querySelector('#world-generate').click();
+  worldBuilder.querySelector('#world-builder-status').textContent=mode+' · '+worldBuilder.querySelector('#world-builder-status').textContent;
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
  finally{button.disabled=false;button.textContent=original;}
 };
