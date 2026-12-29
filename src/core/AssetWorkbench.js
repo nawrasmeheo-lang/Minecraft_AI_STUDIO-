@@ -49,5 +49,5 @@ export function mountAssetWorkbench(host,{onAdd=()=>{}}={}){
  load.addEventListener('click',()=>openLibrary([...files.files]));
  createBundledLibrary().then(blob=>openLibrary([blob])).catch(e=>{summary.textContent='تعذر فتح المكتبة الأساسية: '+e.message;});
  window.addEventListener('pagehide',()=>{stop();observer?.disconnect();clearModel();library?.dispose();renderer?.dispose();},{once:true});
- return {get library(){return library;},dispose(){stop();clearModel();library?.dispose();renderer?.dispose();observer?.disconnect();}};
+ return {get library(){return library;},async addAsset(path,position){if(!library||!library.list('character').includes(path))throw Error('الشخصية غير موجودة في المكتبة الحالية');const model=await character(library,path);try{if(position)model.position.fromArray(position);onAdd(model,null);}catch(e){disposeAsset(model);throw e;}},dispose(){stop();clearModel();library?.dispose();renderer?.dispose();observer?.disconnect();}};
 }
