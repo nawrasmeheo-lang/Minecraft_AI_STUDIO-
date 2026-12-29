@@ -94,6 +94,7 @@ export async function decodeSchematic(input){
  const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
  const nbt=new NBTReader(bytes),rootType=nbt.byte();if(rootType!==10)throw Error('Sponge schematic root must be a compound.');const rootName=nbt.string();if(rootName!=='Schematic'&&rootName!=='')throw Error('Unsupported schematic root.');
  const root=nbt.payload(10);if(nbt.offset!==bytes.length)throw Error('Unexpected trailing NBT content.');
+ if(root.Version!==2)throw Error('Only Sponge schematic version 2 is supported.');
  const width=root.Width,height=root.Height,length=root.Length,volume=width*height*length;
  if(!Number.isInteger(width)||!Number.isInteger(height)||!Number.isInteger(length)||width<1||height<1||length<1||width>32767||height>32767||length>32767||!Number.isSafeInteger(volume)||volume>MAX_VOLUME)throw Error('Schematic dimensions exceed the supported limit.');
  const palette=root.Blocks?.Palette,data=root.Blocks?.Data,offsets=root.Offset;
