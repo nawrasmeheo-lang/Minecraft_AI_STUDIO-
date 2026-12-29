@@ -64,13 +64,22 @@ export async function requestStoryWithRepair(options){
 // Deterministic preflight diagnostics for motion, dialogue and camera continuity.
 export function inspectStory(plan,catalog=[]){
  const issues=auditStoryAssets(plan,catalog);const timeline=indexStory(plan);
- for(let i=0;i<plan.shots.length;i++){const shot=plan.shots[i];if(!shot.camera.length)issues.push({shot:i,kind:'camera',reason:'missing camera'});for(const a of shot.actors){if(a.action==='walk'||a.action==='run'){if(a.target&&a.position.every((v,j)=>Math.abs(v-a.target[j])<0.001))issues.push({shot:i,kind:'motion',asset:a.id,reason:'zero displacement'});}}
- for(const line of shot.dialogue||[]){if(!shot.actors.some(a=>a.id===line.actor))issues.push({shot:i,kind:'dialogue',asset:line.actor,reason:'speaker absent'});}
+ for(let i=0;i<plan.shots.length;i++){const shot=plan.shots[i];if(!shot.camera.length)issues.push({shot:i,kind:'camera',reason:'missing camera'});if(!shot.environment)issues.push({shot:i,kind:'environment',reason:'missing environment'});for(const a of shot.actors){if(a.action==='walk'||a.action==='run'){if(a.target&&a.position.every((v,j)=>Math.abs(v-a.target[j])<0.001))issues.push({shot:i,kind:'motion',asset:a.id,reason:'zero displacement'});}}
+ for(const line of Array.isArray(shot.dialogue)?shot.dialogue:[]){if(!line||!shot.actors.some(a=>a.id===line.actor))issues.push({shot:i,kind:'dialogue',asset:line?.actor||'unknown',reason:'speaker absent'});else if(typeof line.text!=='string'||!line.text.trim()||line.text.length>500||!finite(line.start)||!finite(line.end)||line.start<0||line.end>shot.seconds||line.start>=line.end)issues.push({shot:i,kind:'dialogue',asset:line.actor,reason:'invalid timing or text'});}
  if(i>0){const previous=plan.shots[i-1];for(const a of shot.actors){const before=previous.actors.find(x=>x.id===a.id);if(before&&before.asset!==a.asset)issues.push({shot:i,kind:'continuity',asset:a.id,reason:'actor asset changed'});}}
  }return {frames:timeline.frames,fps:timeline.fps,shots:timeline.shots.length,issues};
 }
 export function repairStory(plan){
- const copy=structuredClone(validatePlan(plan));for(const shot of copy.shots){shot.dialogue=(shot.dialogue||[]).filter(line=>shot.actors.some(a=>a.id===line.actor)&&typeof line.text==='string'&&line.text.trim()&&Number.isFinite(line.start)&&Number.isFinite(line.end)&&line.start>=0&&line.end<=shot.seconds&&line.start<line.end);for(const a of shot.actors){if(['walk','run'].includes(a.action)&&a.target&&a.position.every((v,j)=>Math.abs(v-a.target[j])<0.001))a.action='idle';}}
+ if(!plan||!Array.isArray(plan.shots))throw Error('Invalid story plan');
+ const copy=structuredClone(plan);
+ for(const shot of copy.shots){
+  if(!Array.isArray(shot.dialogue))shot.dialogue=[];
+  shot.dialogue=shot.dialogue.filter(line=>line&&shot.actors?.some(a=>a.id===line.actor)&&typeof line.text==='string'&&line.text.trim()&&line.text.length<=500&&finite(line.start)&&finite(line.end)&&line.start>=0&&line.end<=shot.seconds&&line.start<line.end);
+  if(!Array.isArray(shot.camera)||!shot.camera.length)shot.camera=[{time:0,position:[4,3,6],rotation:[-10,30,0]}];
+  if(!shot.environment){shot.environment={type:'plains',origin:[0,0,0],size:16,seed:1,terrain:'flat',weather:'clear',timeOfDay:'day',description:'Open grassy plains',useLibrary:true};}
+  else {try{shot.environment=environmentFor(shot.environment);}catch{shot.environment={type:'plains',origin:[0,0,0],size:16,seed:1,terrain:'flat',weather:'clear',timeOfDay:'day',description:'Open grassy plains',useLibrary:true};}}
+  for(const a of shot.actors||[]){if(['walk','run'].includes(a.action)&&a.target&&a.position.every((v,j)=>Math.abs(v-a.target[j])<0.001))a.action='idle';}
+ }
  return validatePlan(copy);
 }
 // Pure timeline index: frame ranges are half-open, including the final frame only as an endpoint.
