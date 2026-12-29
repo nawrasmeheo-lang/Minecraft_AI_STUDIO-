@@ -105,3 +105,10 @@ export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash'
  const spec=environmentFor({...parsed,origin:[0,0,0],description:prompt.slice(0,600)});
  return {spec,prompt:prompt.trim(),summary:'Gemini AI · '+spec.type+' · '+spec.terrain+' · '+spec.weather+' · '+spec.timeOfDay+' · '+spec.size+'×'+spec.size,assumptions:[]};
 }
+
+export async function requestAIWorldEdit(prompt,currentSpec,options={}){
+ const current=environmentFor(currentSpec);
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب التعديلات المطلوبة على العالم.');
+ const context='You are editing an existing voxel world. Current world settings: '+JSON.stringify({type:current.type,terrain:current.terrain,weather:current.weather,timeOfDay:current.timeOfDay,size:current.size,seed:current.seed,structures:current.structures,details:current.details})+'. Apply only the user requested changes and preserve every current setting and existing feature not explicitly changed. Return a complete updated world plan. User changes: '+prompt;
+ return requestAIWorldPlan(context,{...options,seed:current.seed,size:current.size});
+}
