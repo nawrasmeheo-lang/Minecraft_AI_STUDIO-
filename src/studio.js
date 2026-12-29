@@ -290,6 +290,15 @@ async function previewStory(plan){
    obj.traverse(part=>{if(part!==obj&&part.userData.modelId)part.userData.modelId=a.id+'/'+part.userData.modelId;});
    staged.push(obj);
   }
+  for(const b of plan.blocks||[]){
+   const obj=await block(library,b.asset);
+   obj.position.fromArray(b.position||[0,0,0]);
+   if(Array.isArray(b.scale)&&b.scale.length===3&&b.scale.every(Number.isFinite))obj.scale.fromArray(b.scale);
+   obj.name=b.id||b.asset;
+   obj.userData.storyBlock=true;
+   obj.userData.modelId='story-block/'+(b.id||staged.length);
+   staged.push(obj);
+  }
   for(const env of plan.environments||[])stagedEnvironments.push({group:buildEnvironmentPreview(env),start:env.start,end:env.end,weather:env.weather,timeOfDay:env.timeOfDay});
  }catch(e){for(const o of staged)disposeAsset(o);for(const env of stagedEnvironments)disposeAsset(env.group);throw e;}
  clearStoryPreview();storyPreview=staged;storyEnvironmentPreview=stagedEnvironments;for(const o of staged)root.add(o);for(const env of stagedEnvironments){root.add(env.group);env.group.visible=false;}
