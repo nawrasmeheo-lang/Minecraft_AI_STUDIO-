@@ -473,3 +473,8 @@ html,body{width:100%;height:100%;overflow:hidden}
 .world-builder textarea{width:100%;min-width:0;resize:vertical;padding:7px;background:#101923;border:1px solid #35485d;border-radius:5px;color:#e1eaf4;font:inherit;line-height:1.45}
 #world-ai-generate{background:#254f70;border-color:#3b7197;color:#f1f7fc;font-weight:600;padding:8px}
 #world-ai-generate:disabled,#world-generate:disabled{opacity:.55;cursor:wait}
+
+.world-edit-tools{display:grid;gap:8px;padding:8px;border:1px solid #35485d;border-radius:6px;background:#141e29}
+.world-edit-tools summary{cursor:pointer;color:#c8d7e6;font-size:11px;font-weight:600}
+.world-edit-tools button{width:100%;padding:7px}
+.world-edit-tools button:disabled{opacity:.45;cursor:not-allowed}
