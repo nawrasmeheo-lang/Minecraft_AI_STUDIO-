@@ -29,7 +29,7 @@ export function validatePlan(p){
  const actors=new Set();let blocks=0,frames=0;
  for(const s of p.shots){
   if(!s||!finite(s.seconds)||s.seconds<=0||s.seconds>120||!Array.isArray(s.actors)||!Array.isArray(s.camera)||!Array.isArray(s.blocks))throw Error('Invalid shot');
-  if(s.environment!==undefined)environmentFor(s.environment);
+  if(s.environment!==undefined&&s.environment!==null)environmentFor(s.environment);
   frames+=Math.max(1,Math.round(s.seconds*p.fps));
   const shotActors=new Set();
   for(const a of s.actors){if(!a||!safe(a.id)||!safe(a.asset)||!vec(a.position)||!['idle','walk','run','jump','wave'].includes(a.action)||!Array.isArray(a.face||[])||(a.target!==undefined&&!vec(a.target))||(a.rotation!==undefined&&!vec(a.rotation))||(a.intensity!==undefined&&(!finite(a.intensity)||a.intensity<0||a.intensity>2))||(a.motionProfile!==undefined&&!['biped','quadruped'].includes(a.motionProfile)))throw Error('Invalid actor');if(shotActors.has(a.id))throw Error('Duplicate actor in shot: '+a.id);shotActors.add(a.id);actors.add(a.id);}
