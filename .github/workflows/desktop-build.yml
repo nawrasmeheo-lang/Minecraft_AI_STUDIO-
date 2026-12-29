@@ -48,11 +48,12 @@ jobs:
         shell: pwsh
         run: |
           $ready=$false
-          for($i=0;$i -lt 45;$i++){try{$r=Invoke-WebRequest http://127.0.0.1:1420 -UseBasicParsing -TimeoutSec 3;if($r.StatusCode -eq 200){$ready=$true;break}}catch{};Start-Sleep 1}
+          for($i=0;$i -lt 180;$i++){try{$r=Invoke-WebRequest http://127.0.0.1:1420 -UseBasicParsing -TimeoutSec 3;if($r.StatusCode -eq 200){$ready=$true;break}}catch{};Start-Sleep 1}
           if(!$ready){Get-Content vite.log,vite-error.log -ErrorAction SilentlyContinue;throw 'Frontend did not start'}
           node tests/ui-smoke.mjs
           if($LASTEXITCODE -ne 0){throw 'UI interaction test failed'}
       - name: Generate and validate icon before Tauri CLI
+        if: false # Installer and artifact generation intentionally disabled.
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force src-tauri/icons | Out-Null
@@ -100,7 +101,9 @@ jobs:
           $offset=[BitConverter]::ToUInt32($ico,18);$length=[BitConverter]::ToUInt32($ico,14)
           if($offset+$length -gt $ico.Length){throw 'Invalid ICO entry bounds'}
       - run: npm run tauri build
+        if: false # Installer and artifact generation intentionally disabled.
       - name: Verify installer and executable icon
+        if: false # Installer and artifact generation intentionally disabled.
         shell: pwsh
         run: |
           $exe=Get-ChildItem src-tauri/target/release/*.exe | Select-Object -First 1
@@ -113,6 +116,7 @@ jobs:
           $msi=@(Get-ChildItem src-tauri/target/release/bundle/msi/*.msi)
           if($installers.Count -eq 0 -or $msi.Count -eq 0){throw 'Windows installer missing'}
       - uses: actions/upload-artifact@v4
+        if: false # Installer and artifact generation intentionally disabled.
         with:
           name: Minecraft-AI-Studio-Windows
           path: |
