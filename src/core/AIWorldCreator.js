@@ -37,7 +37,7 @@ const time=[
 ];
 const pick=(text,table,fallback)=>table.find(([value,words])=>contains(text,words))?.[0]??fallback;
 export function planAIWorld(prompt,{seed=7,size=32}={}){
- if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب وصفاً للعالم (حتى 4000 حرف).');
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>6000)throw Error('World planning prompt is too long.');
  const text=normalize(prompt);
  let type=pick(text,biomes,'plains');
  if(type==='plains'&&contains(text,['غابه','غابة','اشجار','forest']))type='forest';
