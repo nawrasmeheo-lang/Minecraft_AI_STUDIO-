@@ -83,13 +83,15 @@ const worldSchema={
  },
  required:['type','terrain','weather','timeOfDay','size','seed','structures','details']
 };
-export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash',seed=7,size=32,fetchImpl=fetch,signal}={}){
+export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-2.0-flash',seed=7,size=32,image=null,fetchImpl=fetch,signal}={}){
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب وصفاً للعالم (حتى 4000 حرف).');
  if(typeof apiKey!=='string'||!apiKey.trim())throw Error('أضف مفتاح Gemini من الإعدادات لاستخدام التخطيط التوليدي.');
  if(typeof model!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(model))throw Error('اسم نموذج Gemini غير صالح.');
  const endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
+ const parts=[{text:'Design a Minecraft-style voxel world from this user description. Return only the requested JSON. Preserve the user intent; infer biome, terrain, weather, time, size, structures and details. If an image is attached, use it as the visual reference for the world layout and atmosphere. Do not invent unsupported block identifiers. Choose at most 8 structures and 12 details, each a short simple English phrase. World size must be an integer from 4 to 64. Seed must be an integer from 0 to 2147483647.\\nUser description: '+prompt}];
+ if(image){if(!(image instanceof Blob)||image.size<1||image.size>12*1024*1024||!['image/png','image/jpeg','image/webp'].includes(image.type))throw Error('ارفع صورة PNG أو JPEG أو WebP بحجم لا يتجاوز 12 MB.');const bytes=new Uint8Array(await image.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));parts.push({inlineData:{mimeType:image.type,data:btoa(binary)}});}
  const response=await fetchImpl(endpoint,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},signal,body:JSON.stringify({
-  contents:[{role:'user',parts:[{text:'Design a Minecraft-style voxel world from this user description. Return only the requested JSON. Preserve the user intent; infer biome, terrain, weather, time, size, seed, structures and details. Do not invent unsupported block identifiers. Choose at most 8 structures and 12 details, each a short simple English phrase. World size must be an integer from 4 to 64. Seed must be an integer from 0 to 2147483647.\nUser description: '+prompt}]}],
+  contents:[{role:'user',parts}],
   generationConfig:{temperature:.25,maxOutputTokens:700,responseMimeType:'application/json',responseSchema:worldSchema}
  })});
  if(!response.ok){try{await response.body?.cancel?.();}catch{}throw Error('Gemini HTTP '+response.status);}
