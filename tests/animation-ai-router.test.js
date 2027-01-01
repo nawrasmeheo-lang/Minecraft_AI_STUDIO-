@@ -283,3 +283,9 @@ test('studio rig snapshots include rest rotation required by local AI',async()=>
 test('local animation rejects invalid rigs before rig detection',()=>{assert.throws(()=>generateLocalMotion(null,'walk'),/حمّل شخصية/);assert.throws(()=>generateLocalMotion(undefined,'idle'),/حمّل شخصية/);assert.throws(()=>generateLocalMotion([],'walk'),/حمّل شخصية/);});
 
 test('local semantic tracks reject malformed rig entries explicitly',async()=>{const {localBoneTracks}=await import('../src/core/LocalDirector.js');for(const rig of [null,[null],[{}],[{name:12}]])assert.throws(()=>localBoneTracks(rig,'walk',0,24,24),/هيكل الشخصية/);});
+
+test('Gemini fallback trims and deduplicates key and model identifiers',async()=>{
+ const {runGeminiToolFallback}=await import('../src/core/SceneToolExecutor.js');const attempts=[];const sent=[];
+ const result=await runGeminiToolFallback({keys:[' k1 ','k1','  ','k2'],models:[' m ','m'],endpoint:'https://generativelanguage.googleapis.com/v1beta/models',prompt:'x',executor:{execute(){}},onAttempt:x=>attempts.push(x),fetchImpl:async(url,opts)=>{sent.push([url,opts.headers['x-goog-api-key']]);return sent.length===1?{ok:false,status:429,body:{cancel:async()=>{}}}:{ok:true,json:async()=>({candidates:[{finishReason:'STOP',content:{parts:[{text:'ok'}]}}]})};}});
+ assert.equal(result,'ok');assert.equal(sent.length,2);assert.equal(sent[0][0],'https://generativelanguage.googleapis.com/v1beta/models/m:generateContent');assert.deepEqual(sent.map(x=>x[1]),['k1','k2']);assert.deepEqual(attempts.map(x=>x.keyLabel),['key-1','key-2']);
+});
