@@ -57,8 +57,8 @@ export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchIm
 
 export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...options}){
  if(!Array.isArray(keys)||!Array.isArray(models))throw Error('Gemini key and model lists required');const base=new URL(options.endpoint);if(base.protocol!=='https:'||base.hostname!=='generativelanguage.googleapis.com'||base.pathname!=='/v1beta/models'||base.search||base.hash||base.username||base.password)throw Error('Trusted Gemini endpoint required');
- const uniqueKeys=[...new Set(keys.filter(k=>typeof k==='string'&&k.trim()))];
- const uniqueModels=[...new Set(models.filter(m=>typeof m==='string'&&m.trim()))];
+ const uniqueKeys=[...new Set(keys.filter(k=>typeof k==='string').map(k=>k.trim()).filter(Boolean))];
+ const uniqueModels=[...new Set(models.filter(m=>typeof m==='string').map(m=>m.trim()).filter(Boolean))];
  if(!uniqueKeys.length||!uniqueModels.length)throw Error('Gemini key and model required');
  let lastError;
  for(let keyIndex=0;keyIndex<uniqueKeys.length;keyIndex++){const key=uniqueKeys[keyIndex];for(const model of uniqueModels){
