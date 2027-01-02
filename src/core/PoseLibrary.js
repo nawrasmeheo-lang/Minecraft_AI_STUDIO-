@@ -24,6 +24,7 @@ export function resolveRigPose(root,pose){
   if(!Array.isArray(entry.path)||entry.path.some(i=>!Number.isSafeInteger(i)||i<0)||!vector(entry.position)||!vector(entry.rotation)||!vector(entry.scale))throw Error('بيانات عظمة غير صالحة');
   let node=root;for(const index of entry.path)node=node?.children?.[index];
   if(!node)throw Error('هيكل الشخصية لا يطابق الوضعية المحفوظة');
+  if(entry.id&&node.userData?.modelId&&entry.id!==node.userData.modelId)throw Error('معرّف العظمة لا يطابق الهيكل المحفوظ');
   return {node,entry};
  });
 }
