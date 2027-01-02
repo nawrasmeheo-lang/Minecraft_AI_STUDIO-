@@ -40,3 +40,13 @@ test('restores persisted Python add-ons from the desktop package store',async()=
  assert.equal(manager.owns('python_saved'),true);
  assert.equal(installed[0].manifest.id,'python_saved');
 });
+
+test('rejects original traversal names preserved by ZIP loaders',async()=>{
+ const zip=new JSZip();
+ zip.file('manifest.json',JSON.stringify({id:'python_path',name:'Path Test',version:'1.0.0',capabilities:['python.run'],entry:'main.py'}));
+ zip.file('../outside.py','pass');
+ zip.file('main.py','print("{}")');
+ const blob=await zip.generateAsync({type:'nodebuffer'});
+ const manager=new AddonPackageManager({invoke:async()=>{},addonManager:{get:()=>null,install(){}}});
+ await assert.rejects(manager.inspect({size:blob.length,arrayBuffer:async()=>blob.buffer.slice(blob.byteOffset,blob.byteOffset+blob.byteLength)}),/Unsafe archive path/);
+});
