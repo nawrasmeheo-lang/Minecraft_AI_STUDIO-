@@ -1,0 +1,42 @@
+# Build and Design Tools
+
+## Direct voxel construction
+
+The Build & Design panel edits generated worlds and imported Sponge .schem worlds directly in the viewport. It does not convert arbitrary OBJ imports into voxel data.
+
+1. Generate a world or import a Sponge schematic.
+2. Open **أدوات البناء والتصميم بالبلوكات**.
+3. Choose a block from the supported Minecraft palette.
+4. Choose a tool:
+   - **وضع بلوك:** click a block face to place the chosen block in the adjacent grid cell.
+   - **إزالة:** click a block to remove it.
+   - **التقاط النوع:** click a block to set the palette to its block type.
+   - **خط مستقيم:** click two block faces to fill the inclusive 3D line between the adjacent cells.
+   - **ملء صندوق:** click two block faces to fill the inclusive cuboid between the adjacent cells.
+5. Press Escape or use **إلغاء العملية الحالية** to cancel a pending line or cuboid.
+
+All voxel operations use integer grid coordinates and a 32,000-block interactive limit. Invalid assets, invalid coordinates, and operations exceeding the limit are rejected before the rendered world is replaced.
+
+## Undo and redo
+
+Block placement, removal, line and cuboid building, terrain sculpting, and detail scattering run through the project CommandBus. Use Ctrl+Z / Cmd+Z to undo and Ctrl+Shift+Z / Cmd+Shift+Z to redo. Each edit rebuilds the voxel preview from an immutable block snapshot; the existing world remains in place if preview construction fails.
+
+## Modeling presets
+
+Open **نمذجة سريعة** to add a draft prop. Existing table, stall, bench, crate, and box presets remain. New presets include:
+
+- Sphere and cylinder
+- Stairs
+- Wall with a doorway opening
+- Gabled roof
+- Arch
+- Pillar with base and cap
+
+Set width, height, and depth from 0.1 to 64 units, choose a material color, and add the preset to the draft. Save the draft to the scene when ready. Existing face editing, welding, bevel, subdivision, mirror, and OBJ / GLB export controls remain available.
+
+## Supported scope
+
+- Direct viewport voxel editing: generated and imported Sponge schematic worlds.
+- Mesh prop design: the existing quick modeler and its draft workflow.
+- Arbitrary imported OBJ worlds remain editable as ordinary Three.js scene objects, not as Minecraft blocks.
+- No runtime package is added for these tools.
