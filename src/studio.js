@@ -370,34 +370,6 @@ let assetLoadGeneration=0;
 function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{const generation=++assetLoadGeneration,source=library;let next;try{next=kind.value==='character'?await character(source,path):await block(source,path);if(generation!==assetLoadGeneration||source!==library){disposeAsset(next);return;}if(kind.value==='character'&&/lecx/i.test(path)){try{lecAdapter.resolve(next,'Master');lecAdapter.resolve(next,'Head');next.userData.lecxRig=true;lecAdapter.initialize(next);}catch(e){console.warn('Lecx rig unavailable',e);}}const actorId=next.userData.actorId||crypto.randomUUID();next.userData.actorId=actorId;next.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});assetRoot=next;root.add(next);tracks();tree();setFrame(0);status('#viewport-status','تم تحميل '+next.name+' • '+rigIndex(next).length+' جزء');}catch(e){status('#viewport-status',e);}};}}
 packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);++assetLoadGeneration;const previous=library;library=next;previous?.dispose();entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
 kind.onchange=()=>{++assetLoadGeneration;if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
-const skinInput=document.createElement('input');skinInput.type='file';skinInput.accept='image/png';skinInput.hidden=true;document.body.append(skinInput);
-const skinButton=document.createElement('button');skinButton.textContent='Change selected character skin';list.after(skinButton);
-skinButton.onclick=()=>{if(!assetRoot||!root.children.includes(assetRoot)||!assetRoot.userData.actorId){status('#viewport-status','Select a library character first');return;}skinInput.click();};
-skinInput.onchange=async()=>{
- let actor=selectedObject;while(actor&&actor!==root&&!actor.userData.actorId)actor=actor.parent;if(!actor||actor===root)actor=assetRoot;const file=skinInput.files[0];if(!file||!actor)return;let texture;
- try{
-  if(file.size>8*1024*1024)throw Error('Skin exceeds 8 MB');
-  const url=URL.createObjectURL(file);
-  try{texture=await new THREE.TextureLoader().loadAsync(url);}finally{URL.revokeObjectURL(url);}
-  if(![64,128,256,512].includes(texture.image.width)||texture.image.width!==texture.image.height)throw Error('Expected square 64, 128, 256 or 512 PNG');
-  texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=true;texture.needsUpdate=true;
-  // Stage every cloned material before touching the live actor.
-  const changes=[],clones=[];
-  try{
-   actor.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;
-    const next=[].concat(old).map(m=>{const copy=m.clone();clones.push(copy);copy.map=texture;copy.needsUpdate=true;return copy;});
-    changes.push({o,old,next:Array.isArray(old)?next:next[0]});
-   });
-   if(!changes.length)throw Error('Character has no mesh materials');
-  }catch(error){for(const m of clones)m.dispose();throw error;}
-  if(!(()=>{let n=actor;while(n&&n!==root)n=n.parent;return n===root;})()){for(const m of clones)m.dispose();throw Error('Selected character changed during skin loading');}
-  const oldMaterials=new Set();
-  for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))oldMaterials.add(m);}
-  const stillUsed=new Set();root.traverse(o=>{if(o.isMesh&&o.material)for(const m of [].concat(o.material))stillUsed.add(m);});for(const m of oldMaterials)if(!stillUsed.has(m))m.dispose();
-  if(actor.userData.customSkinTexture)actor.userData.customSkinTexture.dispose();actor.userData.customSkinTexture=texture;texture=null;
-  window.draw();status('#viewport-status','Skin applied to selected preview; UV layout must match model.');
- }catch(e){texture?.dispose();status('#viewport-status',e);}finally{skinInput.value='';}
-};
 const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{assetRoot=terrain(1,12);root.add(assetRoot);tree();window.draw();};
 
 
