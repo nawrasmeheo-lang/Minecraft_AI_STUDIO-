@@ -12,7 +12,7 @@ export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
  const preset=make('select');for(const [v,t] of [['box','مكعب'],['table','طاولة'],['stall','كشك'],['bench','مقعد'],['crate','صندوق'],['sphere','كرة'],['cylinder','أسطوانة'],['stairs','درج'],['wall','جدار مع فتحة'],['roof','سقف جملوني'],['arch','قوس'],['pillar','عمود']]){const o=document.createElement('option');o.value=v;o.textContent=t;preset.append(o);}
  const dimensions={};
  for(const [key,label] of [['width','العرض'],['height','الارتفاع'],['depth','العمق']]){
-  const input=make('input');input.type='number';input.min='0.1';input.max='64';input.step='0.1';input.value='2';input.title=label;input.setAttribute('aria-label',label);dimensions[key]=input;
+  const field=make('label',label),input=document.createElement('input');input.type='number';input.min='0.1';input.max='64';input.step='0.1';input.value='2';input.title=label;input.setAttribute('aria-label',label);field.append(input);dimensions[key]=input;
  }
  const message=make('span');message.setAttribute('role','status');
  const run=async(fn)=>{try{await fn();refresh();message.textContent='تم';}catch(e){message.textContent=String(e);}};
