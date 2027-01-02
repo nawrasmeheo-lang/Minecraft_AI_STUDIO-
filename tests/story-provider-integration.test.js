@@ -19,3 +19,15 @@ test('OpenAI compatible providers retain JSON response mode',async()=>{
  assert.deepEqual(result,plan);
  assert.equal(JSON.parse(call.options.body).response_format.type,'json_object');
 });
+
+test('story generation rotates saved Gemini keys and model names after provider errors',async()=>{
+ const calls=[];
+ const result=await requestStory({endpoint:'https://generativelanguage.googleapis.com/v1beta/models',keys:['bad-key','good-key'],models:['missing-model','working-model'],direction,catalog:[],fetchImpl:async(url,options)=>{
+  calls.push({url,key:options.headers['x-goog-api-key']});
+  if(options.headers['x-goog-api-key']==='bad-key'||url.includes('missing-model'))return {ok:false,status:403,text:async()=>JSON.stringify({error:{message:'provider rejected candidate'}})};
+  return {ok:true,text:async()=>JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(plan)}]}}]})};
+ }});
+ assert.deepEqual(result,plan);
+ assert.equal(calls.length,4);
+ assert.ok(calls.some(call=>call.key==='good-key'&&call.url.endsWith('working-model:generateContent')));
+});
