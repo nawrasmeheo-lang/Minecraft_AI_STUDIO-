@@ -28,7 +28,8 @@ on:
       - 'src/core/WorldSculptor.js'
       - 'docs/WORLD_EDITOR.md'
       - 'docs/BUILD_AND_DESIGN_TOOLS.md'
-      - 'tests/model-presets.test.js tests/world-sculptor.test.js'
+      - 'tests/model-presets.test.js'
+      - 'tests/world-sculptor.test.js'
       - 'tests/voxel-world-editor.test.mjs'
       - 'src-tauri/src/lib.rs'
       - 'addons/**'
@@ -75,7 +76,7 @@ jobs:
           node --check src/studio.js
           node --check addons/studio_power_demo.js
       - name: Test extension platform
-        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs tests/voxel-build-tools.test.js tests/voxel-world-editor.test.mjs tests/model-presets.test.js
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs tests/voxel-build-tools.test.js tests/voxel-world-editor.test.mjs tests/model-presets.test.js tests/world-sculptor.test.js
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
       - name: Install Tauri Linux dependencies
