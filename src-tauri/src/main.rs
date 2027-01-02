@@ -86,7 +86,7 @@ fn save_api_key(api_key: String) -> Result<(),String> {
 }
 #[tauri::command]
 fn load_api_key() -> Result<Option<String>,String> {
- #[cfg(windows)] {
+ #[cfg(any(windows, target_os = "macos", target_os = "linux"))] {
   match key_entry()?.get_password() { Ok(v) => Ok(Some(v)), Err(keyring::Error::NoEntry) => Ok(None), Err(e) => Err(err(e)) }
  }
  #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))] { Err("Secure API storage is unavailable on this platform".into()) }
