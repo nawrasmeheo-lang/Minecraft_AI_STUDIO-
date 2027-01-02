@@ -472,6 +472,7 @@ function refreshExtensionUI(){extensionUiCleanup();extensionUiCleanup=extensionP
 extensionPlatform.on('ui:changed',refreshExtensionUI);
 for(const eventName of ['addon:installed','addon:enabled','addon:disabled','addon:error','addon:permissions-changed','addon:uninstalled'])addonManager.events.on(eventName,()=>{renderAddonList();refreshExtensionUI();});
 renderAddonList();
+addonPackages.restore().then(()=>renderAddonList()).catch(error=>status('#viewport-status','تعذر استعادة إضافات Python: '+(error?.message||String(error))));
 
 let library=null;
 const pack=document.createElement('input');pack.type='file';pack.accept='.zip';pack.hidden=true;document.body.append(pack);
