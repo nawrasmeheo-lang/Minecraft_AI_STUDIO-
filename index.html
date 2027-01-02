@@ -90,6 +90,10 @@
 </div>
 <dialog id="settings"><form id="settings-form"><h2>الإعدادات</h2><label>مسار Blender<input id="blender"></label><label>مفتاح API<input id="api-key" type="password" autocomplete="off"></label><output id="settings-status"></output><menu><button id="settings-cancel" value="cancel" type="button">إلغاء</button><button value="save" type="submit">حفظ</button></menu></form></dialog>
 <dialog id="plugins"><h2>الإضافات</h2><ul></ul><form method="dialog"><button>إغلاق</button></form></dialog>
+<script>
+  // Prevent the browser's native right-click menu throughout the desktop workspace.
+  document.addEventListener('contextmenu', event => event.preventDefault());
+</script>
 <script type="module" src="/src/studio.js"></script>
 </body>
 </html>
