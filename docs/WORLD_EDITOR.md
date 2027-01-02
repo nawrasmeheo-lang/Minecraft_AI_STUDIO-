@@ -25,7 +25,7 @@ Keyboard shortcuts are ignored while typing in input, textarea, select, or conte
 
 ## Editing and modeling
 
-The existing editor also provides numeric transform fields, visibility and naming controls, an outliner with search and expand/collapse, quick modeling presets, face operations, geometry subdivision, lighting creation, asset import, and OBJ / GLB export.
+The editor also provides direct voxel placement, erasing, sampling, line building and cuboid fill for generated or imported Sponge schematic worlds. Terrain sculpt and detail scattering are undoable. The quick modeler includes adjustable primitives and architectural presets, face operations, geometry subdivision, lighting creation, asset import, and OBJ / GLB export.
 
 ## Undo behavior
 
