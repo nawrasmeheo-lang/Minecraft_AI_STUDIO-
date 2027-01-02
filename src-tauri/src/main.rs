@@ -14,7 +14,7 @@ fn err(e: impl std::fmt::Display) -> String { e.to_string() }
 #[derive(Serialize)]
 struct Page { scan_id: u64, names: Vec<String>, done: bool }
 #[derive(Serialize, Deserialize, Default)]
-struct Settings { blender_path: String }
+struct Settings { blender_path: String, #[serde(default)] ai_endpoint: String, #[serde(default)] ai_model: String }
 #[derive(Serialize)]
 struct JobStatus { done: bool, success: Option<bool>, code: Option<i32> }
 
