@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('extension asset browser and ZIP installer are visible in the studio',async({page})=>{
  await page.goto('/');
- await page.getByRole('button',{name:'الشخصيات والحركات'}).click();
+ await page.getByRole('button',{name:'التحريك'}).click();
  await expect(page.locator('.extension-asset-browser')).toBeVisible();
  await expect(page.getByRole('heading',{name:'موارد الإضافات الخارجية'})).toBeVisible();
  await expect(page.getByRole('searchbox',{name:'البحث في موارد الإضافات'})).toBeVisible();
