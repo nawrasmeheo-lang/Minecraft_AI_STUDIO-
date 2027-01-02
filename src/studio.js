@@ -48,6 +48,18 @@ import * as powerDemo from '../addons/studio_power_demo.js';
 import {AssetLibrary,character,block,rigIndex,disposeAsset,terrain,actorRoots} from './core/AssetLibrary.js';
 import {captureRigPose,resolveRigPose,applyRigPose,isMinecraftSkinSize,applyMinecraftSkin} from './core/PoseLibrary.js';
 const $=s=>document.querySelector(s), status=(s,v)=>{const el=$(s);if(el)el.textContent=String(v);};
+// Blender-style workspaces: one focused toolset at a time, with the same live scene underneath.
+const studioRoot=$('.studio');
+const workspaceTabs=[...document.querySelectorAll('[data-workspace-tab]')];
+function activateWorkspace(name){
+ if(!studioRoot||!workspaceTabs.some(tab=>tab.dataset.workspaceTab===name))return;
+ studioRoot.dataset.workspace=name;
+ for(const tab of workspaceTabs)tab.setAttribute('aria-pressed',String(tab.dataset.workspaceTab===name));
+ status('#viewport-status','مساحة العمل: '+({scene:'المشهد',world:'العالم والبناء',characters:'الشخصيات والأصول',animation:'التحريك',camera:'الكاميرا',assistant:'مساعد الذكاء الاصطناعي'}[name]||name));
+ window.dispatchEvent(new Event('resize'));
+}
+for(const tab of workspaceTabs)tab.addEventListener('click',()=>activateWorkspace(tab.dataset.workspaceTab));
+activateWorkspace('scene');
 const motionLearning=createMotionLearningStore();
 window.addEventListener('error',event=>status('#ai-status','تعذر تشغيل الاستوديو: '+(event.error?.message||event.message||'خطأ غير معروف')));
 window.addEventListener('unhandledrejection',event=>status('#ai-status','تعذر تنفيذ العملية: '+String(event.reason?.message||event.reason||'خطأ غير معروف')));
