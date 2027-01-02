@@ -28,7 +28,7 @@ on:
       - 'src/core/WorldSculptor.js'
       - 'docs/WORLD_EDITOR.md'
       - 'docs/BUILD_AND_DESIGN_TOOLS.md'
-      - 'tests/model-presets.test.js'
+      - 'tests/model-presets.test.js tests/world-sculptor.test.js'
       - 'tests/voxel-world-editor.test.mjs'
       - 'src-tauri/src/lib.rs'
       - 'addons/**'
