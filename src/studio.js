@@ -645,6 +645,7 @@ function setVoxelTool(tool){
 for(const button of voxelToolButtons)button.addEventListener('click',()=>setVoxelTool(button.dataset.voxelTool));
 voxelCancelButton.addEventListener('click',()=>cancelVoxelBuild());
 function replaceGeneratedWorldBlocks(blocks,label='Voxel edit'){
+ cancelVoxelBuild('تم تحديث العالم؛ ألغيت العملية المعلقة.');
  const next=buildEnvironmentPreview(blocks);
  next.name=label;next.userData.generatedWorld=true;
  const previous=generatedWorld;
@@ -723,7 +724,7 @@ worldImageInput.onchange=()=>{const file=worldImageInput.files?.[0];if(!file)ret
 const schematicInput=document.createElement('input');schematicInput.type='file';schematicInput.accept='.schem,application/gzip';schematicInput.hidden=true;worldBuilder.append(schematicInput);
 worldBuilder.querySelector('#world-import').onclick=()=>schematicInput.click();
 schematicInput.onchange=async()=>{
- const file=schematicInput.files?.[0];if(!file)return;const button=worldBuilder.querySelector('#world-import');button.disabled=true;
+ const file=schematicInput.files?.[0];if(!file)return;cancelVoxelBuild('تم استيراد عالم جديد؛ ألغيت العملية المعلقة.');const button=worldBuilder.querySelector('#world-import');button.disabled=true;
  try{
   const blocks=await decodeSchematic(file),next=buildEnvironmentPreview(blocks);
   if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);}
@@ -766,6 +767,7 @@ worldBuilder.querySelector('#world-biome').addEventListener('change',()=>{
  if(biome==='ocean')terrainField.value='islands';else if(biome==='cave')terrainField.value='valley';
 });
 worldBuilder.querySelector('#world-generate').onclick=()=>{
+ cancelVoxelBuild('تم إنشاء عالم جديد؛ ألغيت العملية المعلقة.');
  const button=worldBuilder.querySelector('#world-generate');button.disabled=true;
  try{
   const spec=environmentFor({type:worldValue('world-biome'),size:Number(worldValue('world-size')),seed:Number(worldValue('world-seed')),terrain:worldValue('world-terrain'),weather:worldValue('world-weather'),timeOfDay:worldValue('world-time'),structures:worldValue('world-structures').split(',').map(v=>v.trim()).filter(Boolean),details:worldValue('world-details').split(',').map(v=>v.trim()).filter(Boolean)});
@@ -804,6 +806,7 @@ worldBuilder.querySelector('#world-export').onclick=async()=>{
  finally{button.disabled=false;}
 };
 worldBuilder.querySelector('#world-clear').onclick=()=>{
+ cancelVoxelBuild('تم مسح العالم؛ ألغيت العملية المعلقة.');
  if(generatedWorld){root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=null;generatedEnvironment=null;generatedWorldSpec=null;worldBuilder.querySelector('#world-ai-update').disabled=true;worldBuilder.querySelector('#world-export').disabled=true;worldBuilder.querySelector('#world-sculpt-apply').disabled=true;worldBuilder.querySelector('#world-scatter-apply').disabled=true;setFrame(frame);tree();}
  worldBuilder.querySelector('#world-builder-status').textContent='Generated world cleared.';
 };
