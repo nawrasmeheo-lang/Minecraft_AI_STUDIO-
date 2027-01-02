@@ -8,6 +8,7 @@ on:
       - 'src/core/ExtensionPlatform.js'
       - 'src/core/PythonAddonAdapter.js'
       - 'src/core/AddonPackageManager.js'
+      - 'docs/ADDON_SYSTEM.md'
       - 'tests/AddonPackageManager.test.js'
       - 'src/core/AssetWorkbench.js'
       - 'src/studio.js'
@@ -43,6 +44,7 @@ jobs:
           node --check src/core/AddonManager.js
           node --check src/core/ExtensionPlatform.js
           node --check src/core/PythonAddonAdapter.js
+          node --check src/core/AddonPackageManager.js
           node --check src/core/AssetWorkbench.js
           node --check src/studio.js
           node --check addons/studio_power_demo.js
