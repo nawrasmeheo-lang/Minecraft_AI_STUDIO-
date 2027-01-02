@@ -20,6 +20,8 @@ const tools={
  rotate_character:{type:'object',properties:{actor:{type:'string'},rotation:{type:'array',items:{type:'number'}},frame:{type:'integer'}},required:['actor','rotation','frame']}
 };
 for(const [name,t] of Object.entries(characterTools({})))tools[name]={type:'object',properties:t.schema,required:Object.keys(t.schema)};
+const readOnlyTools=new Set(['get_timeline_state','get_project_capabilities','get_scene_summary','inspect_object','find_object','get_world_position','get_character_direction','inspect_character']);
+export function getSceneToolMode(name){return Object.hasOwn(tools,name)?(readOnlyTools.has(name)?'read':'write'):null;}
 export const sceneToolDeclarations=Object.entries(tools).map(([name,parameters])=>({name,description:name.replaceAll('_',' '),parameters}));
 export class SceneToolExecutor{
  constructor(adapter,{limit=1000}={}){if(!adapter||!Number.isSafeInteger(limit)||limit<1)throw Error('Invalid scene executor configuration');this.adapter=adapter;this.limit=limit;this.used=0;this.pending=0;}
@@ -42,14 +44,14 @@ export class SceneToolExecutor{
  async mutate(n,operation){if(!Number.isSafeInteger(n)||n<1||this.used+this.pending+n>this.limit)throw Error('Scene operation limit');this.pending+=n;try{const result=await operation();this.used+=n;return result;}finally{this.pending-=n;}}
 }
 function compactResult(r){if(!r||typeof r!=='object')return r;if(Array.isArray(r))return r.map(compactResult);const out={...r};if(out.joints)out.joints=out.joints.map(j=>({id:j.id,position:j.position}));if(out.state)out.state=compactResult(out.state);return out;}
-export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{},maxTokens=100000}){
+export async function runGeminiTools({endpoint,key,model,prompt,executor,fetchImpl=fetch,signal,onUsage=()=>{},beforeExecute,maxTokens=100000}){
  if(typeof key!=='string'||!key.trim()||typeof model!=='string'||!model.trim()||typeof prompt!=='string'||!prompt.trim()||typeof executor?.execute!=='function'||!Number.isSafeInteger(maxTokens)||maxTokens<1)throw Error('Invalid Gemini tool request');const url=new URL(endpoint);if(url.protocol!=='https:'||url.hostname!=='generativelanguage.googleapis.com'||!url.pathname.startsWith('/v1beta/models/')||url.search||url.hash||url.username||url.password)throw Error('Trusted Gemini endpoint required');const messages=[{role:'user',parts:[{text:prompt}]}];let calls=0,used=0;
  for(let turn=0;turn<8;turn++){
   if(signal?.aborted)throw signal.reason||new DOMException('Aborted','AbortError');
   if(used>=maxTokens)throw Error('Gemini token budget reached');
   const response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:messages,tools:[{functionDeclarations:sceneToolDeclarations}],generationConfig:{maxOutputTokens:Math.min(768,maxTokens-used),temperature:0}}),signal});if(!response.ok){try{await response.body?.cancel?.();}catch{}throw Error('Gemini HTTP '+response.status);}
   const data=await response.json();if(signal?.aborted)throw signal.reason||new DOMException('Aborted','AbortError');if(!data||typeof data!=='object'||!Array.isArray(data.candidates)||!Array.isArray(data.candidates[0]?.content?.parts))throw Error('Invalid Gemini tool response');const usage=data.usageMetadata||{};const reported=Number(usage.totalTokenCount);if(Number.isFinite(reported)&&reported>=0)used+=reported;else used=maxTokens;onUsage({...usage,operationTokenCount:used,maxTokens});const parts=data.candidates[0].content.parts;if(!parts.length||parts.some(p=>!p||typeof p!=='object'||Array.isArray(p)))throw Error('Invalid Gemini response parts');if(data.candidates[0].finishReason&&data.candidates[0].finishReason!=='STOP')throw Error('Gemini tool response incomplete: '+data.candidates[0].finishReason);messages.push({role:'model',parts});const results=[];
-  for(const part of parts){if(signal?.aborted)throw signal.reason||new DOMException('Aborted','AbortError');const call=part?.functionCall;if(!call)continue;if(++calls>32)throw Error('Tool call limit');try{const result=await executor.execute(call.name,call.args);results.push({functionResponse:{name:call.name,response:{result:compactResult(result)}}});}catch(e){if(signal?.aborted||e?.name==='AbortError')throw signal?.reason||e;results.push({functionResponse:{name:call.name,response:{error:e.message}}});}}
+  for(const part of parts){if(signal?.aborted)throw signal.reason||new DOMException('Aborted','AbortError');const call=part?.functionCall;if(!call)continue;if(++calls>32)throw Error('Tool call limit');try{const mode=getSceneToolMode(call.name);if(mode==='write'&&beforeExecute){const approved=await beforeExecute({name:call.name,args:call.args??{},mode});if(approved===false){const declined=Error('User declined the proposed scene change');declined.name='UserDeclinedError';throw declined;}}const result=await executor.execute(call.name,call.args);results.push({functionResponse:{name:call.name,response:{result:compactResult(result)}}});}catch(e){if(signal?.aborted||e?.name==='AbortError')throw signal?.reason||e;if(e?.name==='UserDeclinedError')throw e;results.push({functionResponse:{name:call.name,response:{error:e.message}}});}}
   if(!results.length)return parts.map(p=>p?.text||'').join('');messages.push({role:'user',parts:results});
  }
  throw Error('Tool turn limit');
@@ -66,7 +68,7 @@ export async function runGeminiToolFallback({keys,models,onAttempt=()=>{},...opt
   const executor={async execute(...args){calls++;return options.executor.execute(...args);}};
   const reportUsage=usage=>options.onUsage?.({...usage,keyLabel:'key-'+(keyIndex+1),model});
   try{return await runGeminiTools({...options,onUsage:reportUsage,key,model,executor,endpoint:options.endpoint.replace(/\/$/,'')+'/'+encodeURIComponent(model)+':generateContent'});}
-  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||calls||!/HTTP (429|500|502|503|504)\b/.test(error.message))throw error;}
+  catch(error){lastError=error;if(options.signal?.aborted||error?.name==='AbortError'||error?.name==='UserDeclinedError'||calls||!/HTTP (429|500|502|503|504)\b/.test(error.message))throw error;}
  }}
  throw lastError||Error('Gemini unavailable');
 }
