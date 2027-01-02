@@ -29,7 +29,7 @@ test('read-only AI tools do not require write approval',async()=>{
  let executions=0,approvalCalls=0;
  const executor={async execute(){executions++;return {frame:12};}};
  let turn=0;
- const fetchImpl=async()=>({ok:true,json:async()=>({candidates:[{content:{parts:turn++===0?[{functionCall:{name:'get_timeline_state',args:{}}}]:[{text:'Current frame is 12'}]}}]})});
+ const fetchImpl=async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:turn++===0?[{functionCall:{name:'get_timeline_state',args:{}}}]:[{text:'Current frame is 12'}]}}]})});
  const result=await runGeminiTools({
   endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',
   key:'secret',model:'test',prompt:'What is the current frame?',executor,fetchImpl,
