@@ -4,9 +4,10 @@ test('unified AI assistant exposes world, scene, model, animation and visual tas
  await page.goto('/');
  const mode=page.getByLabel('نوع مهمة الذكاء الاصطناعي');
  await expect(mode).toBeVisible();
- await expect(mode.locator('option')).toHaveCount(5);
+ await expect(mode.locator('option')).toHaveCount(6);
  await expect(mode.locator('option[value="animation"]')).toHaveText('توليد حركة شخصية');
- await expect(mode.locator('option[value="world"]')).toHaveText('إنشاء أو تعديل عالم');
+ await expect(mode.locator('option[value="world"]')).toHaveText('إنشاء عالم جديد');
+ await expect(mode.locator('option[value="world-edit"]')).toHaveText('تعديل العالم الحالي');
  await expect(mode.locator('option[value="scene"]')).toHaveText('أوامر المشهد والشخصيات');
  await expect(mode.locator('option[value="model"]')).toHaveText('إنشاء وتعديل نموذج ثلاثي الأبعاد');
  await expect(mode.locator('option[value="visual"]')).toHaveText('تحليل المشهد بصرياً');
