@@ -10,6 +10,7 @@ import {recommendMineImatorMotion,applyMineImatorMotion} from './MineImatorMotio
 import {attachDialogue,dialogueTracks} from './StoryDialogue.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {character,block,rigIndex,disposeAsset} from './AssetLibrary.js';
+import {runGeminiWithFallback,isRetryableAIError} from './AIRequestRouter.js';
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100000;
 const vec=v=>Array.isArray(v)&&v.length===3&&v.every(finite);
 const safe=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(s);
