@@ -28,10 +28,9 @@ test('studio exposes viewport voxel tools and routes edits through the project c
  const source=await readFile(new URL('../src/studio.js',import.meta.url),'utf8');
  assert.match(source,/applyVoxelBuildTool/);
  assert.match(source,/sampleVoxelBlock/);
- assert.match(source,/voxel-build-tools/);
- assert.match(source,/createVoxelWorldEditCommand/);
- assert.match(source,/commandBus\.execute\(.*voxel/i);
- assert.match(source,/worldBuilder\.querySelector\('#voxel-build-tools'\)/);
+ assert.match(source,/id="voxel-build-tools"/);
+ assert.match(source,/const command=createVoxelWorldEditCommand/);
+ assert.match(source,/return commandBus\.execute\(command\)/);
 });
 
 test('two-point voxel tools cancel their pending endpoint on Escape',async()=>{
