@@ -83,29 +83,33 @@ const worldSchema={
  },
  required:['type','terrain','weather','timeOfDay','size','seed','structures','details']
 };
-export async function requestAIWorldPlan(prompt,{apiKey,model='gemini-3.8-flash',seed=7,size=32,image=null,fetchImpl=fetch,signal}={}){
+import {runGeminiWithFallback} from './AIRequestRouter.js';
+export async function requestAIWorldPlan(prompt,{apiKey,apiKeys,model='gemini-3.8-flash',models,seed=7,size=32,image=null,fetchImpl=fetch,signal,onAttempt}={}){
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('اكتب وصفاً للعالم (حتى 4000 حرف).');
- if(typeof apiKey!=='string'||!apiKey.trim())throw Error('أضف مفتاح Gemini من الإعدادات لاستخدام التخطيط التوليدي.');
- if(typeof model!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(model))throw Error('اسم نموذج Gemini غير صالح.');
- const endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
+ const keys=apiKeys??(typeof apiKey==='string'?[apiKey]:[]);
+ const candidates=models??[model];
+ if(!Array.isArray(candidates)||!candidates.length||candidates.some(value=>typeof value!=='string'||! /^[a-zA-Z0-9._-]{1,100}$/.test(value.trim())))throw Error('اسم نموذج Gemini غير صالح.');
+ if(!Array.isArray(keys)||!keys.some(value=>typeof value==='string'&&value.trim()))throw Error('أضف مفتاح Gemini من الإعدادات لاستخدام التخطيط التوليدي.');
  const parts=[{text:'Design a Minecraft-style voxel world from this user description. Return only the requested JSON. Preserve the user intent; infer biome, terrain, weather, time, size, structures and details. If an image is attached, use it as the visual reference for the world layout and atmosphere. Do not invent unsupported block identifiers. Choose at most 8 structures and 12 details, each a short simple English phrase. World size must be an integer from 4 to 64. Seed must be an integer from 0 to 2147483647.\\nUser description: '+prompt}];
  if(image){if(!(image instanceof Blob)||image.size<1||image.size>12*1024*1024||!['image/png','image/jpeg','image/webp'].includes(image.type))throw Error('ارفع صورة PNG أو JPEG أو WebP بحجم لا يتجاوز 12 MB.');const bytes=new Uint8Array(await image.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));parts.push({inlineData:{mimeType:image.type,data:btoa(binary)}});}
- const response=await fetchImpl(endpoint,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},signal,body:JSON.stringify({
-  contents:[{role:'user',parts}],
-  generationConfig:{temperature:.25,maxOutputTokens:700,responseMimeType:'application/json',responseSchema:worldSchema}
- })});
- if(!response.ok){let detail='';try{const raw=await response.text();if(raw&&raw.length<12000){const parsed=JSON.parse(raw);detail=parsed?.error?.message||'';}}catch{}throw Error('Gemini HTTP '+response.status+(detail?': '+detail:''));}
- const payload=await response.json();
- const raw=payload?.candidates?.[0]?.content?.parts?.filter(part=>typeof part?.text==='string').map(part=>part.text).join('');
- if(!raw)throw Error('لم يرجع Gemini مخطط عالم صالحاً.');
- let parsed;try{parsed=JSON.parse(raw);}catch{throw Error('رد Gemini ليس JSON صالحاً.');}
- const allowed=new Set(['type','terrain','weather','timeOfDay','size','seed','structures','details']);
- if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||Object.keys(parsed).some(key=>!allowed.has(key)))throw Error('مخطط Gemini يحتوي حقولاً غير مسموحة.');
- if(!Array.isArray(parsed.structures)||parsed.structures.length>8||!Array.isArray(parsed.details)||parsed.details.length>12)throw Error('عدد المنشآت أو التفاصيل يتجاوز الحد.');
- const spec=environmentFor({...parsed,origin:[0,0,0],description:prompt.slice(0,600)});
- return {spec,prompt:prompt.trim(),summary:'Gemini AI · '+spec.type+' · '+spec.terrain+' · '+spec.weather+' · '+spec.timeOfDay+' · '+spec.size+'×'+spec.size,assumptions:[]};
+ return runGeminiWithFallback({keys,models:candidates,signal,onAttempt,request:async({key,model:chosenModel,signal:requestSignal})=>{
+  const endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(chosenModel)+':generateContent';
+  const response=await fetchImpl(endpoint,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:requestSignal,body:JSON.stringify({
+   contents:[{role:'user',parts}],
+   generationConfig:{temperature:.25,maxOutputTokens:700,responseMimeType:'application/json',responseSchema:worldSchema}
+  })});
+  if(!response.ok){let detail='';try{const raw=await response.text();if(raw&&raw.length<12000){const parsed=JSON.parse(raw);detail=parsed?.error?.message||'';}}catch{}const error=Error('Gemini HTTP '+response.status+(detail?': '+detail:''));error.status=response.status;throw error;}
+  const payload=await response.json();
+  const raw=payload?.candidates?.[0]?.content?.parts?.filter(part=>typeof part?.text==='string').map(part=>part.text).join('');
+  if(!raw)throw Error('لم يرجع Gemini مخطط عالم صالحاً.');
+  let parsed;try{parsed=JSON.parse(raw);}catch{throw Error('رد Gemini ليس JSON صالحاً.');}
+  const allowed=new Set(['type','terrain','weather','timeOfDay','size','seed','structures','details']);
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||Object.keys(parsed).some(key=>!allowed.has(key)))throw Error('مخطط Gemini يحتوي حقولاً غير مسموحة.');
+  if(!Array.isArray(parsed.structures)||parsed.structures.length>8||!Array.isArray(parsed.details)||parsed.details.length>12)throw Error('عدد المنشآت أو التفاصيل يتجاوز الحد.');
+  const spec=environmentFor({...parsed,origin:[0,0,0],description:prompt.slice(0,600)});
+  return {spec,prompt:prompt.trim(),summary:'Gemini AI · '+spec.type+' · '+spec.terrain+' · '+spec.weather+' · '+spec.timeOfDay+' · '+spec.size+'×'+spec.size,assumptions:[]};
+ }});
 }
-
 export async function requestAIWorldEdit(prompt,currentSpec,options={}){
  const current=environmentFor(currentSpec);
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>3600)throw Error('اكتب التعديلات المطلوبة (حتى 3600 حرف).');
