@@ -2,7 +2,6 @@ import {test,expect} from '@playwright/test';
 
 test('voxel build panel exposes block palette and direct editing tools',async({page})=>{
  await page.goto('/');
- await page.locator('.workspace-tabs').getByRole('button',{name:'المشهد'}).click();
  const panel=page.locator('#voxel-build-tools');
  await expect(panel).toBeVisible();
  await expect(page.getByLabel('نوع البلوك')).toBeVisible();
@@ -14,7 +13,6 @@ test('voxel build panel exposes block palette and direct editing tools',async({p
 
 test('selecting a two-point build tool updates its active state and can be cancelled',async({page})=>{
  await page.goto('/');
- await page.locator('.workspace-tabs').getByRole('button',{name:'المشهد'}).click();
  const line=page.locator('[data-voxel-tool="line"]');
  await line.click();
  await expect(line).toHaveAttribute('aria-pressed','true');
@@ -27,7 +25,6 @@ test('selecting a two-point build tool updates its active state and can be cance
 
 test('viewport click is routed through the active voxel build tool',async({page})=>{
  await page.goto('/');
- await page.locator('.workspace-tabs').getByRole('button',{name:'المشهد'}).click();
  await page.locator('#world-generate').click();
  await expect(page.locator('#world-builder-status')).toContainText('Generated');
  const canvas=page.locator('#app canvas');
