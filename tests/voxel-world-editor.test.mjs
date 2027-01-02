@@ -93,3 +93,9 @@ test('world preview is built before the active rendered group is replaced',async
  assert.ok(replacement.indexOf('const next=buildEnvironmentPreview(blocks)')<replacement.indexOf('root.add(next)'));
  assert.ok(replacement.indexOf('root.add(next)')<replacement.indexOf('root.remove(previous)'));
 });
+
+
+test('undoable voxel edits enforce the interactive world-size limit',()=>{
+ const blocks=Array.from({length:32001},(_,index)=>({asset:'stone',position:[index-16000,0,0]}));
+ assert.throws(()=>createVoxelWorldEditCommand({getBlocks:()=>[],setBlocks:()=>{},nextBlocks:blocks}),/interactive|limit|large/i);
+});
