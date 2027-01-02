@@ -24,7 +24,7 @@ export class ExtensionPlatform{
  on(name,handler){const handlers=this.events.get(name)||new Set();handlers.add(handler);this.events.set(name,handlers);return()=>{handlers.delete(handler);if(!handlers.size)this.events.delete(name);};}
  emit(name,payload){for(const handler of [...(this.events.get(name)||[])])handler(payload);}
  async runPython(owner,entry,input={}){validateId(owner);if(!this.pythonRuntime?.run)throw Error('Python runtime is not available in this build');if(typeof entry!=='string'||!entry.endsWith('.py')||entry.includes('..')||entry.startsWith('/')||entry.includes('\\\\'))throw Error('Python entry must be a relative .py file inside the add-on folder');return this.pythonRuntime.run({pluginId:owner,entry,input:clean(input)});}
- async deactivateProvider(registry){
+ isProviderActivated(registry,id){return this.providerRuntime?.get(registry)?.provider===this.resolve(registry,id)?.value;}\n async deactivateProvider(registry){
   const current=this.active.get(registry);const runtime=this.providerRuntime?.get(registry);let failure=null;
   if(runtime){this.providerRuntime.delete(registry);try{await runtime.cleanup?.();}catch(error){failure=error;}try{await runtime.provider?.deactivate?.(runtime.context);}catch(error){failure=failure?new AggregateError([failure,error],'Provider shutdown failed'):error;}}
   this.active.delete(registry);this.revision++;this.emit('provider:changed',{registry,id:null,previous:current||null});if(failure)throw failure;return current||null;
