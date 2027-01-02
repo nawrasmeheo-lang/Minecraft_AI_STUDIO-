@@ -21,3 +21,13 @@ test('namespaces storage, events and commands per add-on',async()=>{const {manag
 test('rejects unsupported capabilities and app versions',()=>{const {manager}=fixture();assert.throws(()=>manager.register(plugin({capabilities:['filesystem.root']})),/Unknown capability/);assert.throws(()=>manager.register(plugin({minAppVersion:'9.0.0'})),/requires app version/);});
 test('revoking an active permission disables the add-on before removing access',async()=>{const {manager,tracks}=fixture();manager.register(plugin());manager.grant('test_plugin',['storage','timeline.write']);await manager.enable('test_plugin');assert.ok(tracks.has('test-track'));await manager.revoke('test_plugin','timeline.write');assert.equal(manager.get('test_plugin').state,'installed');assert.equal(tracks.size,0);assert.deepEqual(manager.get('test_plugin').missingPermissions,['timeline.write']);});
 test('dispose shuts down every enabled add-on even when one cleanup fails',async()=>{const {manager}=fixture();let stopped=0;for(const id of ['first_plugin','second_plugin'])manager.register({manifest:{id,version:'1.0.0'},register:()=>()=>{stopped++;if(id==='second_plugin')throw Error('cleanup failed');},unregister(){}});await manager.enable('first_plugin');await manager.enable('second_plugin');await assert.rejects(manager.dispose(),/failed to shut down/);assert.equal(stopped,2);assert.equal(manager.get('first_plugin').state,'installed');});
+
+test('rolls back resources when activation fails after making changes',async()=>{
+ const {manager,tracks}=fixture();
+ manager.register({manifest:{id:'partial_plugin',version:'1.0.0',capabilities:['timeline.write']},
+  register:api=>{api.timeline.addTrack({id:'partial-track',keys:[]});throw Error('activation interrupted');},
+  unregister:api=>api.timeline.removeTrack('partial-track')});
+ manager.grant('partial_plugin','timeline.write');
+ await assert.rejects(manager.enable('partial_plugin'),/activation interrupted/);
+ assert.equal(tracks.has('partial-track'),false);
+});
