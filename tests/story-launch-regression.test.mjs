@@ -17,3 +17,11 @@ test('story generation reports progress and validates missing inputs before netw
   assert.match(source, /if\(!direction\)throw Error/);
   assert.match(source, /if\(!keys\.length\)throw Error/);
 });
+
+test('story task is available and crowded editor controls wrap instead of overlapping', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/studio-ui.css', import.meta.url), 'utf8');
+  assert.match(html, /<option value="story">إنشاء قصة سينمائية كاملة<\/option>/);
+  assert.match(css, /\.studio-modern \.viewport-tools\{flex-wrap:wrap/);
+  assert.match(css, /\.studio-modern \.assistant-panel>button\{display:block;width:100%/);
+});
