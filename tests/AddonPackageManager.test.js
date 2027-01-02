@@ -31,3 +31,12 @@ test('removes persisted files if registration fails',async()=>{
  await assert.rejects(manager.install(await makePackage()),/bad module/);
  assert.deepEqual(calls,['install_python_addon','remove_python_addon']);
 });
+
+test('restores persisted Python add-ons from the desktop package store',async()=>{
+ const installed=[];
+ const manifest={id:'python_saved',name:'Saved Python Tool',version:'1.0.0',capabilities:['python.run']};
+ const manager=new AddonPackageManager({invoke:async name=>{assert.equal(name,'list_python_addons');return [manifest];},addonManager:{get:()=>null,install:module=>installed.push(module),uninstall:async()=>{}}});
+ assert.deepEqual(await manager.restore(),['python_saved']);
+ assert.equal(manager.owns('python_saved'),true);
+ assert.equal(installed[0].manifest.id,'python_saved');
+});
