@@ -366,6 +366,7 @@ aiAssistantRunButton.onclick=()=>{
  const mode=$('#ai-task-mode').value,prompt=$('#direction').value.trim();
  if(mode!=='visual'&&!prompt){status('#ai-status','اكتب وصفاً للمهمة أولاً.');$('#direction').focus();return;}
  if(mode==='animation'){$('#generate').click();return;}
+ if(mode==='story'){storyButton.click();return;}
  if(mode==='world'){worldBuilder.querySelector('#world-ai-prompt').value=prompt;worldBuilder.querySelector('#world-ai-generate').click();return;}
  if(mode==='world-edit'){worldBuilder.querySelector('#world-ai-prompt').value=prompt;const edit=worldBuilder.querySelector('#world-ai-update');if(edit.disabled){status('#ai-status','أنشئ أو استورد عالماً أولاً حتى تتمكن من تعديله.');return;}edit.click();return;}
  if(mode==='scene'||mode==='model'){aiCommandMode=mode;toolButton.click();return;}
@@ -552,7 +553,7 @@ import {environmentFor,environmentLayout} from './core/StoryEnvironment.js';
 import {planAIWorld} from './core/AIWorldCreator.js';
 import blenderStoryScript from '../blender-bridge/story_import.py?raw';
 import lecXAddonSource from '../blender-bridge/lecx_addon.py?raw';
-const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
+const storyButton=document.createElement('button');storyButton.type='button';storyButton.textContent='إنشاء القصة بالذكاء الاصطناعي وتصديرها';$('#generate').after(storyButton);
 let storyAbort=null, storyPreview=[];
 function clearStoryPreview(){
  for(const o of storyPreview){root.remove(o);disposeAsset(o);}storyPreview=[];
@@ -898,10 +899,18 @@ storyButton.onclick=async()=>{
  if(storyAbort)return;
  storyAbort=new AbortController();storyButton.disabled=true;
  try{
-  if(!library)throw Error('افتح حزمة Minecraft ZIP أولاً');
-  status('#ai-status','Planning story…');
+  const direction=$('#direction').value.trim();
+  if(!direction)throw Error('اكتب القصة أو وصف المشاهد أولاً.');
+  if(!library)throw Error('افتح حزمة Minecraft ZIP أولاً حتى يستطيع المخرج استخدام الشخصيات والكتل.');
+  status('#ai-status','جارٍ تجهيز القصة والتحقق من مفتاح Gemini…');
+  const keys=await geminiKeys();
+  if(!keys.length)throw Error('لم أجد مفتاح Gemini محفوظاً. افتح الإعدادات، أدخل المفتاح، واضغط حفظ الإعدادات.');
+  const endpoint=$('#endpoint').value.trim()||nativeEndpoint;
+  const model=geminiModels()[0];
   const catalog=[...library.list('character'),...library.list('block')];
-  const plan=await requestStoryWithRepair({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
+  if(!catalog.length)throw Error('حزمة Minecraft المفتوحة لا تحتوي على شخصيات أو كتل مدعومة.');
+  status('#ai-status','تم العثور على مفتاح Gemini. جارٍ إرسال القصة إلى '+model+'…');
+  const plan=await requestStoryWithRepair({endpoint,model,key:keys[0],direction,catalog,signal:storyAbort.signal});
   const report=inspectStory(plan,catalog);
   if(report.issues.length){const summary=report.issues.slice(0,8).map(issue=>issue.kind+': '+(issue.asset||issue.reason)).join('، ');throw Error('فشل فحص الخطة: '+summary);}
   status('#ai-status','فحص ناجح — '+report.shots+' لقطات، '+report.frames+' إطاراً. جارٍ بناء المشهد…');
@@ -909,7 +918,7 @@ storyButton.onclick=async()=>{
   await previewStory(result.plan);
   const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
   status('#ai-status','Timeline: '+result.plan.shots.length+' shots, '+result.plan.frames+' frames, '+result.plan.actors.length+' actors. ZIP ready.');
- }catch(e){status('#ai-status',String(e));}finally{storyAbort=null;storyButton.disabled=false;}
+ }catch(e){status('#ai-status','تعذر إنشاء القصة: '+(e?.message||String(e)));}finally{storyAbort=null;storyButton.disabled=false;}
 };
 $('#cancel-ai').addEventListener('click',()=>storyAbort?.abort());
 
