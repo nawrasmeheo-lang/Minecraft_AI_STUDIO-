@@ -65,3 +65,9 @@ test('rejects operations that exceed the interactive block limit without changin
  assert.throws(()=>applyVoxelBuildTool(full,{tool:'place',from:[4,0,0],asset:'stone',maxBlocks:4}),/limit|large|maximum/i);
  assert.equal(full.length,4);
 });
+
+
+test('rejects coordinates outside the supported schematic range',()=>{
+ assert.throws(()=>applyVoxelBuildTool([],{tool:'place',from:[32768,0,0],asset:'stone'}),/coordinate|range|limit/i);
+ assert.throws(()=>sampleVoxelBlock(world,[0,0,-32769]),/coordinate|range|limit/i);
+});
