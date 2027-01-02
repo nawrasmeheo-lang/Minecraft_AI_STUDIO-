@@ -1,0 +1,33 @@
+name: AI Studio verification
+
+on:
+  push:
+    branches: [final/integrated-studio]
+    paths:
+      - 'src/core/AIRequestRouter.js'
+      - 'src/core/AIWorldCreator.js'
+      - 'src/studio.js'
+      - 'tests/ai-request-router.test.js'
+      - 'tests/ai-world-creator.test.js'
+      - 'tests/voxel-model-ai.test.js'
+      - 'docs/AI_STUDIO.md'
+      - '.github/workflows/ai-studio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Run AI tests
+        run: node --test tests/ai-request-router.test.js tests/ai-world-creator.test.js tests/voxel-model-ai.test.js
+      - name: Build frontend
+        run: npm run build
