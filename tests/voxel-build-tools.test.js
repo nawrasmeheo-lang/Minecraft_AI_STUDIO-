@@ -71,3 +71,9 @@ test('rejects coordinates outside the supported schematic range',()=>{
  assert.throws(()=>applyVoxelBuildTool([],{tool:'place',from:[32768,0,0],asset:'stone'}),/coordinate|range|limit/i);
  assert.throws(()=>sampleVoxelBlock(world,[0,0,-32769]),/coordinate|range|limit/i);
 });
+
+
+test('3D diagonal line advances all three axes and includes both endpoints',()=>{
+ const next=applyVoxelBuildTool([],{tool:'line',from:[-2,-2,-2],to:[1,1,1],asset:'stone'});
+ assert.deepEqual(next.map(block=>block.position),[[-2,-2,-2],[-1,-1,-1],[0,0,0],[1,1,1]]);
+});
