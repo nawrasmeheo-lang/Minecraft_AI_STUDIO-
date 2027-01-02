@@ -20,10 +20,10 @@ test('studio interface keeps a balanced viewport profile by default',async()=>{
 test('studio refresh includes responsive docks and reduced-motion support',async()=>{
  const css=await read('src/studio-ui.css');
  const base=await read('src/styles.css');
- assert.match(css,/@media\\s*\\(max-width:800px\\)/);
- assert.match(css,/@media\\s*\\(prefers-reduced-motion:reduce\\)/);
- assert.match(base,/\\.camera-shelf/);
- assert.match(base,/\\.workspace-tabs button\\[aria-pressed=true\\]/);
+ assert.match(css,/@media\s*\(max-width:800px\\)/);
+ assert.match(css,/@media\s*\(prefers-reduced-motion:reduce\\)/);
+ assert.match(base,/\.camera-shelf/);
+ assert.match(base,/\.workspace-tabs button\\[aria-pressed=true\\]/);
 });
 
 
