@@ -162,9 +162,58 @@ fn run_python_plugin(app: AppHandle, plugin_id: String, entry: String, input: se
  if output.stdout.len()>2*1024*1024 { return Err("Python output exceeds 2 MB".into()); }
  serde_json::from_slice(&output.stdout).map_err(|e|format!("Python add-on must print one JSON result: {e}"))
 }
+
+#[tauri::command]
+fn install_python_addon(app: AppHandle, plugin_id: String, files: HashMap<String, serde_json::Value>) -> Result<(),String> {
+ if plugin_id.is_empty() || plugin_id.len()>64 || !plugin_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'_' || b==b'-') || !plugin_id.as_bytes()[0].is_ascii_lowercase() { return Err("Invalid add-on identifier".into()); }
+ if files.is_empty() || files.len()>64 { return Err("Add-on must contain 1–64 files".into()); }
+ let mut total=0usize;
+ for (name,value) in &files {
+  let relative=Path::new(name);
+  if relative.is_absolute() || relative.components().any(|part| !matches!(part,std::path::Component::Normal(_))) { return Err(format!("Unsafe add-on path: {name}")); }
+  let size=if let Some(text)=value.as_str(){text.len()}else if let Some(bytes)=value.as_array(){bytes.len()}else{return Err(format!("Invalid add-on file payload: {name}"));};
+  if size>2*1024*1024 { return Err(format!("Add-on file exceeds 2 MB: {name}")); }
+  total=total.checked_add(size).ok_or("Add-on size overflow")?;
+  if total>8*1024*1024 { return Err("Add-on package exceeds 8 MB".into()); }
+ }
+ let addons=app.path().app_data_dir().map_err(err)?.join("addons");
+ fs::create_dir_all(&addons).map_err(err)?;
+ let canonical_addons=fs::canonicalize(&addons).map_err(err)?;
+ let target=canonical_addons.join(&plugin_id);
+ if target.exists() { return Err("Add-on is already installed".into()); }
+ fs::create_dir(&target).map_err(err)?;
+ let result=(|| -> Result<(),String> {
+  for (name,value) in files {
+   let relative=Path::new(&name);
+   let path=target.join(relative);
+   let parent=path.parent().ok_or("Invalid add-on path")?;
+   fs::create_dir_all(parent).map_err(err)?;
+   let bytes=if let Some(text)=value.as_str(){text.as_bytes().to_vec()}else{
+    value.as_array().ok_or("Invalid add-on file payload")?.iter().map(|item|item.as_u64().filter(|n|*n<=255).map(|n|n as u8).ok_or("Invalid byte in add-on file")).collect::<Result<Vec<_>,_>>()?
+   };
+   fs::write(path,bytes).map_err(err)?;
+  }
+  if !target.join("manifest.json").is_file() { return Err("Add-on package is missing manifest.json".into()); }
+  Ok(())
+ })();
+ if result.is_err(){let _=fs::remove_dir_all(&target);}
+ result
+}
+
+#[tauri::command]
+fn remove_python_addon(app: AppHandle, plugin_id: String) -> Result<(),String> {
+ if plugin_id.is_empty() || plugin_id.len()>64 || !plugin_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'_' || b==b'-') || !plugin_id.as_bytes()[0].is_ascii_lowercase() { return Err("Invalid add-on identifier".into()); }
+ let addons=app.path().app_data_dir().map_err(err)?.join("addons");
+ if !addons.exists(){return Ok(());}
+ let canonical_addons=fs::canonicalize(&addons).map_err(err)?;
+ let target=canonical_addons.join(plugin_id);
+ if target.exists(){let canonical=fs::canonicalize(&target).map_err(err)?;if !canonical.starts_with(&canonical_addons)||canonical==canonical_addons{return Err("Invalid add-on directory".into());}fs::remove_dir_all(canonical).map_err(err)?;}
+ Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
  tauri::Builder::default().manage(Runtime::default())
- .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render,run_python_plugin])
+ .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render,run_python_plugin,install_python_addon,remove_python_addon])
  .run(tauri::generate_context!()).expect("Tauri startup failed");
 }
