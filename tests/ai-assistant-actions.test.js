@@ -39,3 +39,17 @@ test('read-only AI tools do not require write approval',async()=>{
  assert.equal(executions,1);
  assert.equal(approvalCalls,0);
 });
+
+test('task allowlist blocks AI tools outside the selected workflow',async()=>{
+ let executions=0,approvals=0,turn=0;
+ const fetchImpl=async()=>({ok:true,json:async()=>({usageMetadata:{totalTokenCount:1},candidates:[{content:{parts:turn++===0?[{functionCall:{name:'move_camera',args:{id:'cam',position:[1,2,3],frame:1}}}]:[{text:'That operation is outside this task.'}]}}]})});
+ const result=await runGeminiTools({
+  endpoint:'https://generativelanguage.googleapis.com/v1beta/models/test:generateContent',
+  key:'secret',model:'test',prompt:'Create a model',executor:{async execute(){executions++;}},
+  fetchImpl,allowedTools:['model_create','model_edit','get_scene_summary'],
+  beforeExecute:async()=>{approvals++;return true;}
+ });
+ assert.equal(result,'That operation is outside this task.');
+ assert.equal(executions,0);
+ assert.equal(approvals,0);
+});
