@@ -4,6 +4,11 @@ on:
   push:
     branches: [final/integrated-studio]
     paths:
+      - 'src/core/AIRequestRouter.js'
+      - 'src/core/AIWorldCreator.js'
+      - 'tests/ai-request-router.test.js'
+      - 'tests/ai-world-creator.test.js'
+      - 'tests/voxel-model-ai.test.js'
       - 'src/core/AddonManager.js'
       - 'src/core/ExtensionPlatform.js'
       - 'src/core/PythonAddonAdapter.js'
@@ -29,7 +34,7 @@ on:
       - 'docs/WORLD_EDITOR.md'
       - 'docs/BUILD_AND_DESIGN_TOOLS.md'
       - 'tests/model-presets.test.js'
-      - 'tests/world-sculptor.test.js'
+      - 'tests/world-sculptor.test.js tests/ai-request-router.test.js tests/ai-world-creator.test.js tests/voxel-model-ai.test.js'
       - 'tests/voxel-world-editor.test.mjs'
       - 'src-tauri/src/lib.rs'
       - 'addons/**'
@@ -62,6 +67,8 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Check JavaScript syntax
         run: |
+          node --check src/core/AIRequestRouter.js
+          node --check src/core/AIWorldCreator.js
           node --check src/core/AddonManager.js
           node --check src/core/ExtensionPlatform.js
           node --check src/core/PythonAddonAdapter.js
