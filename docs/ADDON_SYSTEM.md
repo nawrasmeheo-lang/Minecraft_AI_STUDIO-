@@ -60,7 +60,7 @@ is disabled. Use DOM APIs to build rich panels; do not replace the whole applica
 - `api.platform.registerLibrary(id, library, {priority})`
 - `api.platform.list(registry)`, `setActive(registry, id)`, `invokeActive(registry, method, ...args)`
 
-Renderer providers implement `render({scene, camera, renderer, canvas, container, THREE})`. The container is the studio viewport and allows a provider to mount its own canvas or engine; hide or remove it during provider cleanup.
+Renderer providers implement `render({scene, camera, renderer, canvas, container, THREE})`. The container is the studio viewport and allows a provider to mount its own canvas or engine. Optional `activate(context)` and `mount(context)` lifecycle methods run when the provider is selected; `mount` may return a cleanup function. `deactivate(context)` runs when switched away. Provider cleanup is also triggered when its owning add-on is disabled or uninstalled. A renderer exception is logged and the built-in Three.js renderer is used for that frame.
 The active renderer provider is called by the studio render loop; if none is registered,
 the built-in Three.js renderer remains in use.
 
@@ -105,7 +105,7 @@ const result = await api.python.run("main.py", { action: "inspect", value: 42 })
 
 Python add-on files are resolved below the Tauri app-data directory:
 `addons/<add-on-id>/main.py`. The script receives one JSON argument and must print one JSON
-result to stdout. The runtime enforces a 30-second execution timeout and caps captured stdout/stderr. The runtime uses the interpreter named by `MCAI_PYTHON`, or `python3`
+result to stdout. The runtime enforces a 30-second execution timeout and caps captured stdout/stderr. Important security boundary: `-I`, path validation, timeouts and output limits are hardening measures, **not an operating-system sandbox**. A Python add-on with `python.run` can still access files and network resources available to the app user. Install only trusted Python add-ons; do not treat capability prompts as a sandbox. A future OS sandbox (for example, Linux namespaces/seccomp and Windows AppContainer) is required before untrusted Python add-ons can be considered isolated. The runtime uses the interpreter named by `MCAI_PYTHON`, or `python3`
 (`python` on Windows), with isolated mode enabled. Input is limited to 32 KB, the entry file
 to 2 MB and the JSON output to 2 MB. Python must be installed separately.
 
