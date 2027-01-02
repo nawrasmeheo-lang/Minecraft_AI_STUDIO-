@@ -39,6 +39,7 @@ import {parseMimodel,disposeModel} from './core/MimodelParser.js';
 import {AIDirector,applyPose} from './core/AIDirector.js';
 import {AddonManager,createMCStudioAPI} from './core/AddonManager.js';
 import {ExtensionPlatform} from './core/ExtensionPlatform.js';
+import {AddonPackageManager} from './core/AddonPackageManager.js';
 import * as breathing from '../addons/idle_breathing.js';
 import * as powerDemo from '../addons/studio_power_demo.js';
 import {AssetLibrary,character,block,rigIndex,disposeAsset,terrain,actorRoots} from './core/AssetLibrary.js';
@@ -375,6 +376,11 @@ const addonManager=new AddonManager(createMCStudioAPI({platform:extensionPlatfor
  }),
  getDirector:()=>({generate:()=>$('#generate').click()})
 }),{appVersion:'0.1.0'});
+const addonPackages=new AddonPackageManager({invoke,addonManager});
+const addonPackageInput=document.createElement('input');addonPackageInput.type='file';addonPackageInput.accept='.zip,application/zip';addonPackageInput.hidden=true;document.body.append(addonPackageInput);
+const addonPackageButton=document.createElement('button');addonPackageButton.type='button';addonPackageButton.textContent='تثبيت حزمة إضافة ZIP';addonPackageButton.addEventListener('click',()=>addonPackageInput.click());
+$('#plugins h2').after(addonPackageButton);
+addonPackageInput.addEventListener('change',async()=>{const file=addonPackageInput.files?.[0];if(!file)return;addonPackageButton.disabled=true;try{const manifest=await addonPackages.install(file);status('#viewport-status','تم تثبيت '+manifest.name+'؛ راجع الصلاحيات ثم فعّل الإضافة.');renderAddonList();}catch(error){status('#viewport-status','تعذر تثبيت الحزمة: '+(error?.message||String(error)));}finally{addonPackageButton.disabled=false;addonPackageInput.value='';}});
 const bundledAddons=new Map([['idle_breathing',breathing],['studio_power_demo',powerDemo]]);
 addonManager.install(breathing);
 const pluginList=$('#plugins ul');
@@ -436,7 +442,7 @@ function renderAddonList(){
    renderAddonList();
   };
   const remove=document.createElement('button');remove.type='button';remove.textContent='إزالة';
-  remove.onclick=async()=>{if(!window.confirm('إزالة الإضافة «'+item.name+'» وإيقافها؟'))return;remove.disabled=true;try{await addonManager.uninstall(item.id);}catch(error){status('#viewport-status','تعذر إزالة الإضافة: '+(error?.message||String(error)));}renderAddonList();};
+  remove.onclick=async()=>{if(!window.confirm('إزالة الإضافة «'+item.name+'» وإيقافها؟'))return;remove.disabled=true;try{if(addonPackages.owns(item.id))await addonPackages.uninstall(item.id);else await addonManager.uninstall(item.id);}catch(error){status('#viewport-status','تعذر إزالة الإضافة: '+(error?.message||String(error)));}renderAddonList();};
   li.append(heading,description,metadata,permissions,label,remove);
   if(item.error){const error=document.createElement('small');error.className='addon-error';error.textContent='آخر خطأ: '+item.error;li.append(error);}
   pluginList.append(li);
