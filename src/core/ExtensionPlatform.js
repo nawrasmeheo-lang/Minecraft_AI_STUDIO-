@@ -24,7 +24,29 @@ export class ExtensionPlatform{
  on(name,handler){const handlers=this.events.get(name)||new Set();handlers.add(handler);this.events.set(name,handlers);return()=>{handlers.delete(handler);if(!handlers.size)this.events.delete(name);};}
  emit(name,payload){for(const handler of [...(this.events.get(name)||[])])handler(payload);}
  async runPython(owner,entry,input={}){validateId(owner);if(!this.pythonRuntime?.run)throw Error('Python runtime is not available in this build');if(typeof entry!=='string'||!entry.endsWith('.py')||entry.includes('..')||entry.startsWith('/')||entry.includes('\\\\'))throw Error('Python entry must be a relative .py file inside the add-on folder');return this.pythonRuntime.run({pluginId:owner,entry,input:clean(input)});}
+ async deactivateProvider(registry){
+  const current=this.active.get(registry);
+  const runtime=this.providerRuntime?.get(registry);
+  if(runtime){this.providerRuntime.delete(registry);try{await runtime.cleanup?.();}finally{await runtime.provider?.deactivate?.(runtime.context);}}
+  this.active.delete(registry);this.revision++;this.emit('provider:changed',{registry,id:null,previous:current||null});return current||null;
+ }
+ async activateProvider(registry,id,context={}){
+  if(!REGISTRIES.includes(registry))throw Error('Unknown registry');
+  if(id===null||id===''){await this.deactivateProvider(registry);return null;}
+  const entry=this.resolve(registry,id);if(!entry)throw Error('Provider not found: '+id);
+  if(this.active.get(registry)===id&&this.providerRuntime?.has(registry))return id;
+  await this.deactivateProvider(registry);
+  const runtimeContext=Object.freeze({...context,providerId:id,owner:entry.owner});
+  try{
+   await entry.value?.activate?.(runtimeContext);
+   const cleanup=await entry.value?.mount?.(runtimeContext);
+   if(cleanup!==undefined&&typeof cleanup!=='function')throw Error('Provider mount() must return a cleanup function or nothing');
+   if(!this.providerRuntime)this.providerRuntime=new Map();
+   this.providerRuntime.set(registry,{provider:entry.value,context:runtimeContext,cleanup});
+   this.active.set(registry,id);this.revision++;this.emit('provider:changed',{registry,id});return id;
+  }catch(error){try{await entry.value?.deactivate?.(runtimeContext);}catch{}this.active.delete(registry);throw error;}
+ }
  snapshot(){return {appVersion:this.appVersion,revision:this.revision,providers:Object.fromEntries(REGISTRIES.map(name=>[name,{active:this.resolveActive(name)?.id||null,items:this.#list(name).map(item=>({owner:item.owner,id:item.id,priority:item.priority}))}])),ui:[...this.ui.values()].map(item=>({owner:item.owner,type:item.type,id:item.id}))};}
- removeOwner(owner){for(const registry of REGISTRIES)for(const [key,item] of this.registries[registry])if(item.owner===owner)this.registries[registry].delete(key);for(const [key,item] of this.ui)if(item.owner===owner)this.ui.delete(key);for(const [registry,id] of this.active)if(this.resolve(registry,id)===null)this.active.delete(registry);this.revision++;this.emit('owner:removed',{owner});}
+ removeOwner(owner){for(const registry of REGISTRIES){const active=this.resolveActive(registry);if(active?.owner===owner){const runtime=this.providerRuntime?.get(registry);this.providerRuntime?.delete(registry);try{runtime?.cleanup?.();}catch(error){console.warn('Extension provider cleanup failed',error);}try{runtime?.provider?.deactivate?.(runtime.context);}catch(error){console.warn('Extension provider deactivation failed',error);}this.active.delete(registry);}for(const [key,item] of this.registries[registry])if(item.owner===owner)this.registries[registry].delete(key);}for(const [key,item] of this.ui)if(item.owner===owner)this.ui.delete(key);for(const [registry,id] of this.active)if(this.resolve(registry,id)===null)this.active.delete(registry);this.revision++;this.emit('owner:removed',{owner});}
 }
 export function createExtensionPlatform(options){return new ExtensionPlatform(options);}
