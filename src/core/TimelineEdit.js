@@ -71,3 +71,15 @@ export function pasteTrackKeys(keys, clipboard, target) {
  });
  return [...structuredClone(keys), ...added].sort((a,b)=>a.frame-b.frame);
 }
+
+/** Reverse the timing of selected keys inside their selected frame interval. */
+export function reverseTrackKeys(keys, frames) {
+ if (!Array.isArray(keys) || !Array.isArray(frames) || !frames.length) throw Error('حدد مفاتيح لعكسها');
+ const selected = new Set(frames);
+ const chosen = keys.filter(key => selected.has(key.frame));
+ if (chosen.length !== selected.size) throw Error('بعض المفاتيح المحددة غير موجودة');
+ const start = Math.min(...chosen.map(key => key.frame));
+ const end = Math.max(...chosen.map(key => key.frame));
+ const reversed = keys.map(key => selected.has(key.frame) ? { ...structuredClone(key), frame: start + end - key.frame } : structuredClone(key));
+ return reversed.sort((a,b)=>a.frame-b.frame);
+}

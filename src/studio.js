@@ -1,5 +1,5 @@
 import {installPanelResize} from './core/PanelResize.js';
-import {moveKeyCommand,bindKeyDrag,editDirectKeys,replaceKeysCommand,pasteDirectKeys,poseKeyCommand,sampleDirectField,upsertDirectKey,replaceTrackKeysCommand,pasteTrackKeys} from './core/TimelineEdit.js';
+import {moveKeyCommand,bindKeyDrag,editDirectKeys,replaceKeysCommand,pasteDirectKeys,poseKeyCommand,sampleDirectField,upsertDirectKey,replaceTrackKeysCommand,pasteTrackKeys,reverseTrackKeys} from './core/TimelineEdit.js';
 import {renderSceneOutliner} from './core/SceneOutliner.js';
 import {createAIModelTools} from './core/AIModelTools.js';
 import {mountSimpleModeler} from './core/SimpleModeler.js';
@@ -649,6 +649,8 @@ timelineButton('لصق عند الإطار',async()=>{const o=timelineObject()||
 function selectedMotionTrack(){const id=[...timelineSelection.keys()][0];return id==='Camera'?motion?.camera:(motion?.bones||[]).find(track=>track.id===id);}
 timelineButton('نسخ مفاتيح الحركة',()=>{const track=selectedMotionTrack(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!track||!frames?.size)throw Error('حدد مفاتيح مسار حركة أو كاميرا');motionTimelineClipboard=structuredClone(track.keys.filter(key=>frames.has(key.frame)));if(!motionTimelineClipboard.length)throw Error('لا توجد مفاتيح محددة');});
 timelineButton('لصق مفاتيح الحركة',async()=>{const track=selectedMotionTrack();if(!track)throw Error('حدد مسار الحركة أو الكاميرا الهدف');const keys=pasteTrackKeys(track.keys,motionTimelineClipboard,Number($('#frame').value));await commandBus.execute(replaceTrackKeysCommand(track,keys));timelineSelection.clear();tracks();setFrame(Number($('#frame').value));});
+timelineButton('عكس المفاتيح المحددة',async()=>{const track=selectedMotionTrack(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!track||!frames?.size)throw Error('حدد مفاتيح مسار الحركة أولاً');await commandBus.execute(replaceTrackKeysCommand(track,reverseTrackKeys(track.keys,[...frames])));tracks();setFrame(frame);});
+timelineButton('حذف مفاتيح الحركة',async()=>{const track=selectedMotionTrack(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!track||!frames?.size)throw Error('حدد مفاتيح مسار الحركة أولاً');await commandBus.execute(replaceTrackKeysCommand(track,track.keys.filter(key=>!frames.has(key.frame))));timelineSelection.clear();tracks();setFrame(frame);});
 timelineButton('حذف المفاتيح',async()=>{const o=timelineObject(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!o||!frames?.size)throw Error('حدد مفاتيح مسار مباشر');await commandBus.execute(replaceKeysCommand(o,o.userData.aiKeys.filter(k=>!frames.has(k.frame))));timelineSelection.clear();});
 timelineButton('إلغاء التحديد',()=>timelineSelection.clear());
 

@@ -47,3 +47,20 @@ test('motion clipboard rejects occupied or invalid target frames', () => {
   assert.throws(() => pasteTrackKeys([{ frame: 12, value: [0] }], [{ frame: 1, value: [1] }], 12), /مشغول/);
   assert.throws(() => pasteTrackKeys([], [{ frame: 1, value: [1] }], -1), /صالحة/);
 });
+
+import { reverseTrackKeys } from '../src/core/TimelineEdit.js';
+
+test('selected motion keys reverse timing without changing their values', () => {
+  const keys = [
+    { frame: 2, value: [10] },
+    { frame: 4, value: [20] },
+    { frame: 8, value: [30] }
+  ];
+  const reversed = reverseTrackKeys(keys, [2, 8]);
+  assert.deepEqual(reversed, [
+    { frame: 2, value: [30] },
+    { frame: 4, value: [20] },
+    { frame: 8, value: [10] }
+  ]);
+  assert.deepEqual(keys.map(key => key.frame), [2, 4, 8]);
+});
