@@ -72,6 +72,24 @@ export class AddonPackageManager {
     }
   }
 
+  async restore() {
+    const manifests = await this.invoke('list_python_addons');
+    if (!Array.isArray(manifests)) throw new Error('Invalid installed add-on list');
+    const restored = [];
+    for (const raw of manifests) {
+      try {
+        const manifest = validateManifest(raw);
+        if (this.addonManager.get(manifest.id)) continue;
+        this.addonManager.install(createPythonAddon({manifest, entry: manifest.entry}));
+        this.packages.add(manifest.id);
+        restored.push(manifest.id);
+      } catch (error) {
+        console.warn('Skipping invalid installed Python add-on:', error);
+      }
+    }
+    return restored;
+  }
+
   owns(id) { return this.packages.has(id); }
 
   async uninstall(id) {
