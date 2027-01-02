@@ -10,7 +10,7 @@ test('playback range validates and clamps to project duration',()=>{
 });
 test('range playback loops inclusively without escaping in/out points',()=>{
  assert.deepEqual([0,1,2,3,4,5].map(n=>playbackFrameInRange(n,5,7,'loop')),[5,6,7,5,6,7]);
- assert.equal(playbackFrameInRange(500,5,7,'loop'),6);
+ assert.equal(playbackFrameInRange(500,5,7,'loop'),7);
 });
 test('once playback stops at the out point and pingpong reverses smoothly',()=>{
  assert.deepEqual([0,1,2,3,4,5,6].map(n=>playbackFrameInRange(n,3,5,'once')),[3,4,5,5,5,5,5]);
