@@ -47,7 +47,7 @@ jobs:
           node --check src/studio.js
           node --check addons/studio_power_demo.js
       - name: Test extension platform
-        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
       - name: Check Tauri Rust backend
