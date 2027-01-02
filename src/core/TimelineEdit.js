@@ -58,3 +58,16 @@ export function replaceTrackKeysCommand(track, after) {
   undo(){track.keys=structuredClone(before);}
  };
 }
+
+/** Paste a copied motion-track segment at a target frame, preserving key metadata. */
+export function pasteTrackKeys(keys, clipboard, target) {
+ if (!Array.isArray(keys) || !Array.isArray(clipboard) || !clipboard.length || !Number.isSafeInteger(target) || target < 0 || target > 36000) throw Error('لا توجد مفاتيح صالحة للصق');
+ const start = Math.min(...clipboard.map(key => key.frame));
+ const occupied = new Set(keys.map(key => key.frame));
+ const added = clipboard.map(key => {
+  const frame = target + key.frame - start;
+  if (!Number.isSafeInteger(key.frame) || frame < 0 || frame > 36000 || occupied.has(frame)) throw Error('إطار هدف غير صالح أو مشغول');
+  return { ...structuredClone(key), frame };
+ });
+ return [...structuredClone(keys), ...added].sort((a,b)=>a.frame-b.frame);
+}
