@@ -123,3 +123,28 @@ export function applyVoxelBuildTool(blocks, {
   if (map.size > maxBlocks) throw new Error('Voxel edit exceeds the interactive block limit.');
   return [...map.values()].map(block => ({ asset: block.asset, position: [...block.position] }));
 }
+
+
+export function createVoxelWorldEditCommand({ getBlocks, setBlocks, nextBlocks, label = 'Voxel edit' } = {}) {
+  if (typeof getBlocks !== 'function' || typeof setBlocks !== 'function') {
+    throw new TypeError('Voxel world edit command requires getBlocks and setBlocks callbacks.');
+  }
+  const before = normalizeBlocks(getBlocks()).map(block => ({
+    asset: block.asset,
+    position: [...block.position]
+  }));
+  const after = normalizeBlocks(nextBlocks).map(block => ({
+    asset: block.asset,
+    position: [...block.position]
+  }));
+  return {
+    type: 'voxel-world-edit',
+    label: String(label),
+    async execute() {
+      await setBlocks(after.map(block => ({ asset: block.asset, position: [...block.position] })), label);
+    },
+    async undo() {
+      await setBlocks(before.map(block => ({ asset: block.asset, position: [...block.position] })), label + ' (undo)');
+    }
+  };
+}
