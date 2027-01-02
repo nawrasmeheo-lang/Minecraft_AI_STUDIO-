@@ -138,9 +138,33 @@ fn cancel_render(job_id: u64, state: State<Runtime>) -> Result<(),String> {
  let mut child = jobs.remove(&job_id).ok_or("Unknown job")?;
  child.kill().map_err(err)?; child.wait().map_err(err)?; Ok(())
 }
+
+#[tauri::command]
+fn run_python_plugin(app: AppHandle, plugin_id: String, entry: String, input: serde_json::Value) -> Result<serde_json::Value,String> {
+ if plugin_id.is_empty() || plugin_id.len()>64 || !plugin_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'_' || b==b'-') || !plugin_id.as_bytes()[0].is_ascii_lowercase() { return Err("Invalid add-on identifier".into()); }
+ let relative=Path::new(&entry);
+ if relative.is_absolute() || relative.extension().and_then(|s|s.to_str())!=Some("py") || relative.components().any(|part| !matches!(part,std::path::Component::Normal(_))) { return Err("Python entry must be a relative .py file inside its add-on folder".into()); }
+ let input_json=serde_json::to_string(&input).map_err(err)?;
+ if input_json.len()>32*1024 { return Err("Python input exceeds 32 KB".into()); }
+ let addons=app.path().app_data_dir().map_err(err)?.join("addons");
+ let root=addons.join(&plugin_id);
+ let canonical_root=fs::canonicalize(&root).map_err(err)?;
+ let script=fs::canonicalize(canonical_root.join(relative)).map_err(err)?;
+ if !script.starts_with(&canonical_root) || !script.is_file() { return Err("Python entry escapes its add-on folder".into()); }
+ let metadata=fs::metadata(&script).map_err(err)?;
+ if metadata.len()>2*1024*1024 { return Err("Python entry exceeds 2 MB".into()); }
+ let interpreter=std::env::var("MCAI_PYTHON").unwrap_or_else(|_| if cfg!(windows) {"python".into()} else {"python3".into()});
+ let output=Command::new(&interpreter).arg("-I").arg(&script).arg(&input_json).current_dir(&canonical_root).stdin(Stdio::null()).output().map_err(|e|format!("Unable to start Python interpreter ({interpreter}): {e}"))?;
+ if !output.status.success() {
+  let detail=String::from_utf8_lossy(&output.stderr);
+  return Err(format!("Python add-on failed ({}): {}",output.status,detail.chars().take(4000).collect::<String>()));
+ }
+ if output.stdout.len()>2*1024*1024 { return Err("Python output exceeds 2 MB".into()); }
+ serde_json::from_slice(&output.stdout).map_err(|e|format!("Python add-on must print one JSON result: {e}"))
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
  tauri::Builder::default().manage(Runtime::default())
- .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render])
+ .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render,run_python_plugin])
  .run(tauri::generate_context!()).expect("Tauri startup failed");
 }

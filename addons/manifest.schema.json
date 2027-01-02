@@ -12,11 +12,12 @@
     "description": {"type": "string"},
     "category": {"type": "string"},
     "minAppVersion": {"type": "string", "default": "0.1.0"},
-    "capabilities": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {"enum": ["bones.read", "timeline.read", "timeline.write", "director.run", "scene.read", "scene.write", "assets.read", "assets.write", "commands.register", "network", "storage"]}
-    },
+    "capabilities": {"type": "array", "uniqueItems": true, "items": {"enum": [
+      "bones.read", "timeline.read", "timeline.write", "director.run", "commands.register",
+      "storage", "scene.read", "scene.write", "assets.read", "assets.write", "network",
+      "ui.modify", "renderer.register", "ai.provider", "assets.provider", "library.register",
+      "service.register", "python.run"
+    ]}},
     "dependencies": {"type": "object", "additionalProperties": {"type": "string"}},
     "homepage": {"type": "string", "format": "uri"},
     "entry": {"type": "string"}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {AddonManager,createMCStudioAPI} from '../src/core/AddonManager.js';
+import {ExtensionPlatform} from '../src/core/ExtensionPlatform.js';
 
 function fixture(){
  const tracks=new Map(),events=[];
@@ -38,4 +39,29 @@ test('persists user-granted capabilities across manager restarts',()=>{
  const first=new AddonManager(api,{storage});first.register(plugin());first.grant('test_plugin',['storage','timeline.write']);
  const second=new AddonManager(api,{storage});second.register(plugin());
  assert.deepEqual(second.missingPermissions('test_plugin'),[]);
+});
+
+import {ExtensionPlatform} from '../src/core/ExtensionPlatform.js';
+
+test('application extensions can add scene objects, UI, renderers and Python actions',async()=>{
+ const objects=[],platform=new ExtensionPlatform({documentRef:null,pythonRuntime:{run:async()=>({ok:true})}});
+ const manager=new AddonManager(createMCStudioAPI({platform,getScene:()=>({list:()=>objects,add:object=>objects.push(object),remove:id=>{const index=objects.findIndex(item=>item.id===id);if(index<0)return false;objects.splice(index,1);return true;}})}));
+ manager.register({manifest:{id:'full_extension',version:'1.0.0',capabilities:['scene.read','scene.write','ui.modify','renderer.register','python.run']},register:api=>{
+  api.scene.add({id:'cube'});api.platform.addUI('button','hello',{element:{}});api.platform.registerRenderer('custom',{render(){}});
+  return()=>{};
+ },unregister(){}});
+ await assert.rejects(manager.enable('full_extension'),/Permissions required/);
+ manager.grant('full_extension',['scene.read','scene.write','ui.modify','renderer.register','python.run']);
+ await manager.enable('full_extension');
+ assert.equal(objects.length,1);assert.equal(platform.snapshot().ui.length,1);assert.equal(platform.resolveActive('renderers').id,'custom');
+ await manager.disable('full_extension');
+ assert.equal(platform.snapshot().ui.length,0);assert.equal(platform.list('renderers').length,0);
+});
+test('Python execution requires explicit capability approval',async()=>{
+ const platform=new ExtensionPlatform({documentRef:null,pythonRuntime:{run:async()=>({ok:true})}});
+ const manager=new AddonManager(createMCStudioAPI({platform}));
+ manager.register({manifest:{id:'python_extension',version:'1.0.0',capabilities:['python.run']},register:api=>api.python.run('main.py',{}),unregister(){}});
+ await assert.rejects(manager.enable('python_extension'),/Permissions required/);
+ manager.grant('python_extension','python.run');await manager.enable('python_extension');
+ assert.equal(manager.get('python_extension').state,'enabled');
 });

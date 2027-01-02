@@ -1,75 +1,114 @@
-# Add-on platform
+# Extending Minecraft AI Studio
 
-Minecraft AI Studio add-ons are trusted JavaScript modules registered with `AddonManager`.
-The platform uses a manifest, explicit capabilities, dependency checks, isolated namespaced
-storage, lifecycle hooks, scoped events and commands.
+This is an application-extension API, not only an add-on command API. Extensions can contribute
+UI controls, scene objects, rendering backends, AI providers, asset providers, libraries and
+services. The same extension can combine several contributions.
 
-## Module contract
+## Manifest
 
 ```js
 export const manifest = {
-  id: "my_addon",
-  name: "My Add-on",
+  id: "my_studio_extension",
+  name: "My Studio Extension",
   version: "1.0.0",
-  author: "Author",
-  description: "What this add-on does",
-  category: "Animation",
   minAppVersion: "0.1.0",
-  capabilities: ["bones.read", "timeline.write"],
-  dependencies: {}
+  capabilities: [
+    "ui.modify", "scene.read", "scene.write",
+    "renderer.register", "ai.provider", "assets.provider",
+    "library.register", "service.register", "python.run"
+  ]
 };
+```
 
+Existing lifecycle methods are still required:
+
+```js
 export async function register(api) {
-  // Register tracks, commands and event listeners.
-  // Return a cleanup function to reverse every side effect.
+  // Register contributions. Return cleanup if you create resources outside the platform.
   return () => {};
 }
-
 export async function unregister(api) {}
 ```
 
-IDs are stable lowercase identifiers. Versions use MAJOR.MINOR.PATCH.
-Dependencies map add-on IDs to version ranges (`1.2.0`, `^1.0.0`, `~1.2.0`, `>=1.0.0`).
-Dependencies must be installed, compatible and enabled first.
+## UI contributions
+
+```js
+const button = document.createElement("button");
+button.textContent = "My tool";
+api.platform.addUI("button", "my_tool", {
+  element: button,
+  onClick: () => api.scene.list()
+});
+```
+
+Supported targets: `button`, `menu`, `panel`, `tab`, `inspector`.
+Buttons and panels are mounted into host extension points and removed when the extension
+is disabled. Use DOM APIs to build rich panels; do not replace the whole application shell.
+
+## Application APIs
+
+- `api.scene.list()`, `add(threeObject)`, `remove(uuidOrModelId)`
+- `api.bones.list()`
+- `api.timeline.read()`, `addTrack(track)`, `removeTrack(id)`
+- `api.assets.search(query)`, `add(path, position)`, `applyTexture(path)`
+- `api.director.generate()`
+- `api.platform.addUI(type, id, definition)`
+- `api.platform.registerService(id, service)`
+- `api.platform.registerRenderer(id, provider, {priority})`
+- `api.platform.registerAIProvider(id, provider, {priority})`
+- `api.platform.registerAssetProvider(id, provider, {priority})`
+- `api.platform.registerLibrary(id, library, {priority})`
+- `api.platform.list(registry)`, `setActive(registry, id)`, `invokeActive(registry, method, ...args)`
+
+Renderer providers implement `render({scene, camera, renderer, canvas, THREE})`.
+The active renderer provider is called by the studio render loop; if none is registered,
+the built-in Three.js renderer remains in use.
+
+AI providers implement `generate({prompt, signal, rig, fps})` and return the same motion
+shape consumed by the studio (including `bones`, `fps`, and `durationFrames`).
+The normal local/Gemini path remains the fallback when no provider is registered.
+
+Asset providers expose `search(query)` and return provider-defined result records.
+Libraries expose `search(query)` or `get(id)`. Services can expose arbitrary methods;
+they are invoked by service ID through the platform.
+
+## Python runtime
+
+A desktop Python action can be called using:
+
+```js
+const result = await api.python.run("main.py", { action: "inspect", value: 42 });
+```
+
+Python add-on files are resolved below the Tauri app-data directory:
+`addons/<add-on-id>/main.py`. The script receives one JSON argument and must print one JSON
+result to stdout. The runtime uses the interpreter named by `MCAI_PYTHON`, or `python3`
+(`python` on Windows), with isolated mode enabled. Input is limited to 32 KB, the entry file
+to 2 MB and the JSON output to 2 MB. Python must be installed separately.
+
+**Security:** Python code is native code running with the user's OS permissions. The app-data
+path check prevents path traversal; it is not a process sandbox. Grant `python.run` only to
+extensions you trust. A restricted OS-level sandbox and package/dependency manager are future
+work. JavaScript extensions also run in the app's renderer realm; capability checks are API
+guards, not a hostile-code sandbox.
 
 ## Capabilities
 
-- `bones.read`: read normalized rig-bone snapshots.
-- `timeline.read`: read timeline state.
-- `timeline.write`: add and remove animation tracks.
-- `director.run`: request the studio director to generate.
-- `commands.register`: register add-on-scoped commands.
-- `storage`: use namespaced persistent key/value storage.
-- `scene.read`, `scene.write`, `assets.read`, `assets.write`, `network`: reserved
-  capability identifiers for future API surfaces; they do not currently expose those APIs.
+- `ui.modify`: add application buttons, panels, menus, tabs and inspector content.
+- `scene.read` / `scene.write`: inspect or mutate the active scene.
+- `renderer.register`: register and select a render backend.
+- `ai.provider`: register and select an AI generation provider.
+- `assets.provider`: register an asset search/provider backend.
+- `library.register`: register an asset or content library.
+- `service.register`: register a reusable application service.
+- `python.run`: execute a Python script from the add-on's app-data directory.
+- Previous capabilities remain supported: bones, timeline, director, storage, commands and
+  asset read/write access.
 
-The user must grant every requested capability before activation. Revoking a capability
-disables the add-on before access is removed, allowing its cleanup hook to reverse side effects.
-Granted capabilities persist across app restarts and can be revoked from the manager. Storage keys are prefixed with the add-on ID.
-
-## Runtime API
-
-- `api.bones.list()`
-- `api.timeline.read()`, `api.timeline.addTrack(track)`, `api.timeline.removeTrack(id)`
-- `api.director.generate()`
-- `api.events.on(name, handler)`, `api.events.emit(name, payload)`
-- `api.commands.register(name, handler)`, `api.commands.execute(name, args)`,
-  `api.commands.list()`
-- `api.storage.get(key)`, `set(key, value)`, `remove(key)`, `keys()`
-- `api.signal`: abort signal for the add-on lifecycle.
-
-Events and commands are namespaced to their owning add-on. Lifecycle hooks have a timeout.
-Errors are retained in the add-on state and surfaced in the manager.
-
-## Security boundary
-
-The current platform executes bundled/trusted add-on modules in the app's JavaScript realm.
-Capability checks protect access through the provided API, but are **not** a hostile-code
-sandbox: arbitrary JavaScript can still access browser globals. Do not load remote or
-user-supplied JavaScript yet. A public marketplace requires signed packages plus a
-Worker/iframe sandbox and a strict message protocol before enabling third-party code.
+The user must grant capabilities before activation. All contributions owned by an extension
+are removed on disable/uninstall. Provider priority controls the default selection; extensions
+may explicitly select a provider they registered.
 
 ## Tests
 
-Run `node --test tests/AddonManager.test.js` for manifest validation, permissions, lifecycle,
-dependency handling, storage, events, commands, revocation and shutdown coverage.
+Run `node --test tests/ExtensionPlatform.test.js tests/AddonManager.test.js`.
