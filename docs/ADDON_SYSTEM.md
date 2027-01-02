@@ -60,7 +60,7 @@ is disabled. Use DOM APIs to build rich panels; do not replace the whole applica
 - `api.platform.registerLibrary(id, library, {priority})`
 - `api.platform.list(registry)`, `setActive(registry, id)`, `invokeActive(registry, method, ...args)`
 
-Renderer providers implement `render({scene, camera, renderer, canvas, THREE})`.
+Renderer providers implement `render({scene, camera, renderer, canvas, container, THREE})`. The container is the studio viewport and allows a provider to mount its own canvas or engine; hide or remove it during provider cleanup.
 The active renderer provider is called by the studio render loop; if none is registered,
 the built-in Three.js renderer remains in use.
 
@@ -91,7 +91,7 @@ For a Python-first extension, create a small JavaScript manifest wrapper with
 
 ```js
 import { createPythonAddon } from "../src/core/PythonAddonAdapter.js";
-export default createPythonAddon({
+const addon = createPythonAddon({
   manifest: {
     id: "python_example",
     name: "Python Example",
@@ -100,6 +100,9 @@ export default createPythonAddon({
   },
   entry: "main.py"
 });
+export const manifest = addon.manifest;
+export const register = addon.register;
+export const unregister = addon.unregister;
 ```
 
 The Python adapter reads the `register` JSON response and can contribute buttons,
