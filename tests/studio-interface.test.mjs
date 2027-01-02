@@ -76,5 +76,5 @@ test('quick modeler exposes adjustable architectural presets',async()=>{
 test('quick modeler releases cancelled draft resources and stale selection',async()=>{
  const modeler=await read('src/core/SimpleModeler.js');
  assert.match(modeler,/selectedMesh=null;\}\);/);
- assert.match(modeler,/for\(const material of \.\.\.\(o\.material\|\|\[\]\)\)material\?\.dispose\(\)/);
+ assert.ok(modeler.includes('for(const material of [].concat(o.material||[]))material?.dispose();'));
 });
