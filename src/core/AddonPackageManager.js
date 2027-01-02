@@ -36,8 +36,9 @@ export class AddonPackageManager {
     const zip = await JSZip.loadAsync(await file.arrayBuffer(), {checkCRC32: true});
     const paths = Object.keys(zip.files).filter(path => !zip.files[path].dir);
     if (!paths.length || paths.length > MAX_FILES) throw new Error('Add-on package must contain 1–64 files');
-    for (const path of paths) {
-      if (path.startsWith('/') || path.includes('\\') || path.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Unsafe archive path: ' + path);
+    for (const path of Object.keys(zip.files)) {
+      const original = zip.files[path].unsafeOriginalName || path;
+      if (original.startsWith('/') || original.includes('\\') || original.split(/[\\/]/).some(part => !part || part === '.' || part === '..')) throw new Error('Unsafe archive path: ' + original);
     }
     const manifestPath = paths.includes('manifest.json') ? 'manifest.json' : null;
     if (!manifestPath) throw new Error('Package is missing root manifest.json');
