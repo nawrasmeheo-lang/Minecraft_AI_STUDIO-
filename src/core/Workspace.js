@@ -27,7 +27,7 @@ export function mountWorkspace({host,scene,root,camera,renderer,orbit,store,bus,
  gizmo.addEventListener('dragging-changed',e=>{dragging=e.value;orbit.enabled=!e.value;if(e.value&&gizmo.object)before=read(gizmo.object);});
  gizmo.addEventListener('objectChange',draw);
  gizmo.addEventListener('mouseUp',async()=>{const o=gizmo.object;if(!o||!before)return;const start=before,end=read(o);before=null;apply(o,start);if(JSON.stringify(start)!==JSON.stringify(end)){try{await bus.execute(new SetTransformCommand(o.uuid,end));refresh();}catch(e){apply(o,start);console.error(e);onError(e);}}});
- function attach(o){if(!o||o.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(!store.registry.objects.has(o.uuid))store.registry.register(o.uuid,o);gizmo.attach(o);gizmo.enabled=true;}draw();}
+ function attach(o){if(!o||o===root||o.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(!store.registry.objects.has(o.uuid))store.registry.register(o.uuid,o);gizmo.attach(o);gizmo.enabled=true;}draw();}
  function button(label,title,fn){const b=document.createElement('button');b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.type='button';b.onclick=fn;tools.append(b);return b;}
  const buttons={translate:button('↔','تحريك (W)',()=>mode('translate')),rotate:button('↻','تدوير (E)',()=>mode('rotate')),scale:button('□','تحجيم (R)',()=>mode('scale'))};
  function mode(value){gizmo.setMode(value);for(const [key,b] of Object.entries(buttons))b.setAttribute('aria-pressed',String(key===value));}
@@ -49,7 +49,7 @@ export function mountWorkspace({host,scene,root,camera,renderer,orbit,store,bus,
  childButton.setAttribute('aria-keyshortcuts',']');
  const lockButton=button('قفل التحويل','منع تحريك أو تدوير أو تحجيم العنصر المحدد',()=>runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');await bus.execute(sceneCommands.setTransformLocked(selected));syncGizmoSelection();updateLockButton();}));
  function updateLockButton(){const locked=Boolean(getSelected()?.userData?.transformLocked);lockButton.textContent=locked?'فتح التحويل':'قفل التحويل';lockButton.setAttribute('aria-pressed',String(locked));}
- function syncGizmoSelection(){const selected=getSelected();let inside=false;for(let node=selected;node;node=node.parent)if(node===root){inside=true;break;}if(!inside||selected.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(gizmo.object!==selected)gizmo.attach(selected);gizmo.enabled=true;}updateLockButton();draw();}
+ function syncGizmoSelection(){const selected=getSelected();let inside=false;for(let node=selected;node;node=node.parent)if(node===root){inside=true;break;}if(!selected||selected===root||!inside||selected.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(gizmo.object!==selected)gizmo.attach(selected);gizmo.enabled=true;}updateLockButton();draw();}
  store.addEventListener('change',syncGizmoSelection);
  const quality=document.createElement('select');quality.setAttribute('aria-label','جودة العرض');quality.title='جودة العرض';for(const [id,label] of [['low','أداء'],['balanced','متوازن'],['high','تفاصيل']])quality.add(new Option(label,id));tools.append(quality);
  const profiles={low:.75,balanced:1,high:1.5};
