@@ -212,6 +212,28 @@ fn install_python_addon(app: AppHandle, plugin_id: String, files: HashMap<String
 }
 
 #[tauri::command]
+fn list_python_addons(app: AppHandle) -> Result<Vec<serde_json::Value>,String> {
+ let addons=app.path().app_data_dir().map_err(err)?.join("addons");
+ if !addons.exists(){return Ok(Vec::new());}
+ let canonical_addons=fs::canonicalize(&addons).map_err(err)?;
+ let mut manifests=Vec::new();
+ for entry in fs::read_dir(&canonical_addons).map_err(err)? {
+  let entry=entry.map_err(err)?;
+  if !entry.file_type().map_err(err)?.is_dir(){continue;}
+  let folder=fs::canonicalize(entry.path()).map_err(err)?;
+  if !folder.starts_with(&canonical_addons){continue;}
+  let path=folder.join("manifest.json");
+  if !path.is_file(){continue;}
+  let bytes=fs::read(path).map_err(err)?;
+  if bytes.len()>64*1024{continue;}
+  if let Ok(value)=serde_json::from_slice::<serde_json::Value>(&bytes) {
+   if value.get("id").and_then(|id|id.as_str())==entry.file_name().to_str(){manifests.push(value);}
+  }
+ }
+ Ok(manifests)
+}
+
+#[tauri::command]
 fn remove_python_addon(app: AppHandle, plugin_id: String) -> Result<(),String> {
  if plugin_id.is_empty() || plugin_id.len()>64 || !plugin_id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'_' || b==b'-') || !plugin_id.as_bytes()[0].is_ascii_lowercase() { return Err("Invalid add-on identifier".into()); }
  let addons=app.path().app_data_dir().map_err(err)?.join("addons");
@@ -225,6 +247,6 @@ fn remove_python_addon(app: AppHandle, plugin_id: String) -> Result<(),String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
  tauri::Builder::default().manage(Runtime::default())
- .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render,run_python_plugin,install_python_addon,remove_python_addon])
+ .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_story,load_story,save_api_key,load_api_key,render_blend,render_status,cancel_render,run_python_plugin,install_python_addon,remove_python_addon,list_python_addons])
  .run(tauri::generate_context!()).expect("Tauri startup failed");
 }
