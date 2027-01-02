@@ -26,7 +26,8 @@ export class AddonPackageManager {
   constructor({invoke, addonManager}) {
     if (typeof invoke !== 'function' || !addonManager) throw new Error('invoke and addonManager are required');
     this.invoke = invoke;
-    this.addonManager = addonManager;\n    this.packages = new Set();
+    this.addonManager = addonManager;
+    this.packages = new Set();
   }
 
   async inspect(file) {
@@ -62,6 +63,7 @@ export class AddonPackageManager {
     try {
       const module = createPythonAddon({manifest: pack.manifest, entry: pack.manifest.entry});
       this.addonManager.install(module);
+      this.packages.add(pack.manifest.id);
       return pack.manifest;
     } catch (error) {
       try { await this.invoke('remove_python_addon', {pluginId: pack.manifest.id}); } catch {}
@@ -69,9 +71,14 @@ export class AddonPackageManager {
     }
   }
 
+  owns(id) { return this.packages.has(id); }
+
   async uninstall(id) {
     await this.addonManager.uninstall(id);
-    await this.invoke('remove_python_addon', {pluginId: id});
+    if (this.packages.has(id)) {
+      await this.invoke('remove_python_addon', {pluginId: id});
+      this.packages.delete(id);
+    }
   }
 }
 
