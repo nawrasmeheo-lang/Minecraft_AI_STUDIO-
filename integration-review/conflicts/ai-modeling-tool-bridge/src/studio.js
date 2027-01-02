@@ -1,0 +1,327 @@
+import {installPanelResize} from './core/PanelResize.js';
+import {moveKeyCommand,bindKeyDrag,editDirectKeys,replaceKeysCommand,pasteDirectKeys,poseKeyCommand,sampleDirectField} from './core/TimelineEdit.js';
+import {renderSceneOutliner} from './core/SceneOutliner.js';
+import {createAIModelTools} from './core/AIModelTools.js';
+import {mountSimpleModeler} from './core/SimpleModeler.js';
+import {createWorldCameraTools} from './core/WorldCameraTools.js';
+import {createGateway} from './core/ToolGateway.js';
+import {validatedChain,ikCommand,createMotionFootRuntime} from './core/AnimationKernel.js';
+import {mountGraphEditor} from './core/GraphEditor.js';
+import lecMeta from '../lecx_rig.json?raw';
+import lecFull from '../lecx_rig_full.json?raw';
+import {createLecxAdapter} from './core/LecxAdapter.js';
+import {attachmentCommand,verifiedRig} from './core/AnimationKernel.js';
+import {installEditor} from './core/EditorExtras.js';
+import {ProjectStore,CommandBus,snapshotCommand,SetTransformCommand,sceneInsertionCommand} from './core/StudioState.js';
+import {observeActor,solveCCD} from './core/CharacterControlTools.js';
+import {SceneToolExecutor,runGeminiTools,runGeminiToolFallback} from './core/SceneToolExecutor.js';
+import {inspectMotion} from './core/MotionVision.js';
+import {buildMotion,parseLocalMotionPlan,createFollowCameraTrack} from './core/MotionCreator.js';
+import {compileOfflineMinute,offlineMinuteCommand} from './core/OfflineMinutePlanner.js';
+import {generateLocalMotion,shouldUseLocalAnimation,localDirection} from './core/LocalDirector.js';
+import {createTokenLedger,routeModels} from './core/AnimationAIRouter.js';
+import {mountAssetWorkbench} from './core/AssetWorkbench.js';
+import {applyMineImatorMotion} from './core/MineImatorMotion.js';
+import * as THREE from 'three';
+import {mountWorkspace} from './core/Workspace.js';
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
+import {importWorld} from './core/WorldImporter.js';
+import {invoke} from '@tauri-apps/api/core';
+import {parseMimodel,disposeModel} from './core/MimodelParser.js';
+import {AIDirector,applyPose} from './core/AIDirector.js';
+import {AddonManager,createMCStudioAPI} from './core/AddonManager.js';
+import * as breathing from '../addons/idle_breathing.js';
+import {AssetLibrary,character,block,rigIndex,disposeAsset,terrain,actorRoots} from './core/AssetLibrary.js';
+const $=s=>document.querySelector(s), status=(s,v)=>{const el=$(s);if(el)el.textContent=String(v);};
+window.addEventListener('error',event=>status('#ai-status','تعذر تشغيل الاستوديو: '+(event.error?.message||event.message||'خطأ غير معروف')));
+window.addEventListener('unhandledrejection',event=>status('#ai-status','تعذر تنفيذ العملية: '+String(event.reason?.message||event.reason||'خطأ غير معروف')));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x202830);
+const camera=new THREE.PerspectiveCamera(50,1,.1,1000);camera.position.set(3,2,4);camera.lookAt(0,0,0);
+const grid=new THREE.GridHelper(20,20);scene.add(grid);scene.add(new THREE.HemisphereLight(0xffffff,0x46566a,1.5));const keyLight=new THREE.DirectionalLight(0xffffff,2);keyLight.position.set(4,8,6);scene.add(keyLight);
+window.__studioModelCamera=camera;let renderer,controls,viewportCamera=camera;const setViewportCamera=next=>{viewportCamera=next;window.__studioModelCamera=next;const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);if(next.isOrthographicCamera){const span=next.userData.viewHeight||10;next.left=-span*w/h/2;next.right=span*w/h/2;next.top=span/2;next.bottom=-span/2;}else next.aspect=w/h;next.updateProjectionMatrix();window.draw?.();};try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;$('#app').prepend(renderer.domElement);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.addEventListener('change',()=>window.draw());const resize=()=>{const w=Math.max(1,$('#app').clientWidth),h=Math.max(1,$('#app').clientHeight);renderer.setSize(w,h,false);setViewportCamera(viewportCamera);renderer.render(scene,viewportCamera);};const observer=new ResizeObserver(resize);observer.observe($('#app'));resize();window.addEventListener('pagehide',()=>{observer.disconnect();grid.geometry.dispose();[].concat(grid.material).forEach(m=>m.dispose());controls.dispose();renderer.dispose();},{once:true});renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();status('#viewport-status','فُقد اتصال الرسوميات. أعد فتح التطبيق إذا لم تعد المعاينة.');});let pending=0;window.draw=()=>{if(pending)return;pending=requestAnimationFrame(()=>{pending=0;renderer.render(scene,viewportCamera);});};renderer.domElement.addEventListener('webglcontextrestored',()=>{status('#viewport-status','تمت استعادة الرسوميات');window.draw();});}catch(e){status('#viewport-status','تعذر تشغيل المعاينة ثلاثية الأبعاد: '+String(e));window.draw=()=>{};}
+const workbenchHost=document.createElement('div');workbenchHost.className='workbench-host';document.querySelector('.assets-panel').append(workbenchHost);let assetWorkbench=null;assetWorkbench=mountAssetWorkbench(workbenchHost,{onAdd:(model,assetMotion)=>{root.add(model);if(assetMotion){model.userData.localAssetMotion=assetMotion;model.userData.localAssetMotionName=assetMotion.name||'Imported motion';}refreshEditor();selectSceneObject(model);if(assetMotion){setFrame(0);status('#viewport-status','أُضيفت الشخصية والحركة المحلية إلى المشهد دون استهلاك توكنز.');}}});
+let root=new THREE.Group(),motion=null,playing=false,frame=0,raf=0,controller=null,scanId=null,folder='',loaded=false,storyEnvironmentPreview=[];scene.add(root);
+const projectStore=new ProjectStore();projectStore.changed=()=>{projectStore.revision++;projectStore.dispatchEvent(new Event('change'));window.draw();};const commandBus=new CommandBus(projectStore);
+function applyFacePreview(actorId,keys,at){
+ if(!keys?.length)return;let a=keys[0],b=keys[keys.length-1];for(let i=1;i<keys.length;i++)if(keys[i].frame>=at){a=keys[i-1];b=keys[i];break;}
+ const t=Math.max(0,Math.min(1,(at-a.frame)/(b.frame-a.frame||1)));
+ const aliases={blink:['blink'],smile:['smile'],mouthOpen:['mouthopen','mouth_open','jawopen','jaw_open'],browRaise:['browraise','brow_raise']};
+ const actor=storyPreview.find(o=>o.userData.modelId===actorId);if(!actor)return;
+ actor.traverse(o=>{if(!o.morphTargetDictionary||!o.morphTargetInfluences)return;for(const [semantic,names] of Object.entries(aliases)){const value=(a.controls[semantic]??0)+((b.controls[semantic]??0)-(a.controls[semantic]??0))*t;for(const [name,index] of Object.entries(o.morphTargetDictionary))if(names.includes(name.toLowerCase()))o.morphTargetInfluences[index]=value;}});
+}
+function timelineDuration(){let end=motion?.durationFrames??600;root.traverse(o=>{for(const k of o.userData.aiKeys||[])end=Math.max(end,k.frame);});return Math.min(36000,end);}
+function evaluateDirectTrack(o,at){const keys=o.userData.aiKeys||[];const position=sampleDirectField(keys,'position',at),rotation=sampleDirectField(keys,'rotation',at);if(position)o.position.fromArray(position);if(rotation)o.rotation.set(...rotation.map(n=>n*Math.PI/180));}
+let footRuntime=null,footMotion=null;const setFrame=f=>{if(!Number.isFinite(f))throw Error('Invalid frame');frame=Math.max(0,Math.min(timelineDuration(),Math.floor(f)));projectStore.frame=frame;$('#frame').value=frame;$('#frame').max=timelineDuration();root.traverse(o=>{if(o.userData.localAssetMotion)applyMineImatorMotion(o,o.userData.localAssetMotion,frame);});if(motion){const map=new Map();root.traverse(o=>{map.set(o.uuid,o);if(o.userData.modelId)map.set(o.userData.modelId,o);});for(const t of motion.bones||[]){const o=map.get(t.id);if(o)applyPose(o,t,frame);}if(motion.camera?.keys?.length)applyPose(viewportCamera,motion.camera,frame);for(const face of motion.faces||[])applyFacePreview(face.id,face.keys,frame);}root.traverse(o=>{evaluateDirectTrack(o,frame);projectStore.applyLecxFace?.(o,frame);});const activeEnvironment=storyEnvironmentPreview.find(env=>frame>=env.start&&frame<env.end);for(const env of storyEnvironmentPreview)env.group.visible=env===activeEnvironment;if(activeEnvironment){const sky={day:0x87b6e8,sunset:0xd67c4a,night:0x101a35}[activeEnvironment.timeOfDay]??0x87b6e8;const weather={clear:1,rain:.72,snow:.82,fog:.58,storm:.35}[activeEnvironment.weather]??1;scene.background.set(sky);keyLight.intensity=2*weather;}else{scene.background.set(0x202830);keyLight.intensity=2;}root.updateMatrixWorld(true);if(playing&&motion?.gait?.length){try{if(footMotion!==motion){footRuntime=createMotionFootRuntime(root,motion.gait);footMotion=motion;}footRuntime.update(frame);}catch(error){footRuntime?.reset();footRuntime=null;footMotion=null;playing=false;status('#viewport-status','خطأ تثبيت القدم: '+error.message);}}else{footRuntime?.reset();footRuntime=null;footMotion=null;}root.traverse(o=>{if(o.userData.lecxRig===true){const report=lecAdapter.evaluateDrivers(o);o.userData.lecxDriverReport=report;}});window.draw();};
+function tree(){renderSceneOutliner($('#scene-tree'),root,{selected:selectedObject,select:selectSceneObject,draw:()=>window.draw()});}
+const timelineSelection=new Map();let timelineClipboard=[];function tracks(){const el=$('#timeline-tracks');el.replaceChildren();const duration=timelineDuration();const rows=new Map();const add=(id,keys,source)=>{if(!keys?.length)return;const entry=rows.get(id)||{id,keys:new Map(),sources:new Set()};entry.sources.add(source);for(const key of keys){const previous=entry.keys.get(key.frame)||{};entry.keys.set(key.frame,{...previous,...key});}rows.set(id,entry);};for(const t of motion?.bones||[])add(t.id,t.keys,'motion');add('Camera',motion?.camera?.keys,'motion');root.traverse(o=>add(o.userData.modelId||o.uuid,o.userData.aiKeys,'direct'));for(const entry of rows.values()){const row=document.createElement('div');row.className='track';const label=document.createElement('span');label.textContent=entry.id+' ('+[...entry.sources].join('+')+')';const keys=document.createElement('div');keys.className='keys';for(const k of [...entry.keys.values()].sort((a,b)=>a.frame-b.frame)){const mark=document.createElement('span');mark.className='key';mark.title='Frame '+k.frame;mark.style.left=(k.frame/Math.max(1,duration)*100)+'%';mark.setAttribute('role','button');mark.setAttribute('tabindex','0');mark.setAttribute('aria-label','الإطار '+k.frame);mark.onclick=e=>{if(e.shiftKey||e.ctrlKey||e.metaKey){const set=timelineSelection.get(entry.id)||new Set();set.has(k.frame)?set.delete(k.frame):set.add(k.frame);timelineSelection.set(entry.id,set);}else{timelineSelection.clear();timelineSelection.set(entry.id,new Set([k.frame]));}setFrame(k.frame);tracks();};if(timelineSelection.get(entry.id)?.has(k.frame)){mark.classList.add('selected');mark.setAttribute('aria-pressed','true');}mark.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mark.click();}};if(entry.sources.size===1&&entry.sources.has('direct')){let object=null;root.traverse(o=>{if(o.uuid===entry.id||o.userData.modelId===entry.id)object=o;});if(object)bindKeyDrag(mark,k.frame,duration,async(from,to)=>{const selected=timelineSelection.get(entry.id);const frames=selected?.has(from)?[...selected]:[from];await commandBus.execute(replaceKeysCommand(object,editDirectKeys(object.userData.aiKeys,frames,{offset:to-from})));timelineSelection.clear();timelineSelection.set(entry.id,new Set(frames.map(f=>f+to-from)));setFrame(to);refreshEditor();});}else mark.title+=' — عرض فقط';keys.append(mark);}keys.onclick=e=>{if(e.target!==keys)return;const rect=keys.getBoundingClientRect();if(rect.width)setFrame(Math.round((e.clientX-rect.left)/rect.width*duration));};row.append(label,keys);el.append(row);}for(const face of motion?.faces||[]){const row=document.createElement('div');row.className='track';row.textContent=face.id+' • Face: '+face.keys.map(k=>k.frame+' ['+Object.keys(k.controls).join(',')+']').join(' | ');el.append(row);}for(const shot of motion?.shots||[]){const button=document.createElement('button');button.textContent='Shot '+shot.index+' • '+shot.start+'–'+(shot.start+shot.frames);button.onclick=()=>setFrame(shot.start);el.append(button);}}
+const settings=$('#settings');
+const extraKeys=[2,3,4].map(slot=>{const input=document.createElement('input');input.type='password';input.autocomplete='off';input.placeholder='Gemini API key '+slot;$('#api-key').after(input);return {slot,input};});
+async function geminiKeys(){const keys=[];for(let slot=1;slot<=4;slot++){const key=await invoke('load_api_key',{slot});if(key&&!keys.includes(key))keys.push(key);}return keys;}
+
+async function openSettings(){settings.showModal();try{const s=await invoke('load_settings');$('#blender').value=s.blender_path||'';loaded=!!s.blender_path;}catch(e){status('#settings-status',e);} }
+$('#open-settings').onclick=openSettings;$('#open-plugins').onclick=()=>$('#plugins').showModal();
+$('#settings-form').addEventListener('submit',async e=>{if(e.submitter?.value==='cancel'){e.preventDefault();settings.close();return;}e.preventDefault();try{if($('#api-key').value)await invoke('save_api_key',{apiKey:$('#api-key').value,slot:1});for(const {slot,input} of extraKeys){if(input.value)await invoke('save_api_key',{apiKey:input.value,slot});}await invoke('save_settings',{settings:{blender_path:$('#blender').value}});$('#api-key').value='';for(const {input} of extraKeys)input.value='';loaded=true;settings.close();}catch(err){status('#settings-status',err);}});
+invoke('load_settings').then(s=>{loaded=!!s.blender_path;if(!loaded)status('#viewport-status','مرحباً — افتح مكتبة ZIP أو استورد شخصية للبدء. إعداد Blender اختياري الآن.');}).catch(e=>{status('#viewport-status',e);});
+let scanGeneration=0,scanBusy=false;
+async function page(){if(scanId==null||scanBusy)return;const id=scanId,generation=scanGeneration;scanBusy=true;$('#more').disabled=true;try{const p=await invoke('scan_page',{scanId:id,limit:100});if(generation!==scanGeneration||scanId!==id)return;for(const n of p.names){const li=document.createElement('li');li.textContent=n;$('#assets').append(li);}$('#more').hidden=p.done;if(p.done){scanId=null;await invoke('close_scan',{scanId:id}).catch(()=>{});}}finally{scanBusy=false;$('#more').disabled=false;}}
+$('#scan').onclick=async()=>{const generation=++scanGeneration,old=scanId;scanId=null;$('#scan').disabled=true;$('#more').hidden=true;$('#assets').replaceChildren();try{if(old!=null)await invoke('close_scan',{scanId:old}).catch(()=>{});folder=$('#asset-folder').value.trim();if(!folder)throw Error('أدخل مسار مجلد الأصول أولاً');const id=await invoke('start_scan',{folder});if(generation!==scanGeneration){await invoke('close_scan',{scanId:id}).catch(()=>{});return;}scanId=id;await page();}catch(e){if(generation===scanGeneration)status('#viewport-status',e);}finally{if(generation===scanGeneration)$('#scan').disabled=false;}};
+$('#more').onclick=()=>page().catch(e=>status('#viewport-status',e));
+$('#settings-cancel').onclick=()=>settings.close();
+const file=document.createElement('input');file.type='file';file.accept='.mimodel,application/json';file.hidden=true;document.body.append(file);const importButton=document.createElement('button');importButton.textContent='Import .mimodel';$('#scan').after(importButton);importButton.onclick=()=>file.click();
+file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>32*1024*1024)throw Error('File exceeds 32 MB');const parsed=await parseMimodel(await f.text());const actorId=crypto.randomUUID();parsed.root.userData.actorId=actorId;parsed.root.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});root.add(parsed.root);motion=null;tracks();tree();setFrame(0);}catch(e){status('#viewport-status',e);}finally{file.value='';}};
+let aiTokens=0,modelCursor=0;const tokenLedger=createTokenLedger();const sceneObjects=new Map();
+const motionProvider=document.createElement('select');motionProvider.id='motion-provider';motionProvider.setAttribute('aria-label','مزود توليد الحركة');for(const [value,label] of [['auto','تلقائي: محلي ثم Gemini عند الحاجة'],['cloud','Gemini: استخدم الذكاء المرتبط'],['local','محلي فقط']]){const option=document.createElement('option');option.value=value;option.textContent=label;motionProvider.append(option);}$('#generate').before(motionProvider);
+$('#generate').onclick=async()=>{
+ if(controller)return;const prompt=$('#direction').value.trim();if(!prompt){status('#ai-status','اكتب وصف الحركة أولاً.');$('#direction').focus();return;}
+ const request=new AbortController();controller=request;const generate=$('#generate'),cancel=$('#cancel-ai'),output=$('#ai-status');
+ generate.disabled=true;cancel.disabled=false;output.dataset.state='working';status('#ai-status','جارٍ توليد الحركة…');
+ try{if(!rigIndex(root).length)throw Error('حمّل شخصية تحتوي على مفاصل أولاً من مكتبة الشخصيات.');const plan=parseLocalMotionPlan(prompt);const simple=motionProvider.value==='local'||(motionProvider.value==='auto'&&Boolean(plan));if(simple&&!plan)throw Error('الوصف غير مدعوم محلياً؛ اختر Gemini للوصف الحر.');const next=simple?buildMotion(rigIndex(root),plan,Number($('#fps').value)||24):await new AIDirector({getKey:async()=>{const keys=await geminiKeys();if(!keys.length)throw Error('أضف مفتاح Gemini من إعدادات الاتصال، أو استخدم أمراً محلياً بسيطاً.');return keys[modelCursor++%keys.length];},endpoint:$('#endpoint').value==='https://generativelanguage.googleapis.com/v1beta/models'?'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions':$('#endpoint').value,models:[$('#model').value,$('#model-2').value,$('#model-3').value]}).generate(root,prompt,request.signal);if(request.signal.aborted)return;if(controller!==request)throw Error('لم يعد طلب الحركة نشطاً');if(!next?.bones?.length)throw Error('لم يُرجع الذكاء الصناعي مسارات حركة. جرّب وصفاً أوضح.');const vision=inspectMotion(next);if(!vision.accepted)throw Error('رفض الفحص المحلي الحركة: '+vision.diagnostics.map(d=>d.message).join('، '));const previous=motion,previousFrame=frame,previousFps=$('#fps').value,poses=[];root.traverse(o=>poses.push([o,o.position.clone(),o.rotation.clone(),o.scale.clone()]));playing=false;cancelAnimationFrame(raf);try{motion=next;$('#fps').value=next.fps;tracks();setFrame(0);}catch(error){motion=previous;$('#fps').value=previousFps;for(const [o,p,r,z] of poses){o.position.copy(p);o.rotation.copy(r);o.scale.copy(z);}try{tracks();setFrame(previousFrame);}catch{}throw error;}output.dataset.state='success';status('#ai-status',`تم تطبيق الحركة ${simple?'محلياً بدون توكنز':'عبر Gemini المرتبط'} — ${next.bones.length} مسار، ${next.durationFrames} إطار. اضغط تشغيل للمعاينة.`);}
+ catch(e){if(request.signal.aborted||e?.name==='AbortError'){output.dataset.state='idle';status('#ai-status','أُلغي التوليد، والحركة السابقة محفوظة.');}else{output.dataset.state='error';status('#ai-status','تعذر توليد الحركة: '+(e?.message||String(e)));}}
+ finally{if(controller===request)controller=null;generate.disabled=false;cancel.disabled=true;}
+};
+const toolActor=id=>{let found=null;root.traverse(o=>{if(o.userData.modelId===id||o.name===id)found=o;});if(!found)throw Error('Character not found: '+id);return found;};const aiAdapter={async observe(id,frame){return observeActor(toolActor(id),camera,frame);},async pose({actor,joint,rotation,frame}){const a=toolActor(actor);let node=null;a.traverse(o=>{if(o.name===joint||o.userData.modelId===joint)node=o;});if(!node)throw Error('Joint not found');node.rotation.set(...rotation.map(v=>v*Math.PI/180));node.userData.aiKeys??=[];node.userData.aiKeys.push({frame,rotation:[...rotation]});window.draw();return observeActor(a,camera,frame);},async relative({actor,offset,frame}){const a=toolActor(actor);a.translateX(offset[0]);a.translateY(offset[1]);a.translateZ(offset[2]);a.userData.aiKeys??=[];a.userData.aiKeys.push({frame,position:a.position.toArray()});window.draw();return observeActor(a,camera,frame);},async look({actor,target,frame}){const a=toolActor(actor);a.lookAt(...target);a.userData.aiKeys??=[];a.userData.aiKeys.push({frame,rotation:a.rotation.toArray().slice(0,3).map(v=>v*180/Math.PI)});window.draw();return observeActor(a,camera,frame);},async reach({actor,joint,target,frame}){const a=toolActor(actor);let end=null;a.traverse(o=>{if(o.name===joint||o.userData.modelId===joint)end=o;});if(!end)throw Error('Joint not found');const chain=[end.parent?.parent,end.parent,end].filter(Boolean);const error=solveCCD(chain,new THREE.Vector3(...target));for(const node of chain){node.userData.aiKeys??=[];node.userData.aiKeys.push({frame,rotation:node.rotation.toArray().slice(0,3).map(v=>v*180/Math.PI)});}window.draw();return {error,state:observeActor(a,camera,frame)};},async createBlock({asset,position,id}){if(sceneObjects.has(id))throw Error('Duplicate object');if(!library)throw Error('افتح مكتبة ZIP أولاً');const path=library.list('block').find(p=>p.split('/').pop().replace(/\.[^.]+$/,'')===asset);if(!path)throw Error('Block not found: '+asset);const obj=await block(library,path);try{obj.position.fromArray(position);obj.name=id;root.add(obj);sceneObjects.set(id,obj);tree();window.draw();}catch(error){obj.removeFromParent();if(sceneObjects.get(id)===obj)sceneObjects.delete(id);throw error;}},async cloneAxis({source,axis,count,step}){const original=sceneObjects.get(source);if(!original)throw Error('Source not found');const index={x:0,y:1,z:2}[axis],created=[];try{for(let i=1;i<=count;i++){const obj=original.clone(true),cloneId=source+'_'+crypto.randomUUID();obj.position.copy(original.position);obj.position.setComponent(index,obj.position.getComponent(index)+step*i);root.add(obj);sceneObjects.set(cloneId,obj);created.push({id:cloneId,obj});}tree();window.draw();}catch(error){for(const {id:cloneId,obj} of created){obj.removeFromParent();if(sceneObjects.get(cloneId)===obj)sceneObjects.delete(cloneId);}throw error;}},async moveCharacter({actor,position,frame}){const obj=toolActor(actor);obj.position.fromArray(position);obj.userData.aiKeys??=[];obj.userData.aiKeys.push({frame,position:[...position],rotation:obj.rotation.toArray().slice(0,3).map(v=>v*180/Math.PI)});window.draw();},async rotateCharacter({actor,rotation,frame}){const obj=toolActor(actor);obj.rotation.set(...rotation.map(v=>v*Math.PI/180));obj.userData.aiKeys??=[];obj.userData.aiKeys.push({frame,position:obj.position.toArray(),rotation:[...rotation]});window.draw();}};const commandAdapter={...aiAdapter,...createAIModelTools({root,store:projectStore,bus:commandBus,refresh:()=>refreshEditor()})};
+for(const [method,actorField,includeChildren] of [['pose','actor',true],['relative','actor',false],['look','actor',false],['reach','actor',true],['moveCharacter','actor',false],['rotateCharacter','actor',false]]){
+ commandAdapter[method]=async args=>{const actor=toolActor(args[actorField]);const nodes=[];if(includeChildren)actor.traverse(o=>nodes.push(o));else nodes.push(actor);const result=await commandBus.execute(snapshotCommand('ai:'+method,nodes,()=>aiAdapter[method](args)));refreshEditor();return result;};
+}
+for(const method of ['createBlock','cloneAxis'])commandAdapter[method]=async args=>{const result=await commandBus.execute(sceneInsertionCommand('ai:'+method,root,sceneObjects,()=>aiAdapter[method](args)));refreshEditor();return result;};
+// Never infer a semantic IK chain from arbitrary ancestors.
+commandAdapter.reach=async()=>{throw Error('Reach disabled: verified rig chain metadata required');};
+function refreshEditor(){tree();tracks();if(typeof syncTransformChannels==='function')syncTransformChannels();window.draw();}
+$('#timeline-tracks').addEventListener('timelineerror',e=>status('#viewport-status',e.detail));
+mountSimpleModeler({host:document.querySelector('#scene-tree').parentElement,getRoot:()=>root,store:projectStore,bus:commandBus,refresh:refreshEditor});
+function exportProject(){const data={version:1,fps:projectStore.fps,frame,scene:root.toJSON(),motion};const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const url=URL.createObjectURL(blob);try{const a=document.createElement('a');a.href=url;a.download='minecraft-ai-studio-project.json';a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}}
+async function importProject(file){const data=JSON.parse(await file.text());if(data.version!==1||!Number.isInteger(data.frame)||data.frame<0||!Number.isFinite(data.fps)||data.fps<=0||!data.scene)throw Error('Invalid project');const loaded=await new THREE.ObjectLoader().parseAsync(data.scene);const oldChildren=[...root.children],oldMotion=motion,oldFrame=frame,oldFps=projectStore.fps;let applied=false;const apply=(children,m,f,fps)=>{projectStore.selection.clear();selectedObject=null;workspace?.attach(null);status('#selected-object','اختر عنصراً من المشهد');$('#apply-transform').disabled=true;root.clear();for(const child of children)root.add(child);motion=m;projectStore.fps=fps;sceneObjects.clear();projectStore.registry.objects.clear();root.traverse(node=>{projectStore.registry.register(node.uuid,node);if(node.parent===root&&node.name)sceneObjects.set(node.name,node);});setFrame(f);refreshEditor();};const children=[...loaded.children];await commandBus.execute({type:'project:import',execute(){apply(children,data.motion??null,data.frame,data.fps);applied=true;},undo(){if(applied)apply(oldChildren,oldMotion,oldFrame,oldFps);}});}
+const saveProjectButton=document.createElement('button');saveProjectButton.textContent='حفظ المشروع';saveProjectButton.onclick=()=>{try{exportProject();}catch(e){status('#viewport-status',e.message);}};
+const loadProjectButton=document.createElement('button');loadProjectButton.textContent='فتح مشروع';const projectInput=document.createElement('input');projectInput.type='file';projectInput.accept='.json,application/json';projectInput.hidden=true;loadProjectButton.onclick=()=>projectInput.click();projectInput.onchange=async()=>{try{if(projectInput.files[0])await importProject(projectInput.files[0]);}catch(e){status('#viewport-status',e.message);}finally{projectInput.value='';}};document.querySelector('.studio>aside:last-of-type').append(saveProjectButton,loadProjectButton,projectInput);
+const toolExecutor=new SceneToolExecutor(commandAdapter);
+// Direct viewport selection and numeric editing use the same command bus as AI.
+const inspector=document.createElement('section');inspector.innerHTML='<h2>التحكم المباشر</h2><p id="selected-object">اختر عنصراً من المشهد</p><label>X <input type="number" id="edit-x" step="0.1"></label><label>Y <input type="number" id="edit-y" step="0.1"></label><label>Z <input type="number" id="edit-z" step="0.1"></label><button id="apply-transform" disabled>تطبيق الموضع</button>';
+const precisionDetails=document.createElement('details');precisionDetails.className='precision-controls';const precisionSummary=document.createElement('summary');precisionSummary.textContent='الضبط الرقمي الدقيق — اختياري';precisionDetails.append(precisionSummary,inspector);document.querySelector('#inspector').append(precisionDetails);
+let selectedObject=null;const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+function selectSceneObject(object){if(!object)return;selectedObject=object;workspace?.attach(object);const id=object.uuid;if(!projectStore.registry.objects.has(id))projectStore.registry.register(id,object);projectStore.select([id]);status('#selected-object',object.name||id);for(const axis of ['x','y','z'])$('#edit-'+axis).value=object.position[axis];$('#apply-transform').disabled=false;tree();window.draw();}
+function selectViewportObject(event){if(!renderer)return;const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return;pointer.set((event.clientX-rect.left)/rect.width*2-1,-((event.clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,viewportCamera);const hit=raycaster.intersectObjects(root.children,true)[0];if(!hit)return;let object=hit.object;while(object.parent&&object.parent!==root)object=object.parent;selectSceneObject(object);}
+let workspace=null;let pointerStart=null;renderer?.domElement.addEventListener('pointerdown',e=>{pointerStart=[e.clientX,e.clientY];});renderer?.domElement.addEventListener('pointerup',e=>{if(!workspace?.dragging&&pointerStart&&Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])<4)selectViewportObject(e);pointerStart=null;});
+if(renderer&&controls){try{workspace=mountWorkspace({host:$('#app'),scene,camera,renderer,orbit:controls,store:projectStore,bus:commandBus,draw:()=>window.draw(),select:selectViewportObject,getSelected:()=>selectedObject,refresh:refreshEditor});}catch(error){console.warn('Optional workspace unavailable',error);status('#viewport-status','تعذر تشغيل أدوات العرض: '+error.message);}}
+$('#apply-transform').onclick=async()=>{if(!selectedObject)return;try{const fields=['x','y','z'].map(axis=>$('#edit-'+axis));if(fields.some(field=>field.value.trim()===''))throw Error('أدخل جميع الإحداثيات');const position=fields.map(field=>Number(field.value));if(!root.getObjectByProperty('uuid',selectedObject.uuid))throw Error('العنصر المحدد لم يعد في المشهد');await commandBus.execute(new SetTransformCommand(selectedObject.uuid,{position}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
+
+// Additional transform channels use the same undoable command bus.
+var transformChannels={rotation:{label:'الدوران °',factor:180/Math.PI},scale:{label:'الحجم',factor:1}};
+for(const [channel,config] of Object.entries(transformChannels)){
+ const group=document.createElement('fieldset');group.className='transform-channel';const legend=document.createElement('legend');legend.textContent=config.label;group.append(legend);
+ for(let axis=0;axis<3;axis++){const label=document.createElement('label'),input=document.createElement('input');label.textContent=['X','Y','Z'][axis];input.type='number';input.step=channel==='scale'?'0.01':'1';input.disabled=true;input.dataset.transform=channel;input.dataset.axis=axis;label.append(input);group.append(label);input.onchange=async()=>{try{if(!selectedObject||!Number.isFinite(input.valueAsNumber))throw Error('قيمة غير صالحة');const object=selectedObject;const values=channel==='rotation'?object.rotation.toArray().slice(0,3):object.scale.toArray();values[axis]=input.valueAsNumber/config.factor;await commandBus.execute(new SetTransformCommand(object.uuid,{[channel]:values}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};}
+ inspector.append(group);
+}
+function syncTransformChannels(){for(const input of inspector.querySelectorAll('[data-transform]')){input.disabled=!selectedObject;if(!selectedObject){input.value='';continue;}const channel=input.dataset.transform,axis=Number(input.dataset.axis),factor=transformChannels?.[channel]?.factor??1;input.value=Number((selectedObject[channel].toArray()[axis]*factor).toFixed(4));}}
+projectStore.addEventListener('change',syncTransformChannels);
+let editorExtras=null;try{editorExtras=installEditor({root,scene,host:$('#app'),camera,orbit:controls,workspace,bus:commandBus,draw:()=>window.draw(),refresh:refreshEditor,frame:()=>frame,setViewportCamera,onSelect:o=>{selectedObject=o;if(o&&!projectStore.registry.objects.has(o.uuid))projectStore.registry.register(o.uuid,o);if(o)projectStore.select([o.uuid]);status('#selected-object',o?.name||o?.uuid||'');if(o){for(const axis of ['x','y','z'])$('#edit-'+axis).value=o.position[axis];$('#apply-transform').disabled=false;}tree();}});}catch(error){console.warn('Optional editor tools unavailable',error);status('#viewport-status','تعذر تشغيل الأدوات الإضافية: '+error.message);}
+
+// Explicit parent selection avoids guessing Lecx bone or socket names.
+let attachmentParent=null;
+const markParent=document.createElement('button');markParent.textContent='تحديد أب المرفق';
+markParent.onclick=()=>{attachmentParent=selectedObject;status('#viewport-status',attachmentParent?'أب المرفق: '+(attachmentParent.name||attachmentParent.uuid):'اختر أب المرفق أولاً');};
+const attachButton=document.createElement('button');attachButton.textContent='إرفاق مع حفظ التحويل';
+attachButton.onclick=async()=>{try{if(!selectedObject||!attachmentParent)throw Error('حدد الأب ثم العنصر');await commandBus.execute(attachmentCommand(selectedObject,attachmentParent,{keepWorld:true}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
+projectStore.loadRigMetadata=(actor,metadata)=>verifiedRig(actor,metadata);
+const lecAdapter=createLecxAdapter(JSON.parse(lecMeta),JSON.parse(lecFull));
+projectStore.lecx=lecAdapter;
+window.lecxAdapter=lecAdapter;
+const socketSelect=document.createElement('select');for(const key of Object.keys(lecAdapter.attachments)){const option=document.createElement('option');option.value=key;option.textContent=key;socketSelect.append(option);}const socketButton=document.createElement('button');socketButton.textContent='تحديد مقبض Lecx';socketButton.onclick=()=>{try{if(!selectedObject)throw Error('اختر شخصية Lecx');attachmentParent=lecAdapter.socket(lecAdapter.actorFor(root,selectedObject),socketSelect.value);status('#viewport-status',attachmentParent.name);}catch(e){status('#viewport-status',e.message);}};document.querySelector('.studio>aside:last-of-type').append(socketSelect,socketButton);
+const detachButton=document.createElement('button');detachButton.textContent='فصل مع حفظ التحويل';
+detachButton.onclick=async()=>{try{if(!selectedObject)throw Error('اختر العنصر');await commandBus.execute(attachmentCommand(selectedObject,root,{keepWorld:true}));refreshEditor();}catch(e){status('#viewport-status',e.message);}};
+document.querySelector('.studio>aside:last-of-type').append(markParent,attachButton,detachButton);
+// Lecx semantic controls are exposed only after explicit versioned metadata validation.
+const ikPanel=document.createElement('section'),ikNames=document.createElement('input'),ikTarget=document.createElement('input'),ikButton=document.createElement('button');ikNames.placeholder='عظام الجذر,عظام المفصل,عظام الطرف';ikTarget.placeholder='X,Y,Z';ikButton.textContent='حل IK';ikPanel.append(ikNames,ikTarget,ikButton);document.querySelector('.studio>aside:last-of-type').append(ikPanel);ikButton.onclick=async()=>{try{const actor=lecAdapter.actorFor(root,selectedObject),names=ikNames.value.split(',').map(x=>x.trim()).filter(Boolean),xyz=ikTarget.value.split(',').map(Number);if(xyz.length!==3||xyz.some(v=>!Number.isFinite(v)))throw Error('أدخل هدف XYZ صالح');const chain=validatedChain(lecAdapter,actor,names);const result=await commandBus.execute(ikCommand(chain,new THREE.Vector3(...xyz),{iterations:12,tolerance:.01}));refreshEditor();status('#viewport-status',result.converged?'تم الوصول':'الهدف خارج دقة الحل: '+result.residual.toFixed(4));}catch(e){status('#viewport-status',e.message);}};
+const graphHost=document.createElement('section');const graphTitle=document.createElement('h3');graphTitle.textContent='Graph Editor';const graphChannel=document.createElement('select');for(const key of ['position','rotation','scale']){const option=document.createElement('option');option.value=key;option.textContent=key;graphChannel.append(option);}graphHost.append(graphTitle,graphChannel);document.querySelector('.studio>aside:last-of-type').append(graphHost);
+graphChannel.onchange=()=>graphEditor.refresh();const graphEditor=mountGraphEditor(graphHost,{getFrame:()=>frame,getTrack:()=>{if(!selectedObject)return null;const key=graphChannel.value;return {id:selectedObject.uuid,keys:(selectedObject.userData.aiKeys||[]).filter(k=>Array.isArray(k[key])).map(k=>({frame:k.frame,value:k[key],interpolation:k.interpolation}))};},setTrack:async t=>{const o=selectedObject;if(!o||o.uuid!==t.id)throw Error('Selection changed');const key=graphChannel.value,before=structuredClone(o.userData.aiKeys||[]),after=before.map(k=>{const edited=t.keys.find(v=>v.frame===k.frame);return edited?{...k,[key]:edited.value}:k;});await commandBus.execute({type:'graph-edit',execute(){o.userData.aiKeys=structuredClone(after);},undo(){o.userData.aiKeys=structuredClone(before);}});setFrame(frame);refreshEditor();}});
+projectStore.addEventListener('change',()=>graphEditor.refresh());graphHost.addEventListener('grapherror',e=>status('#viewport-status',e.detail));window.evaluateLecxDrivers=(actor)=>lecAdapter.evaluateDrivers(actor);
+const facePanel=document.createElement('section');const faceTitle=document.createElement('h3');faceTitle.textContent='Lecx — خصائص أصلية';facePanel.append(faceTitle);
+const faceFields=new Map();
+for(const key of ['Eye_Size','Eye_position','Eye_Position','Pupil_Size','Eye_Highlight','Eyebrow_Movement','Mouth_Type','Mouth_Jaws','Emotion','Eye_Fullbone','IKFK']){
+ const row=document.createElement('label');row.textContent=key;const field=document.createElement('input');field.type='number';field.step='any';field.value=String(lecAdapter.properties[key]);row.append(field);facePanel.append(row);faceFields.set(key,field);
+ field.onchange=async()=>{try{if(!selectedObject)throw Error('اختر شخصية Lecx');const value=Number(field.value);const actor=lecAdapter.actorFor(root,selectedObject);await commandBus.execute(lecAdapter.propertyCommand(actor,key,value));setFrame(frame);refreshEditor();status('#viewport-status','تم حفظ الخاصية؛ معاينة قيود Blender غير مدعومة بعد');}catch(e){status('#viewport-status',e.message);}};
+}
+const faceKey=document.createElement('button');faceKey.textContent='مفتاح خصائص الوجه';faceKey.onclick=async()=>{try{if(!selectedObject)throw Error('اختر شخصية Lecx');const o=lecAdapter.actorFor(root,selectedObject),keys=[...o.userData.lecxFaceKeys||[]],values=Object.fromEntries([...faceFields].map(([k,v])=>[k,Number(v.value)]));const next=keys.filter(k=>k.frame!==frame);next.push({frame,values});next.sort((a,b)=>a.frame-b.frame);await commandBus.execute({type:'lecx-face-key',execute(){o.userData.lecxFaceKeys=next;},undo(){o.userData.lecxFaceKeys=keys;}});refreshEditor();}catch(e){status('#viewport-status',e.message);}};facePanel.append(faceKey);document.querySelector('.studio>aside:last-of-type').append(facePanel);
+projectStore.applyLecxFace=(o,f)=>{const keys=o.userData.lecxFaceKeys;if(!keys?.length)return;let a=keys[0],b=keys.at(-1);for(let i=0;i<keys.length;i++){if(keys[i].frame<=f)a=keys[i];if(keys[i].frame>=f){b=keys[i];break;}}const t=a===b?0:Math.max(0,Math.min(1,(f-a.frame)/(b.frame-a.frame)));lecAdapter.initialize(o);for(const k of Object.keys(a.values))o.userData.lecxProperties[k]=a.values[k]+(b.values[k]-a.values[k])*t;};
+const storyExportButton=document.createElement('button');storyExportButton.textContent='تصدير مخطط القصة JSON';$('#generate').after(storyExportButton);storyExportButton.onclick=()=>{try{const blob=new Blob([exportStoryPlan(projectStore.offlineStory)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='story-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status('#viewport-status',e.message);}};
+const storyDialogue=document.createElement('output');storyDialogue.setAttribute('aria-live','polite');$('#viewport-status').after(storyDialogue);projectStore.addEventListener('change',()=>{storyDialogue.textContent=previewDialogue(projectStore.offlineStory,frame)?.text||'';});$('#frame').addEventListener('input',()=>{storyDialogue.textContent=previewDialogue(projectStore.offlineStory,frame)?.text||'';});
+const undoButton=document.createElement('button');undoButton.textContent='تراجع';undoButton.onclick=()=>commandBus.undo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
+const redoButton=document.createElement('button');redoButton.textContent='إعادة';redoButton.onclick=()=>commandBus.redo().then(()=>{setFrame(frame);refreshEditor();}).catch(e=>status('#viewport-status',e.message));
+$('#stop').after(undoButton,redoButton);
+const nativeEndpoint='https://generativelanguage.googleapis.com/v1beta/models';
+const toolButton=document.createElement('button');toolButton.textContent='تنفيذ أوامر Gemini المباشرة';$('#generate').after(toolButton);
+toolButton.onclick=async()=>{if(toolButton.disabled)return;toolButton.disabled=true;try{
+ const keys=await geminiKeys();if(!keys.length)throw Error('API key required');
+ const models=[$('#model').value,$('#model-2').value,$('#model-3').value].map(x=>x.trim()).filter(Boolean);
+ if(!models.length)throw Error('أدخل نموذجاً واحداً على الأقل');
+ const ordered=$('#model-routing').value==='sequential'?routeModels(models,modelCursor++):routeModels(models);
+ const rotated=keys.slice(modelCursor%keys.length).concat(keys.slice(0,modelCursor%keys.length));modelCursor++;
+ const result=await runGeminiToolFallback({endpoint:nativeEndpoint,keys:rotated,models:ordered,prompt:'Inspect the actor first. Edit incrementally, then inspect again. '+$('#direction').value,executor:{async execute(...args){try{return await toolExecutor.execute(...args);}finally{tracks();setFrame(frame);}}},maxTokens:100000,onAttempt:({model})=>status('#viewport-status','Gemini: '+model),onUsage:u=>{const n=Number(u.totalTokenCount);if(tokenLedger.record(u.keyLabel,u.model,u))aiTokens+=n;status('#viewport-status','توكنز Gemini في الجلسة: '+aiTokens.toLocaleString());}});
+ status('#viewport-status',result||'تم تنفيذ أوامر المشهد');
+}catch(e){status('#viewport-status',e.message);}finally{toolButton.disabled=false;}};
+const visionButton=document.createElement('button');visionButton.textContent='فحص الحركة محلياً';visionButton.setAttribute('aria-describedby','ai-status');$('#generate').after(visionButton);visionButton.onclick=()=>{const report=inspectMotion(motion);status('#ai-status',report.accepted?'الفحص المحلي: '+report.keyCount+' مفتاح، أقصى تغير زاوي '+report.maxAngularStep.toFixed(1)+' درجة لكل إطار.':'الفحص المحلي: '+report.diagnostics.map(d=>d.message).join('، '));};
+const manualPoseButton=document.createElement('button');
+manualPoseButton.type='button';manualPoseButton.textContent='حفظ وضعية المفصل الحالية كمفتاح';
+manualPoseButton.title='اختر مفصلاً وعدّل موضعه ودورانه ثم احفظه عند الإطار الحالي';
+$('#generate').after(manualPoseButton);
+manualPoseButton.onclick=async()=>{try{
+ if(!selectedObject)throw Error('اختر مفصلاً من شجرة المشهد أولاً.');
+ if(playing)throw Error('أوقف التشغيل قبل حفظ الوضعية.');
+ const object=selectedObject;
+ const key={frame,position:object.position.toArray(),rotation:[object.rotation.x,object.rotation.y,object.rotation.z].map(v=>THREE.MathUtils.radToDeg(v))};
+ if(![...key.position,...key.rotation].every(Number.isFinite))throw Error('الوضعية غير صالحة.');
+ const old=object.userData.aiKeys||[];
+ const keys=[...old.filter(k=>k.frame!==frame),key].sort((a,b)=>a.frame-b.frame);
+ await commandBus.execute(replaceKeysCommand(object,keys));tracks();setFrame(frame);
+ status('#ai-status','حُفظت الوضعية يدوياً عند الإطار '+frame+'؛ يمكنك التراجع عنها.');
+ }catch(e){status('#ai-status',e.message||String(e));}};
+const followCameraButton=document.createElement('button');followCameraButton.type='button';followCameraButton.textContent='إنشاء كاميرا تتبع للحركة';followCameraButton.onclick=()=>{try{if(!motion?.bones?.length)throw Error('أنشئ حركة أولاً');const track=motion.bones.find(t=>{let actor=null;root.traverse(o=>{if(o.uuid===t.id)actor=o;});return actor&&t.keys?.[0]?.position;});if(!track)throw Error('لا يوجد مسار انتقال للشخصية');if(!motion.plan?.length){if(motion.camera?.keys?.length){setFrame(frame);status('#viewport-status','مسار كاميرا Gemini موجود بالفعل');return;}throw Error('Gemini لم يُرجع مسار كاميرا؛ أعد التوليد بوصف يطلب حركة الكاميرا.');}motion.camera=createFollowCameraTrack(motion.plan,track.keys[0].position);setFrame(frame);status('#viewport-status','تم إنشاء كاميرا تتبع للمعاينة');}catch(e){status('#viewport-status',e.message);}};$('#generate').after(followCameraButton);
+const localButton=$('#local-ai-run');
+localButton.onclick=()=>{
+ if(controller)return;
+ localButton.disabled=true;
+ const output=$('#ai-status');
+ try{
+  const plan=parseLocalMotionPlan($('#direction').value);
+  if(!plan)throw Error('الوصف غير مدعوم محلياً؛ اكتب مثلاً: يمشي 3 بلوك ثم يقفز.');
+  const candidate=buildMotion(rigIndex(root),plan,Number($('#fps').value)||24);
+  const report=inspectMotion(candidate);
+  if(!report.accepted)throw Error(report.diagnostics.map(d=>d.message).join('، '));
+  const previous=motion,previousFrame=frame,previousFps=$('#fps').value;
+  try{motion=candidate;$('#fps').value=candidate.fps;tracks();setFrame(0);}
+  catch(error){motion=previous;$('#fps').value=previousFps;tracks();setFrame(previousFrame);throw error;}
+  output.dataset.state='success';
+  status('#ai-status','الذكاء الصناعي المحلي: '+candidate.plan.length+' مراحل، '+candidate.durationFrames+' إطار، '+report.keyCount+' مفتاح — بدون توكنز. اضغط تشغيل.');
+ }catch(error){output.dataset.state='error';status('#ai-status','الذكاء الصناعي المحلي: '+(error?.message||String(error)));}
+ finally{localButton.disabled=false;}
+};
+import {planOfflineWorld,applyOfflineWorld} from './core/OfflineWorldBuilder.js';
+const offlineBuildButton=document.createElement('button');offlineBuildButton.textContent='بناء محلي حسب الوصف';$('#generate').after(offlineBuildButton);
+offlineBuildButton.onclick=async()=>{offlineBuildButton.disabled=true;try{const plan=planOfflineWorld($('#direction').value);if(!plan)throw Error('اكتب طلب بناء واضحاً');const result=await applyOfflineWorld(plan,{create_world_block:a=>window.studioToolGateway({name:'create_world_block',arguments:a})},{confirm:async p=>window.confirm('إنشاء '+p.blocks.length+' قطعة؟')});status('#viewport-status',result.cancelled?'أُلغي البناء':'تم إنشاء '+result.created+' قطعة'+(plan.assumptions.length?' — '+plan.assumptions.join('، '):''));}catch(e){status('#viewport-status',e.message+(e.createdIds?.length?'؛ أُنشئت قبل الخطأ: '+e.createdIds.length:''));}finally{offlineBuildButton.disabled=false;}};
+const minuteButton=document.createElement('button');minuteButton.textContent='إنشاء مشهد دقيقة بدون إنترنت';$('#generate').after(minuteButton);minuteButton.onclick=async()=>{if(controller||minuteButton.disabled)return;const prompt=$('#direction').value.trim();if(!prompt){status('#ai-status','اكتب وصف مشهد يتضمن مدة دقيقة أولاً.');$('#direction').focus();return;}minuteButton.disabled=true;try{if(playing)throw Error('أوقف التشغيل قبل إنشاء المشهد.');const actors=actorRoots(root);const compiled=compileOfflineMinute(prompt,actors.map(a=>({id:a.uuid,position:a.position.toArray()})));await commandBus.execute(offlineMinuteCommand({compiled,actors,getMotion:()=>motion,setMotion:value=>{motion=value;},refresh:()=>{tracks();setFrame(0);}}));$('#fps').value=compiled.motion.fps;status('#ai-status','تم إنشاء مشهد دقيقة محلياً بدون اتصال أو توكنز. راجع الحركة ثم اضغط تشغيل.');}catch(e){status('#ai-status','تعذر إنشاء المشهد المحلي: '+(e?.message||String(e)));}finally{minuteButton.disabled=false;}};
+$('#cancel-ai').onclick=()=>controller?.abort();$('#frame').oninput=e=>setFrame(Number(e.target.value));$('#stop').onclick=()=>{playing=false;cancelAnimationFrame(raf);setFrame(0);};
+$('#play').onclick=()=>{if(playing)return;const duration=motion?.durationFrames??600;const fps=motion?.fps??(Number($('#fps').value)||24);playing=true;if(frame>=duration)setFrame(0);const start=performance.now(),initial=frame;function tick(now){if(!playing)return;setFrame(Math.min(duration,initial+(now-start)*fps/1000));if(frame>=duration){playing=false;return;}raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);};tree();
+
+const addonTracks=new Map();const addonManager=new AddonManager(createMCStudioAPI({getBones:()=>{const a=[];root.traverse(o=>{if(o.userData.modelId)a.push({id:o.userData.modelId,name:o.name,position:o.position,rotation:o.rotation});});return a;},getTimeline:()=>({addTrack:t=>{if(!motion)motion={fps:24,durationFrames:48,bones:[],camera:{keys:[]}};if(motion.bones.some(b=>b.id===t.id))throw Error('Track already exists');motion.bones.push(t);addonTracks.set(t.id,t);tracks();setFrame(frame);},removeTrack:id=>{if(!motion)return;const t=addonTracks.get(id);motion.bones=motion.bones.filter(b=>b!==t);addonTracks.delete(id);tracks();}}),getDirector:()=>({generate:()=>$('#generate').click()})}));addonManager.register(breathing);const pluginList=$('#plugins ul');pluginList.replaceChildren();for(const item of addonManager.list()){const li=document.createElement('li');const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';label.append(check,document.createTextNode(item.name));li.append(label);pluginList.append(li);check.onchange=async()=>{check.disabled=true;try{if(check.checked)await addonManager.enable(item.id);else await addonManager.disable(item.id);}catch(e){check.checked=false;status('#viewport-status',e);}finally{check.disabled=false;}};}
+
+let library=null;
+const pack=document.createElement('input');pack.type='file';pack.accept='.zip';pack.hidden=true;document.body.append(pack);
+const packButton=document.createElement('button');packButton.textContent='Open Minecraft ZIP';$('#scan').after(packButton);
+const kind=document.createElement('select');kind.innerHTML='<option value="character">Characters / animals</option><option value="block">Blocks / regions</option>';packButton.after(kind);
+const search=document.createElement('input');search.placeholder='Search library';kind.after(search);
+const list=document.createElement('div');search.after(list);
+let assetRoot=null,entries=[];
+let assetLoadGeneration=0;
+function refreshAssets(){list.replaceChildren();for(const path of entries.filter(p=>p.toLowerCase().includes(search.value.toLowerCase())).slice(0,100)){const b=document.createElement('button');b.textContent=path.split('/').pop();list.append(b);b.onclick=async()=>{const generation=++assetLoadGeneration,source=library;let next;try{next=kind.value==='character'?await character(source,path):await block(source,path);if(generation!==assetLoadGeneration||source!==library){disposeAsset(next);return;}if(kind.value==='character'&&/lecx/i.test(path)){try{lecAdapter.resolve(next,'Master');lecAdapter.resolve(next,'Head');next.userData.lecxRig=true;lecAdapter.initialize(next);}catch(e){console.warn('Lecx rig unavailable',e);}}const actorId=crypto.randomUUID();next.userData.actorId=actorId;next.traverse(o=>{if(o.userData.modelId)o.userData.modelId=actorId+'/'+o.userData.modelId;});assetRoot=next;root.add(next);motion=null;tracks();tree();setFrame(0);status('#viewport-status','تم تحميل '+next.name+' • '+rigIndex(next).length+' جزء');}catch(e){status('#viewport-status',e);}};}}
+packButton.onclick=()=>pack.click();pack.onchange=async()=>{const f=pack.files[0];if(!f)return;try{const next=await AssetLibrary.open(f);++assetLoadGeneration;const previous=library;library=next;previous?.dispose();entries=library.list(kind.value);refreshAssets();status('#viewport-status','Library: '+entries.length+' assets');}catch(e){status('#viewport-status',e);}finally{pack.value='';}};
+kind.onchange=()=>{++assetLoadGeneration;if(library){entries=library.list(kind.value);refreshAssets();}};search.oninput=refreshAssets;
+const skinInput=document.createElement('input');skinInput.type='file';skinInput.accept='image/png';skinInput.hidden=true;document.body.append(skinInput);
+const skinButton=document.createElement('button');skinButton.textContent='Change selected character skin';list.after(skinButton);
+skinButton.onclick=()=>{if(!assetRoot||!root.children.includes(assetRoot)||!assetRoot.userData.actorId){status('#viewport-status','Select a library character first');return;}skinInput.click();};
+skinInput.onchange=async()=>{
+ let actor=selectedObject;while(actor&&actor!==root&&!actor.userData.actorId)actor=actor.parent;if(!actor||actor===root)actor=assetRoot;const file=skinInput.files[0];if(!file||!actor)return;let texture;
+ try{
+  if(file.size>8*1024*1024)throw Error('Skin exceeds 8 MB');
+  const url=URL.createObjectURL(file);
+  try{texture=await new THREE.TextureLoader().loadAsync(url);}finally{URL.revokeObjectURL(url);}
+  if(![64,128,256,512].includes(texture.image.width)||texture.image.width!==texture.image.height)throw Error('Expected square 64, 128, 256 or 512 PNG');
+  texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.colorSpace=THREE.SRGBColorSpace;texture.flipY=true;texture.needsUpdate=true;
+  // Stage every cloned material before touching the live actor.
+  const changes=[],clones=[];
+  try{
+   actor.traverse(o=>{if(!o.isMesh||!o.material)return;const old=o.material;
+    const next=[].concat(old).map(m=>{const copy=m.clone();clones.push(copy);copy.map=texture;copy.needsUpdate=true;return copy;});
+    changes.push({o,old,next:Array.isArray(old)?next:next[0]});
+   });
+   if(!changes.length)throw Error('Character has no mesh materials');
+  }catch(error){for(const m of clones)m.dispose();throw error;}
+  if(!root.children.includes(actor)){for(const m of clones)m.dispose();throw Error('Selected character changed during skin loading');}
+  const oldMaterials=new Set();
+  for(const c of changes){c.o.material=c.next;for(const m of [].concat(c.old))oldMaterials.add(m);}
+  const stillUsed=new Set();root.traverse(o=>{if(o.isMesh&&o.material)for(const m of [].concat(o.material))stillUsed.add(m);});for(const m of oldMaterials)if(!stillUsed.has(m))m.dispose();
+  if(actor.userData.customSkinTexture)actor.userData.customSkinTexture.dispose();actor.userData.customSkinTexture=texture;texture=null;
+  window.draw();status('#viewport-status','Skin applied to selected preview; UV layout must match model.');
+ }catch(e){texture?.dispose();status('#viewport-status',e);}finally{skinInput.value='';}
+};
+const region=document.createElement('button');region.textContent='Generate region';list.after(region);region.onclick=()=>{assetRoot=terrain(1,12);root.add(assetRoot);tree();window.draw();};
+
+
+import {requestStory,compileStory} from './core/StoryDirector.js';
+import {environmentLayout} from './core/StoryEnvironment.js';
+import blenderStoryScript from '../blender-bridge/story_import.py?raw';
+import lecXAddonSource from '../blender-bridge/lecx_addon.py?raw';
+const storyButton=document.createElement('button');storyButton.textContent='Create story ZIP for Blender';$('#generate').after(storyButton);
+let storyAbort=null, storyPreview=[];
+function clearStoryPreview(){
+ for(const o of storyPreview){root.remove(o);disposeAsset(o);}storyPreview=[];
+ for(const env of storyEnvironmentPreview){root.remove(env.group);disposeAsset(env.group);}storyEnvironmentPreview=[];
+}
+function buildEnvironmentPreview(spec){
+ const group=new THREE.Group();group.name='Environment '+spec.type;group.userData.storyEnvironment=true;
+ const colors={grass_block:0x558b45,dirt:0x795548,sand:0xd9c28c,water:0x3975b5,stone:0x777777,oak_log:0x7a4b27,oak_leaves:0x3e7f37,oak_planks:0x9a7446,cobblestone:0x666a70,glowstone:0xf5cf62,poppy:0xc83d48,oak_fence:0x8a6138,moss_block:0x426d37,snow_block:0xf0f5fa,spruce_log:0x60452f,spruce_leaves:0x315b46,cactus:0x3b8b4b};
+ const byAsset=new Map();for(const item of environmentLayout(spec)){if(!byAsset.has(item.asset))byAsset.set(item.asset,[]);byAsset.get(item.asset).push(item.position);}
+ for(const [asset,positions] of byAsset){
+  const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshStandardMaterial({color:colors[asset]??0x888888,transparent:asset==='water',opacity:asset==='water'?.72:1});
+  const mesh=new THREE.InstancedMesh(geometry,material,positions.length),dummy=new THREE.Object3D();
+  for(let i=0;i<positions.length;i++){dummy.position.fromArray(positions[i]);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
+  mesh.instanceMatrix.needsUpdate=true;mesh.name=asset;group.add(mesh);
+ }
+ return group;
+}
+async function previewStory(plan){
+ const staged=[],stagedEnvironments=[];
+ try{
+  for(const a of plan.actors){
+   const obj=await character(library,a.asset);obj.userData.modelId=a.id;obj.name=a.id;
+   obj.traverse(part=>{if(part!==obj&&part.userData.modelId)part.userData.modelId=a.id+'/'+part.userData.modelId;});
+   staged.push(obj);
+  }
+  for(const env of plan.environments||[])stagedEnvironments.push({group:buildEnvironmentPreview(env),start:env.start,end:env.end,weather:env.weather,timeOfDay:env.timeOfDay});
+ }catch(e){for(const o of staged)disposeAsset(o);for(const env of stagedEnvironments)disposeAsset(env.group);throw e;}
+ clearStoryPreview();storyPreview=staged;storyEnvironmentPreview=stagedEnvironments;for(const o of staged)root.add(o);for(const env of stagedEnvironments){root.add(env.group);env.group.visible=false;}
+ const bones=[];for(const a of plan.actors){bones.push({id:a.id,keys:a.keys});for(const b of a.bones)bones.push({id:a.id+'/'+b.id,keys:b.keys});}
+ motion={fps:plan.fps,durationFrames:plan.frames,bones,camera:{keys:plan.camera},faces:plan.actors.map(a=>({id:a.id,keys:a.face})),shots:plan.shots};
+ $('#fps').value=motion.fps;$('#frame').max=motion.durationFrames;tracks();tree();setFrame(0);
+}
+storyButton.onclick=async()=>{
+ if(storyAbort)return;
+ storyAbort=new AbortController();storyButton.disabled=true;
+ try{
+  if(!library)throw Error('افتح حزمة Minecraft ZIP أولاً');
+  status('#ai-status','Planning story…');
+  const catalog=[...library.list('character'),...library.list('block')].map(p=>p.split('/').pop().replace(/\.[^.]+$/,''));
+  const plan=await requestStory({endpoint:$('#endpoint').value,model:$('#model').value,key:await invoke('load_api_key'),direction:$('#direction').value,catalog,signal:storyAbort.signal});
+  status('#ai-status','Compiling '+plan.shots.length+' shots…');
+  const result=await compileStory(plan,library,blenderStoryScript,{signal:storyAbort.signal,lecxAddon:lecXAddonSource});
+  await previewStory(result.plan);
+  const url=URL.createObjectURL(result.blob);const a=document.createElement('a');a.href=url;a.download='minecraft-story.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status('#ai-status','Timeline: '+result.plan.shots.length+' shots, '+result.plan.frames+' frames, '+result.plan.actors.length+' actors. ZIP ready.');
+ }catch(e){status('#ai-status',String(e));}finally{storyAbort=null;storyButton.disabled=false;}
+};
+$('#cancel-ai').addEventListener('click',()=>storyAbort?.abort());
+
+const worldInput=document.createElement('input');worldInput.type='file';worldInput.multiple=true;worldInput.setAttribute('webkitdirectory','');worldInput.hidden=true;document.body.append(worldInput);
+const worldButton=document.createElement('button');worldButton.textContent='Import Mineways world';$('#scan').after(worldButton);worldButton.onclick=()=>worldInput.click();
+let activeWorld=null;
+worldInput.onchange=async()=>{try{status('#viewport-status','Reading world…');const result=await importWorld([...worldInput.files]);if(activeWorld){root.remove(activeWorld);disposeAsset(activeWorld);}activeWorld=result.world;root.add(activeWorld);const center=result.box.getCenter(new THREE.Vector3()),size=result.box.getSize(new THREE.Vector3()),distance=Math.max(size.x,size.y,size.z,1);controls?.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(distance,distance*.65,distance));camera.far=Math.max(1000,distance*20);camera.updateProjectionMatrix();controls?.update();tree();window.draw();status('#viewport-status',result.missing||'World loaded: '+activeWorld.name);}catch(e){status('#viewport-status',e);}finally{worldInput.value='';}};
+
+window.studioToolGateway=createGateway({store:projectStore,bus:commandBus,setFrame,getFrame:()=>frame,worldTools:createWorldCameraTools({root,registry:projectStore.registry,bus:commandBus,refresh:refreshEditor})});
+for(const name of ['get_timeline_state','get_scene_summary','inspect_object','get_world_position','get_character_direction','find_object'])commandAdapter[name]=a=>window.studioToolGateway({name,arguments:a});
+commandAdapter.create_world_block=a=>window.studioToolGateway({name:'create_world_block',arguments:a});
+commandAdapter.create_camera=a=>window.studioToolGateway({name:'create_camera',arguments:a});
+commandAdapter.move_camera=a=>window.studioToolGateway({name:'move_camera',arguments:a});
+
+// Initial hierarchy is rendered after all editor controls have been initialized.
+tree();
+
+
+const timelineTools=document.createElement('div');timelineTools.className='timeline-edit-tools';$('#timeline-tracks').before(timelineTools);
+function timelineObject(){const id=[...timelineSelection.keys()][0];let object=null;root.traverse(o=>{if(o.uuid===id||o.userData.modelId===id)object=o;});return object;}
+function timelineButton(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{try{await fn();refreshEditor();}catch(e){status('#viewport-status',e.message);}};timelineTools.append(b);}
+timelineButton('إضافة مفتاح الوضعية',async()=>{if(!selectedObject)throw Error('حدد عنصراً أو عظماً');await commandBus.execute(poseKeyCommand(selectedObject,Number($('#frame').value)));setFrame(Number($('#frame').value));});
+timelineButton('نسخ',()=>{const o=timelineObject(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!o||!frames?.size)throw Error('حدد مفاتيح مسار مباشر');timelineClipboard=structuredClone(o.userData.aiKeys.filter(k=>frames.has(k.frame)));});
+timelineButton('لصق عند الإطار',async()=>{const o=timelineObject()||selectedObject;if(!o)throw Error('حدد العنصر الهدف');await commandBus.execute(replaceKeysCommand(o,pasteDirectKeys(o.userData.aiKeys||[],timelineClipboard,Number($('#frame').value))));});
+timelineButton('حذف المفاتيح',async()=>{const o=timelineObject(),frames=timelineSelection.get([...timelineSelection.keys()][0]);if(!o||!frames?.size)throw Error('حدد مفاتيح مسار مباشر');await commandBus.execute(replaceKeysCommand(o,o.userData.aiKeys.filter(k=>!frames.has(k.frame))));timelineSelection.clear();});
+timelineButton('إلغاء التحديد',()=>timelineSelection.clear());
+
+try{installPanelResize(document.querySelector('.studio'));}catch(error){console.warn('Panel resize unavailable',error);}
+window.__studioReady=true;
