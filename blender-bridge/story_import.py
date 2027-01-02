@@ -155,6 +155,21 @@ def main():
                     for key in track['keys']:
                         bone.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
                         bone.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
+            else:
+                # Imported .mimodel parts are named GLTF nodes, not armature bones.
+                by_name={}
+                for obj in imported:
+                    by_name.setdefault(obj.name,[]).append(obj)
+                for track in actor.get('bones',[]):
+                    candidates=by_name.get(track['name'],[])
+                    if len(candidates)!=1:
+                        print('RIG unresolved model part:', actor['id'], track['name'])
+                        continue
+                    part=candidates[0]
+                    part.rotation_mode='XYZ'
+                    for key in track['keys']:
+                        part.rotation_euler=[math.radians(v) for v in key.get('rotation',[0,0,0])]
+                        part.keyframe_insert(data_path='rotation_euler',frame=key['frame'])
         for item in plan.get('blocks',[]):
             path=item.get('glb')
             if path not in names or not path.startswith('models/') or not path.endswith('.glb'): raise ValueError('Missing block')
