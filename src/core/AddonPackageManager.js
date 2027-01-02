@@ -26,7 +26,7 @@ export class AddonPackageManager {
   constructor({invoke, addonManager}) {
     if (typeof invoke !== 'function' || !addonManager) throw new Error('invoke and addonManager are required');
     this.invoke = invoke;
-    this.addonManager = addonManager;
+    this.addonManager = addonManager;\n    this.packages = new Set();
   }
 
   async inspect(file) {
