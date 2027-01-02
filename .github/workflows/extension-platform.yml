@@ -10,6 +10,9 @@ on:
       - 'src/core/AddonPackageManager.js'
       - 'src/core/ExtensionAssetBrowser.js'
       - 'tests/ExtensionProviderLifecycle.test.js'
+      - 'tests/e2e/**'
+      - 'playwright.config.js'
+      - 'package.json'
       - 'docs/ADDON_SYSTEM.md'
       - 'tests/AddonPackageManager.test.js'
       - 'src/core/AssetWorkbench.js'
@@ -39,7 +42,7 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: npm install
-      - name: Install Rust toolchain
+      - name: Install Playwright browser\n        run: npx playwright install --with-deps chromium\n      - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Check JavaScript syntax
         run: |
