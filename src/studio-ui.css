@@ -82,3 +82,10 @@ html,body{background:var(--ui-bg);color:var(--ui-text)}
  .viewport-top-meta,.viewport-corner-label{display:none}
 }
 @media(prefers-reduced-motion:reduce){.studio-modern *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Keep the dense editor toolbars readable instead of compressing controls into one row. */
+.studio-modern .viewport-tools{flex-wrap:wrap;align-content:flex-start;max-height:104px;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+.studio-modern .viewport-tools button,.studio-modern .viewport-tools select{flex:0 0 auto;min-height:32px;padding-inline:9px}
+.studio-modern .assistant-panel>button{display:block;width:100%;min-height:36px;margin:7px 0;padding:8px 10px;white-space:normal;line-height:1.4}
+.studio-modern .assistant-panel>output{display:block;width:100%;margin-top:7px;overflow-wrap:anywhere}
+@media(max-width:800px){.studio-modern .viewport-tools{max-height:118px;flex-wrap:wrap;overflow-y:auto}.studio-modern .viewport-tools button,.studio-modern .viewport-tools select{min-height:34px}}
