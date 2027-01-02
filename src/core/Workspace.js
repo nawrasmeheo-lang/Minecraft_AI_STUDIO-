@@ -3,7 +3,7 @@ import {TransformControls} from 'three/examples/jsm/controls/TransformControls.j
 import {SetTransformCommand} from './StudioState.js';
 import {createSceneEditingCommands} from './SceneEditingTools.js';
 
-export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,select,getSelected,refresh,selectObject=()=>{},onError=()=>{}}){
+export function mountWorkspace({host,scene,root,camera,renderer,orbit,store,bus,draw,select,getSelected,refresh,selectObject=()=>{},onError=()=>{}}){
  const studio=host.closest('.studio');
  const nav=document.createElement('nav');nav.className='workspace-tabs';nav.setAttribute('aria-label','مساحات العمل');
  const tools=document.createElement('div');tools.className='viewport-tools';host.parentElement.append(tools);
@@ -35,7 +35,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  button('محلي/عالمي','تبديل المحاور المحلية والعالمية',()=>gizmo.setSpace(gizmo.space==='local'?'world':'local'));
  let snapping=false;
  const snapButton=button('التقاط: متوقف','تبديل التقاط الشبكة',()=>{snapping=!snapping;gizmo.setTranslationSnap(snapping?.25:null);gizmo.setRotationSnap(snapping?Math.PI/12:null);snapButton.textContent='التقاط: '+(snapping?'مفعّل':'متوقف');snapButton.setAttribute('aria-pressed',String(snapping));});
- const sceneCommands=createSceneEditingCommands({root:store.root??scene.children.find(o=>o.name==='World')??scene.children.find(o=>o.type==='Group'),registry:store.registry});
+ const sceneCommands=createSceneEditingCommands({root,registry:store.registry});
  const runSceneAction=async action=>{try{await action();refresh();draw();}catch(error){onError(error);}};
  const duplicateButton=button('نسخ المحدد','نسخ العنصر المحدد (Ctrl/Cmd+D)',()=>runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');const copy=await bus.execute(sceneCommands.duplicate(selected));selectObject(copy);}));
  duplicateButton.setAttribute('aria-keyshortcuts','Control+D Meta+D');
