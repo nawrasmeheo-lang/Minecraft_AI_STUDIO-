@@ -17,5 +17,6 @@ jobs:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install --no-audit --no-fund
+      - run: npm test
       - run: npm run build
       - run: cargo check --manifest-path src-tauri/Cargo.toml
