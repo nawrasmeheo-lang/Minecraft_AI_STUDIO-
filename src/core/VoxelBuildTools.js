@@ -141,6 +141,9 @@ export function createVoxelWorldEditCommand({ getBlocks, setBlocks, nextBlocks, 
     asset: block.asset,
     position: [...block.position]
   }));
+  if (before.length > MAX_INTERACTIVE_BLOCKS || after.length > MAX_INTERACTIVE_BLOCKS) {
+    throw new Error('Voxel world edit exceeds the interactive block limit.');
+  }
   return {
     type: 'voxel-world-edit',
     label: String(label),
