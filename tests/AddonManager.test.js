@@ -60,7 +60,7 @@ test('application extensions can add scene objects, UI, renderers and Python act
 test('Python execution requires explicit capability approval',async()=>{
  const platform=new ExtensionPlatform({documentRef:null,pythonRuntime:{run:async()=>({ok:true})}});
  const manager=new AddonManager(createMCStudioAPI({platform}));
- manager.register({manifest:{id:'python_extension',version:'1.0.0',capabilities:['python.run']},register:api=>api.python.run('main.py',{}),unregister(){}});
+ manager.register({manifest:{id:'python_extension',version:'1.0.0',capabilities:['python.run']},register:async api=>{await api.python.run('main.py',{});},unregister(){}});
  await assert.rejects(manager.enable('python_extension'),/Permissions required/);
  manager.grant('python_extension','python.run');await manager.enable('python_extension');
  assert.equal(manager.get('python_extension').state,'enabled');
