@@ -42,7 +42,9 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: npm install
-      - name: Install Playwright browser\n        run: npx playwright install --with-deps chromium\n      - name: Install Rust toolchain
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Check JavaScript syntax
         run: |
@@ -67,3 +69,5 @@ jobs:
         run: cargo check
       - name: Build frontend
         run: npm run build
+      - name: Browser smoke tests
+        run: npx playwright test
