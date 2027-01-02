@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, fs::{self, ReadDir}, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::{Mutex, atomic::{AtomicU64, Ordering}}};
+use std::{collections::HashMap, fs::{self, ReadDir}, io::Read, path::{Path, PathBuf}, process::{Child, Command, Stdio}, sync::{Mutex, atomic::{AtomicU64, Ordering}}};
 use tauri::{AppHandle, Manager, State};
 
 #[derive(Default)]
@@ -154,13 +154,24 @@ fn run_python_plugin(app: AppHandle, plugin_id: String, entry: String, input: se
  let metadata=fs::metadata(&script).map_err(err)?;
  if metadata.len()>2*1024*1024 { return Err("Python entry exceeds 2 MB".into()); }
  let interpreter=std::env::var("MCAI_PYTHON").unwrap_or_else(|_| if cfg!(windows) {"python".into()} else {"python3".into()});
- let output=Command::new(&interpreter).arg("-I").arg(&script).arg(&input_json).current_dir(&canonical_root).stdin(Stdio::null()).output().map_err(|e|format!("Unable to start Python interpreter ({interpreter}): {e}"))?;
- if !output.status.success() {
-  let detail=String::from_utf8_lossy(&output.stderr);
-  return Err(format!("Python add-on failed ({}): {}",output.status,detail.chars().take(4000).collect::<String>()));
- }
- if output.stdout.len()>2*1024*1024 { return Err("Python output exceeds 2 MB".into()); }
- serde_json::from_slice(&output.stdout).map_err(|e|format!("Python add-on must print one JSON result: {e}"))
+ let mut child=Command::new(&interpreter).arg("-I").arg(&script).arg(&input_json).current_dir(&canonical_root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e|format!("Unable to start Python interpreter ({interpreter}): {e}"))?;
+ let stdout=child.stdout.take().ok_or("Unable to capture Python output")?;
+ let stderr=child.stderr.take().ok_or("Unable to capture Python errors")?;
+ let out_reader=std::thread::spawn(move||{let mut bytes=Vec::new();let _=stdout.take(2*1024*1024+1).read_to_end(&mut bytes);bytes});
+ let err_reader=std::thread::spawn(move||{let mut bytes=Vec::new();let _=stderr.take(4097).read_to_end(&mut bytes);bytes});
+ let deadline=std::time::Instant::now()+std::time::Duration::from_secs(30);
+ let status=loop {
+  match child.try_wait().map_err(err)? {
+   Some(status)=>break status,
+   None if std::time::Instant::now()>=deadline=>{let _=child.kill();let _=child.wait();let _=out_reader.join();let _=err_reader.join();return Err("Python add-on timed out after 30 seconds".into());},
+   None=>std::thread::sleep(std::time::Duration::from_millis(20))
+  }
+ };
+ let stdout=out_reader.join().map_err(|_|"Python output reader failed")?;
+ let stderr=err_reader.join().map_err(|_|"Python error reader failed")?;
+ if !status.success() { return Err(format!("Python add-on failed ({status}): {}",String::from_utf8_lossy(&stderr).chars().take(4000).collect::<String>())); }
+ if stdout.len()>2*1024*1024 { return Err("Python output exceeds 2 MB".into()); }
+ serde_json::from_slice(&stdout).map_err(|e|format!("Python add-on must print one JSON result: {e}"))
 }
 
 #[tauri::command]
