@@ -17,6 +17,10 @@ on:
       - 'tests/AddonPackageManager.test.js'
       - 'src/core/AssetWorkbench.js'
       - 'src/studio.js'
+      - 'src/core/Workspace.js'
+      - 'src/core/SceneEditingTools.js'
+      - 'tests/scene-editing-tools.test.js'
+      - 'tests/studio-interface.test.mjs'
       - 'src-tauri/src/lib.rs'
       - 'addons/**'
       - 'examples/python-addons/**'
@@ -54,10 +58,12 @@ jobs:
           node --check src/core/AddonPackageManager.js
           node --check src/core/ExtensionAssetBrowser.js
           node --check src/core/AssetWorkbench.js
+          node --check src/core/Workspace.js
+          node --check src/core/SceneEditingTools.js
           node --check src/studio.js
           node --check addons/studio_power_demo.js
       - name: Test extension platform
-        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
       - name: Install Tauri Linux dependencies
