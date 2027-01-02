@@ -385,11 +385,16 @@ const pluginSummary=document.createElement('output');
 pluginSummary.setAttribute('aria-live','polite');
 pluginSummary.className='addon-summary';
 $('#plugins h2').after(pluginSearch,pluginSummary);
+const providerPanel=document.createElement('section');providerPanel.className='addon-provider-panel';providerPanel.setAttribute('aria-label','محركات ومزوّدو الإضافات');pluginList.after(providerPanel);
+const providerLabels={renderers:'محرك العرض',aiProviders:'مزوّد الذكاء الاصطناعي',assetProviders:'مزوّد الأصول',libraries:'مكتبة المحتوى',services:'الخدمات'};
+function renderExtensionProviders(){providerPanel.replaceChildren();for(const [registry,label] of Object.entries(providerLabels)){const entries=extensionPlatform.list(registry);if(!entries.length)continue;const row=document.createElement('label');row.className='addon-provider-row';const caption=document.createElement('span');caption.textContent=label;const select=document.createElement('select');select.setAttribute('aria-label',label);const automatic=document.createElement('option');automatic.value='';automatic.textContent='تلقائي';select.append(automatic);for(const entry of entries){const option=document.createElement('option');option.value=entry.id;option.textContent=entry.id+' — '+entry.owner;select.append(option);}select.value=extensionPlatform.resolveActive(registry)?.id||'';select.onchange=()=>{try{extensionPlatform.setActive(registry,select.value||null);status('#viewport-status','تم تغيير '+label+'.');}catch(error){status('#viewport-status','تعذر تغيير '+label+': '+error.message);}renderExtensionProviders();};row.append(caption,select);providerPanel.append(row);}}
 const capabilityLabels={
  'bones.read':'قراءة العظام','timeline.read':'قراءة خط الزمن','timeline.write':'تعديل خط الزمن',
  'director.run':'تشغيل المخرج','commands.register':'تسجيل أوامر','storage':'تخزين الإعدادات',
  'scene.read':'قراءة المشهد','scene.write':'تعديل المشهد','assets.read':'قراءة الأصول',
- 'assets.write':'تعديل الأصول','network':'الاتصال بالشبكة'
+ 'assets.write':'تعديل الأصول','network':'الاتصال بالشبكة',
+ 'ui.modify':'تعديل واجهة التطبيق','renderer.register':'إضافة محرك عرض','ai.provider':'إضافة مزوّد ذكاء اصطناعي',
+ 'assets.provider':'إضافة مزوّد أصول','library.register':'إضافة مكتبة أصول','service.register':'إضافة خدمة','python.run':'تشغيل Python'
 };
 function addonMatches(manifest,query){return !query||[manifest.name,manifest.description,manifest.category,manifest.author,manifest.id].some(value=>String(value||'').toLocaleLowerCase().includes(query));}
 function renderAddonList(){
@@ -453,6 +458,7 @@ function renderAddonList(){
  if(!shown){const empty=document.createElement('li');empty.textContent='لا توجد إضافات تطابق البحث.';pluginList.append(empty);}
  const active=installed.filter(item=>item.state==='enabled').length;
  pluginSummary.textContent=installed.length+' مثبتة · '+active+' مفعّلة · '+bundledAddons.size+' في الكتالوج المحلي';
+ renderExtensionProviders();
 }
 pluginSearch.addEventListener('input',renderAddonList);
 let extensionUiCleanup=()=>{};
