@@ -42,5 +42,5 @@ export function createAnimationTransition({duration=12,easing='smooth'}={}){
 export function createAnimationEventTrack(events=[]){
  if(!Array.isArray(events))throw Error('Invalid animation events');
  const sorted=events.map(e=>{if(!e||!Number.isSafeInteger(e.frame)||e.frame<0||typeof e.type!=='string'||!e.type)throw Error('Invalid animation event');return structuredClone(e);}).sort((a,b)=>a.frame-b.frame);let last=null;
- return {seek(frame){if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid event frame');last=frame;return [];},advance(frame){if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid event frame');if(last===null){last=frame;return [];}if(frame<last){last=frame;return [];}const fired=sorted.filter(e=>e.frame>last&&e.frame<=frame).map(structuredClone);last=frame;return fired;},reset(){last=null;}};
+ return {seek(frame){if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid event frame');last=frame;return [];},advance(frame){if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid event frame');if(last===null){last=frame;return [];}if(frame<last){last=frame;return [];}const fired=sorted.filter(e=>e.frame>last&&e.frame<=frame).map(event=>structuredClone(event));last=frame;return fired;},reset(){last=null;}};
 }
