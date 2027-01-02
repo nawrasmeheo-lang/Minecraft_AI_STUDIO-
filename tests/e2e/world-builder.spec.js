@@ -21,3 +21,15 @@ test('selecting a two-point build tool updates its active state and can be cance
  await page.locator('[data-voxel-tool="box"]').click();
  await expect(page.locator('[data-voxel-tool="box"]')).toHaveAttribute('aria-pressed','true');
 });
+
+
+test('viewport click is routed through the active voxel build tool',async({page})=>{
+ await page.goto('/');
+ await page.locator('#world-generate').click();
+ await expect(page.locator('#world-builder-status')).toContainText('Generated');
+ const canvas=page.locator('#app canvas');
+ if(await canvas.count()===0)test.skip(true,'WebGL canvas is unavailable in this browser runtime');
+ const bounds=await canvas.boundingBox();
+ await canvas.click({position:{x:bounds.width/2,y:bounds.height/2}});
+ await expect(page.locator('#voxel-build-status')).not.toHaveText('اختر أداة ثم انقر على بلوك في نافذة العالم.');
+});
