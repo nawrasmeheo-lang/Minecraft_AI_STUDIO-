@@ -99,3 +99,11 @@ test('undoable voxel edits enforce the interactive world-size limit',()=>{
  const blocks=Array.from({length:32001},(_,index)=>({asset:'stone',position:[index-16000,0,0]}));
  assert.throws(()=>createVoxelWorldEditCommand({getBlocks:()=>[],setBlocks:()=>{},nextBlocks:blocks}),/interactive|limit|large/i);
 });
+
+
+test('successful viewport block actions report their completed operation',async()=>{
+ const source=await readFile(new URL('../src/studio.js',import.meta.url),'utf8');
+ assert.ok(source.includes("voxelBuildStatus.textContent='تم وضع بلوك"));
+ assert.ok(source.includes("voxelBuildStatus.textContent='تمت إزالة بلوك"));
+ assert.ok(source.includes("voxelBuildStatus.textContent='تم تنفيذ أداة البناء"));
+});
