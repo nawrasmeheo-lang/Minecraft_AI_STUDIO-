@@ -100,3 +100,28 @@ test('Gemini planner reports the provider error detail for unavailable models',a
  const fetchImpl=async()=>({ok:false,status:404,text:async()=>JSON.stringify({error:{message:'Model gemini-2.0-flash is not found or is not supported.'}})});
  await assert.rejects(()=>requestAIWorldPlan('forest',{apiKey:'test',fetchImpl}),/Gemini HTTP 404: Model gemini-2.0-flash is not found/);
 });
+
+test('Gemini world planner retries all configured keys and models after transient failures',async()=>{
+ const {requestAIWorldPlan}=await import('../src/core/AIWorldCreator.js');
+ const attempts=[];
+ const fetchImpl=async(url,options)=>{
+  attempts.push({url:String(url),key:options.headers['x-goog-api-key']});
+  if(attempts.length===1)return {ok:false,status:503,text:async()=>JSON.stringify({error:{message:'temporarily unavailable'}})};
+  return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:JSON.stringify({type:'forest',terrain:'hills',weather:'clear',timeOfDay:'day',size:24,seed:7,structures:[],details:[]})}]}}]})};
+ };
+ const result=await requestAIWorldPlan('Create a forest',{apiKeys:['first','second'],models:['gemini-a','gemini-b'],fetchImpl});
+ assert.equal(attempts.length,2);
+ assert.equal(attempts[0].key,'first');
+ assert.match(attempts[0].url,/gemini-a/);
+ assert.equal(attempts[1].key,'first');
+ assert.match(attempts[1].url,/gemini-b/);
+ assert.equal(result.spec.type,'forest');
+});
+
+test('Gemini world planner does not retry malformed output or client errors',async()=>{
+ const {requestAIWorldPlan}=await import('../src/core/AIWorldCreator.js');
+ let attempts=0;
+ const fetchImpl=async()=>{attempts++;return {ok:false,status:400,text:async()=>JSON.stringify({error:{message:'bad prompt'}})};};
+ await assert.rejects(()=>requestAIWorldPlan('Create a forest',{apiKeys:['first','second'],models:['gemini-a','gemini-b'],fetchImpl}),/Gemini HTTP 400/);
+ assert.equal(attempts,1);
+});
