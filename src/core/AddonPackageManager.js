@@ -73,7 +73,8 @@ export class AddonPackageManager {
   }
 
   async restore() {
-    let manifests;\n    try { manifests = await this.invoke('list_python_addons'); } catch { return []; }
+    let manifests;
+    try { manifests = await this.invoke('list_python_addons'); } catch { return []; }
     if (!Array.isArray(manifests)) throw new Error('Invalid installed add-on list');
     const restored = [];
     for (const raw of manifests) {
