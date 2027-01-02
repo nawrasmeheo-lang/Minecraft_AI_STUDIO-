@@ -697,11 +697,11 @@ async function handleVoxelBuildClick(event){
   }
   if(activeVoxelTool==='place'){
    const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:'place',from:hit.adjacent,asset:worldValue('voxel-block')});
-   await executeVoxelEdit(next,'وضع بلوك');return;
+   await executeVoxelEdit(next,'وضع بلوك');voxelBuildStatus.textContent='تم وضع بلوك '+worldValue('voxel-block')+' عند '+hit.adjacent.join(', ');return;
   }
   if(activeVoxelTool==='erase'){
    const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:'erase',from:hit.position});
-   await executeVoxelEdit(next,'إزالة بلوك');return;
+   await executeVoxelEdit(next,'إزالة بلوك');voxelBuildStatus.textContent='تمت إزالة بلوك عند '+hit.position.join(', ');return;
   }
   if(!pendingVoxelStart){
    pendingVoxelStart=hit.adjacent;voxelCancelButton.disabled=false;
@@ -710,7 +710,7 @@ async function handleVoxelBuildClick(event){
   }
   const from=pendingVoxelStart;pendingVoxelStart=null;voxelCancelButton.disabled=true;
   const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:activeVoxelTool,from,to:hit.adjacent,asset:worldValue('voxel-block')});
-  await executeVoxelEdit(next,activeVoxelTool==='line'?'بناء خط من البلوكات':'ملء مساحة بالبلوكات');
+  await executeVoxelEdit(next,activeVoxelTool==='line'?'بناء خط من البلوكات':'ملء مساحة بالبلوكات');voxelBuildStatus.textContent='تم تنفيذ أداة البناء '+activeVoxelTool+' من '+from.join(', ')+' إلى '+hit.adjacent.join(', ');
  }catch(error){cancelVoxelBuild('تعذر تنفيذ البناء: '+error.message);}
 }
 renderer?.domElement?.addEventListener('click',handleVoxelBuildClick);
