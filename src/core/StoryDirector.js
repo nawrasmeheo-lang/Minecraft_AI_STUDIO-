@@ -117,20 +117,29 @@ export function splitStoryText(text,maxChars=12000){
  if(typeof text!=='string'||!text.trim()||!Number.isInteger(maxChars)||maxChars<128||maxChars>12000)throw Error('Invalid story text or chunk size');
  const chunks=[];let rest=text.trim();while(rest.length){if(chunks.length>=100)throw Error('Story text exceeds chunk limit');if(rest.length<=maxChars){chunks.push(rest);break;}let cut=rest.lastIndexOf('\n',maxChars);if(cut<maxChars/3)cut=rest.lastIndexOf(' ',maxChars);if(cut<maxChars/3)cut=maxChars;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim();}return chunks;
 }
-export async function requestStory({endpoint,model,key,direction,catalog,signal,fetchImpl=fetch}){
+export async function requestStory({endpoint,model,key,keys,models,direction,catalog,signal,fetchImpl=fetch}){
  const url=new URL(endpoint);if(url.protocol!=='https:'||url.username||url.password)throw Error('HTTPS endpoint required');
- if(typeof model!=='string'||!model.trim()||typeof key!=='string'||!key||typeof direction!=='string'||!direction.trim()||!Array.isArray(catalog))throw Error('Model, API key and direction required');
+ const keyCandidates=Array.isArray(keys)?keys:[key],modelCandidates=Array.isArray(models)?models:[model];
+ if(!keyCandidates.some(value=>typeof value==='string'&&value.trim())||!modelCandidates.some(value=>typeof value==='string'&&value.trim())||typeof direction!=='string'||!direction.trim()||!Array.isArray(catalog))throw Error('Model, API key and direction required');
  const userContent=JSON.stringify({direction:direction.slice(0,12000),catalog:compactCatalog(catalog,direction,80)});
  const gemini=url.hostname==='generativelanguage.googleapis.com';
- if(gemini){const base=url.toString().replace(/\/$/,'');const target=/:(?:generateContent|streamGenerateContent)$/.test(url.pathname)?url.toString():base+'/'+encodeURIComponent(model)+':generateContent';var response=await fetchImpl(target,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM+' '+EPISODE_RULES}]},contents:[{role:'user',parts:[{text:userContent}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}}),signal});}
- else {var response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:SYSTEM+' '+EPISODE_RULES},{role:'user',content:userContent}]}),signal});}
- if(!response.ok)throw Error('AI HTTP '+response.status);
- const raw=await response.text();if(raw.length>2_000_000)throw Error('AI response too large');
- const payload=JSON.parse(raw);const answer=gemini?payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join(''):payload.choices?.[0]?.message?.content;
- if(typeof answer!=='string')throw Error('Missing AI plan');
- return parseStoryResponse(answer);
+ return runGeminiWithFallback({keys:keyCandidates,models:modelCandidates,signal,shouldRetry:error=>[400,401,403,404].includes(Number(error?.status))||isRetryableAIError(error),request:async({key:activeKey,model:activeModel,signal:requestSignal})=>{
+  let response;
+  if(gemini){
+   const base=url.toString().replace(/\\/$/,'');
+   const target=/\\/models\\/[^/]+:(?:generateContent|streamGenerateContent)$/.test(url.pathname)?base:base+'/'+encodeURIComponent(activeModel)+':generateContent';
+   response=await fetchImpl(target,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':activeKey},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM+' '+EPISODE_RULES}]},contents:[{role:'user',parts:[{text:userContent}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}}),signal:requestSignal});
+  }else{
+   response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+activeKey},body:JSON.stringify({model:activeModel,temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:SYSTEM+' '+EPISODE_RULES},{role:'user',content:userContent}]}),signal:requestSignal});
+  }
+  const raw=await response.text();
+  if(!response.ok){let detail='';try{detail=JSON.parse(raw)?.error?.message||'';}catch{}const error=Error('AI HTTP '+response.status+(detail?': '+detail:''));error.status=response.status;throw error;}
+  if(raw.length>2_000_000)throw Error('AI response too large');
+  const payload=JSON.parse(raw);const answer=gemini?payload.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join(''):payload.choices?.[0]?.message?.content;
+  if(typeof answer!=='string')throw Error('Missing AI plan');
+  return parseStoryResponse(answer);
+ }});
 }
-
 // Generate sequential chapters with explicit continuity and bounded aggregate validation.
 export async function requestLongStory(options){
  return generateChapters(options.direction,({chapter,total,text,continuity,signal})=>requestStory({...options,signal,direction:JSON.stringify({chapter,total,text,continuity,instruction:'Return shots for this chapter only. Preserve existing actor IDs and assets.'})}),{checkpoint:options.checkpoint,signal:options.signal,onCheckpoint:async state=>{await options.onCheckpoint?.(state);options.onProgress?.({completed:state.next,total:state.chunks.length});}});
