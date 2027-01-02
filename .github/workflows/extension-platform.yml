@@ -21,6 +21,9 @@ on:
       - 'docs/ADDON_SYSTEM.md'
       - 'tests/AddonPackageManager.test.js'
       - 'src/core/AssetWorkbench.js'
+      - 'src/core/AssetLibrary.js'
+      - 'tests/resource-pack.test.mjs'
+      - 'tests/asset-workbench-regressions.test.mjs'
       - 'src/studio.js'
       - 'src/core/Workspace.js'
       - 'src/core/SceneEditingTools.js'
@@ -82,8 +85,8 @@ jobs:
           node --check src/core/SimpleModeler.js
           node --check src/studio.js
           node --check addons/studio_power_demo.js
-      - name: Test extension platform
-        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs tests/voxel-build-tools.test.js tests/voxel-world-editor.test.mjs tests/model-presets.test.js tests/world-sculptor.test.js
+      - name: Test extension, asset and editor platforms
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs tests/voxel-build-tools.test.js tests/voxel-world-editor.test.mjs tests/model-presets.test.js tests/world-sculptor.test.js tests/resource-pack.test.mjs tests/asset-workbench-regressions.test.mjs
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
       - name: Build frontend

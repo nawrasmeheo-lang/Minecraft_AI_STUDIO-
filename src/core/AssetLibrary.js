@@ -2,6 +2,11 @@ import JSZip from 'jszip';
 import * as THREE from 'three';
 import {buildAssetIndex,queryAssetIndex} from './AssetIndexStore.js';
 const PREFIX='assets/minecraft/';
+export function isSafeArchivePath(name,originalName){
+ if(typeof name!=='string'||!name||name.split('').some(ch=>ch.charCodeAt(0)<32)||name.startsWith('/')||name.startsWith(String.fromCharCode(92))||/^[a-zA-Z]:/.test(name)||name.includes(String.fromCharCode(92)))return false;
+ if(originalName!==undefined&&originalName!==name)return false;
+ const parts=name.split('/');return parts.every(part=>part&&part!=='.'&&part!=='..');
+}
 const ARCHIVE_LIMIT=128*1024*1024,EXPANDED_LIMIT=512*1024*1024,ENTRY_LIMIT=20000;
 export class AssetLibrary{
  constructor(zip,additional=[]){this.archives=[zip,...additional];this.zip=zip;this.cache=new Map();this.closed=false;this.archiveReport={archives:this.archives.length,entries:0,duplicates:0,conflicts:[]};}
@@ -14,7 +19,7 @@ export class AssetLibrary{
  static async open(file,{additionalFiles=[]}={}){
   const files=[file,...additionalFiles];const sizeOf=f=>f?.size??f?.byteLength;if(!file||!Array.isArray(additionalFiles)||files.some(f=>!f||!Number.isFinite(sizeOf(f))||sizeOf(f)>ARCHIVE_LIMIT))throw Error('Invalid or oversized resource archive');
   const archives=[];let count=0,total=0;const seen=new Map(),report={archives:files.length,entries:0,duplicates:0,conflicts:[]};
-  for(const input of files){const archive=await JSZip.loadAsync(input);for(const entry of Object.values(archive.files)){if(++count>ENTRY_LIMIT)throw Error('Too many archive entries');if(entry.dir)continue;const name=entry.name;if(name.includes('..')||name.startsWith('/')||name.includes('\\\\')||entry.unsafeOriginalName&&entry.unsafeOriginalName!==name)throw Error('Unsafe archive path');const size=entry._data?.uncompressedSize||0;total+=size;if(total>EXPANDED_LIMIT)throw Error('Archives expand beyond limit');if(seen.has(name)){const previous=seen.get(name);if(previous.size===size&&previous.crc===entry._data?.crc32)report.duplicates++;else report.conflicts.push({path:name,kept:'earlier archive'});}else seen.set(name,{size,crc:entry._data?.crc32});}archives.push(archive);}
+  for(const input of files){const archive=await JSZip.loadAsync(input);for(const entry of Object.values(archive.files)){if(++count>ENTRY_LIMIT)throw Error('Too many archive entries');if(entry.dir)continue;const name=entry.name;if(!isSafeArchivePath(name,entry.unsafeOriginalName))throw Error('Unsafe archive path');const size=entry._data?.uncompressedSize||0;total+=size;if(total>EXPANDED_LIMIT)throw Error('Archives expand beyond limit');if(seen.has(name)){const previous=seen.get(name);if(previous.size===size&&previous.crc===entry._data?.crc32)report.duplicates++;else report.conflicts.push({path:name,kept:'earlier archive'});}else seen.set(name,{size,crc:entry._data?.crc32});}archives.push(archive);}
   report.entries=seen.size;const library=new AssetLibrary(archives[0],archives.slice(1));library.archiveReport=report;return library;
  }
  list(kind='character'){
@@ -26,7 +31,7 @@ export class AssetLibrary{
  async json(path){this.assertOpen();const f=this.file(path);if(!f)throw Error('Missing asset: '+path);if((f._data?.uncompressedSize||0)>4*1024*1024)throw Error('Asset too large');return JSON.parse(await f.async('string'));}
  async texture(id){
   this.assertOpen();if(typeof id!=='string')throw Error('Invalid texture id');
-  id=id.replace(/^minecraft:/,'');if(!/^[a-z0-9_./-]+$/.test(id)||id.split('/').includes('..'))throw Error('Invalid texture id');
+  id=id.replace(/^minecraft:/,'');if(!/^[a-z0-9_./-]+$/.test(id)||id.split('/').some(part=>!part||part==='.'||part==='..'))throw Error('Invalid texture id');
   const path=PREFIX+'textures/'+id+'.png';
   if(!this.cache.has(path)){
    const pending=(async()=>{const f=this.file(path);if(!f)throw Error('Missing texture: '+id);if((f._data?.uncompressedSize||0)>16*1024*1024)throw Error('Texture too large');const blob=await f.async('blob');const url=URL.createObjectURL(blob);try{const t=await new THREE.TextureLoader().loadAsync(url);if(this.closed){t.dispose();throw Error('Asset library closed during texture loading');}t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;}finally{URL.revokeObjectURL(url);}})();
@@ -64,7 +69,7 @@ export async function block(lib,path){
  root.scale.setScalar(1/16);return root;
  }catch(e){disposeAsset(root);throw e;}
 }
-export function disposeAsset(root){root.userData.customSkinTexture?.dispose();const mats=new Set();root.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[]))mats.add(m);});for(const m of mats)m.dispose();}
+export function disposeAsset(root){const ownedTextures=new Set([root.userData.customSkinTexture,root.userData.catalogTextureMap].filter(Boolean));for(const texture of ownedTextures)texture.dispose?.();const mats=new Set();root.traverse(o=>{o.geometry?.dispose();for(const m of [].concat(o.material||[]))mats.add(m);});for(const m of mats)m.dispose();}
 export function rigIndex(root){const a=[];root.traverseVisible(o=>{if(o.userData.modelId)a.push({id:o.userData.modelId,name:o.name,parent:o.parent?.userData.modelId||null,position:o.position.toArray(),rotation:[o.rotation.x,o.rotation.y,o.rotation.z].map(v=>v*180/Math.PI),bend:o.userData.bend||null});});const actors=root.userData?.actorId||root.userData?.assetKind==='mineimator-character'?[root]:root.children.filter(c=>c.userData.actorId||c.userData.assetKind==='mineimator-character');if(actors.length===1){const o=actors[0];if(!a.some(item=>item.id===o.uuid))a.unshift({id:o.uuid,name:'ActorRoot',parent:null,position:o.position.toArray(),rotation:[o.rotation.x,o.rotation.y,o.rotation.z].map(v=>v*180/Math.PI)});}return a;}
 export function terrain(seed=1,size=12){const root=new THREE.Group();root.name='Generated terrain';const geo=new THREE.BoxGeometry(1,1,1),mat=new THREE.MeshLambertMaterial({color:0x648b43});const mesh=new THREE.InstancedMesh(geo,mat,size*size);const m=new THREE.Matrix4();for(let x=0;x<size;x++)for(let z=0;z<size;z++){const h=Math.floor(2*Math.sin(x*.5+seed)*Math.cos(z*.4+seed));m.makeTranslation(x,h,z);mesh.setMatrixAt(x*size+z,m);}root.add(mesh);return root;}
 
