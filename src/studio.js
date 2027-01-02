@@ -364,7 +364,7 @@ const addonManager=new AddonManager(createMCStudioAPI({
  getBones:()=>{const result=[];root.traverse(object=>{if(object.userData.modelId)result.push({id:object.userData.modelId,name:object.name,position:object.position,rotation:object.rotation,scale:object.scale});});return result;},
  getTimeline:()=>({
   read:()=>motion?{fps:motion.fps,durationFrames:motion.durationFrames,tracks:(motion.bones||[]).map(track=>({id:track.id,keyCount:track.keys?.length||0}))}:{fps:24,durationFrames:0,tracks:[]},
-  addTrack:track=>{if(!motion)motion={fps:24,durationFrames:48,bones:[],camera:{keys:[]}};if(motion.bones.some(existing=>existing.id===track.id))throw Error('Track already exists');motion.bones.push(track);addonTracks.set(track.id,track);tracks();setFrame(frame);},
+  addTrack:track=>{if(!motion)motion={fps:24,durationFrames:48,bones:[],camera:{keys:[]}};if(motion.bones.some(existing=>existing.id===track.id))throw Error('Track already exists');const stored=structuredClone(track);motion.bones.push(stored);addonTracks.set(stored.id,stored);tracks();setFrame(frame);},
   removeTrack:id=>{if(!motion)return;const track=addonTracks.get(id);motion.bones=motion.bones.filter(existing=>existing!==track);addonTracks.delete(id);tracks();setFrame(frame);}
  }),
  getDirector:()=>({generate:()=>$('#generate').click()})
