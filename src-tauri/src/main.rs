@@ -14,7 +14,7 @@ fn err(e: impl std::fmt::Display) -> String { e.to_string() }
 #[derive(Serialize)]
 struct Page { scan_id: u64, names: Vec<String>, done: bool }
 #[derive(Serialize, Deserialize, Default)]
-struct Settings { blender_path: String }
+struct Settings { blender_path: String, #[serde(default)] ai_endpoint: String, #[serde(default)] ai_model: String }
 #[derive(Serialize)]
 struct JobStatus { done: bool, success: Option<bool>, code: Option<i32> }
 
@@ -42,13 +42,23 @@ fn scan_page(scan_id: u64, limit: usize, state: State<Runtime>) -> Result<Page,S
     let name = entry.file_name();
     let ext = Path::new(&name).extension().and_then(|s| s.to_str()).unwrap_or("");
     if ext.eq_ignore_ascii_case("blend") || ext.eq_ignore_ascii_case("mimodel") {
-     names.push(name.to_string_lossy().into_owned());
+     names.push(entry.path().to_string_lossy().into_owned());
     }
    }
   }
  }
  if done { scans.remove(&scan_id); }
  Ok(Page { scan_id, names, done })
+}
+#[tauri::command]
+fn read_model_file(path: String) -> Result<String,String> {
+ let file = Path::new(&path);
+ if !file.is_file() || !file.extension().and_then(|s|s.to_str()).is_some_and(|s|s.eq_ignore_ascii_case("mimodel")) {
+  return Err("Select a valid .mimodel file".into());
+ }
+ let meta = fs::metadata(file).map_err(err)?;
+ if meta.len() > 32 * 1024 * 1024 { return Err("Model file exceeds 32 MB".into()); }
+ fs::read_to_string(file).map_err(err)
 }
 #[tauri::command]
 fn close_scan(scan_id: u64, state: State<Runtime>) -> Result<(),String> {
@@ -73,23 +83,23 @@ fn load_settings(app: AppHandle) -> Result<Settings,String> {
  if !path.exists() { return Ok(Settings::default()); }
  serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
 }
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn key_entry() -> Result<keyring::Entry,String> { keyring::Entry::new("MinecraftAIStudio", "api-key").map_err(err) }
 #[tauri::command]
 fn save_api_key(api_key: String) -> Result<(),String> {
- #[cfg(windows)] {
+ #[cfg(any(windows, target_os = "macos", target_os = "linux"))] {
   if api_key.is_empty() {
    match key_entry()?.delete_credential() { Ok(()) | Err(keyring::Error::NoEntry) => Ok(()), Err(e) => Err(err(e)) }
   } else { key_entry()?.set_password(&api_key).map_err(err) }
  }
- #[cfg(not(windows))] { let _ = api_key; Err("Secure API storage is only configured on Windows".into()) }
+ #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))] { let _ = api_key; Err("Secure API storage is unavailable on this platform".into()) }
 }
 #[tauri::command]
 fn load_api_key() -> Result<Option<String>,String> {
- #[cfg(windows)] {
+ #[cfg(any(windows, target_os = "macos", target_os = "linux"))] {
   match key_entry()?.get_password() { Ok(v) => Ok(Some(v)), Err(keyring::Error::NoEntry) => Ok(None), Err(e) => Err(err(e)) }
  }
- #[cfg(not(windows))] { Err("Secure API storage is only configured on Windows".into()) }
+ #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))] { Err("Secure API storage is unavailable on this platform".into()) }
 }
 #[tauri::command]
 fn render_blend(blender_path: String, blend_path: String, output_path: String, state: State<Runtime>) -> Result<u64,String> {
@@ -122,6 +132,6 @@ fn cancel_render(job_id: u64, state: State<Runtime>) -> Result<(),String> {
 }
 fn main() {
  tauri::Builder::default().manage(Runtime::default())
- .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_api_key,load_api_key,render_blend,render_status,cancel_render])
+ .invoke_handler(tauri::generate_handler![start_scan,scan_page,read_model_file,close_scan,save_settings,load_settings,save_api_key,load_api_key,render_blend,render_status,cancel_render])
  .run(tauri::generate_context!()).expect("Tauri startup failed");
 }
