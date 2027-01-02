@@ -78,3 +78,14 @@ test('quick modeler releases cancelled draft resources and stale selection',asyn
  assert.match(modeler,/selectedMesh=null;\}\);/);
  assert.ok(modeler.includes('for(const material of [].concat(o.material||[]))material?.dispose();'));
 });
+
+test('asset library preview and diagnostic panels are visible and responsive',async()=>{
+ const css=await read('src/styles.css');
+ assert.match(css,/\.asset-workbench \.asset-preview\{display:block!important/);
+ assert.match(css,/\.asset-workbench pre\{display:block!important/);
+ assert.match(css,/\.asset-workbench \.asset-catalog-cards button\[aria-pressed=true\]/);
+});
+test('asset workbench updates selected motion cards when dropdown changes',async()=>{
+ const workbench=await read('src/core/AssetWorkbench.js');
+ assert.match(workbench,/motions\.addEventListener\('change',renderCards\)/);
+});
