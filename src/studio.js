@@ -33,6 +33,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {importWorld} from './core/WorldImporter.js';
 import {collectVoxelBlocks,encodeSchematic,decodeSchematic} from './core/MinecraftSchematic.js';
 import {sculptVoxelTerrain,scatterVoxelDetails} from './core/WorldSculptor.js';
+import {applyVoxelBuildTool,sampleVoxelBlock,createVoxelWorldEditCommand} from './core/VoxelBuildTools.js';
 import {requestAIWorldPlan,requestAIWorldEdit} from './core/AIWorldCreator.js';
 import {invoke} from '@tauri-apps/api/core';
 import {parseMimodel,disposeModel} from './core/MimodelParser.js';
@@ -557,6 +558,21 @@ worldBuilder.innerHTML=`
   </div>
   <button id="world-scatter-apply" type="button" disabled>Scatter details</button>
  </details>
+ <details id="voxel-build-tools" class="voxel-build-tools" open>
+  <summary>أدوات البناء والتصميم بالبلوكات</summary>
+  <label>نوع البلوك<select id="voxel-block">
+   <option value="stone_bricks">طوب حجري</option><option value="cobblestone">حصى</option><option value="stone">حجر</option><option value="bricks">طوب</option><option value="oak_planks">خشب بلوط</option><option value="spruce_planks">خشب تنوب</option><option value="glass">زجاج</option><option value="white_stained_glass">زجاج أبيض</option><option value="sandstone">حجر رملي</option><option value="deepslate">ديب سلايت</option><option value="moss_block">طحلب</option><option value="grass_block">عشب</option><option value="dirt">تراب</option><option value="sand">رمل</option><option value="snow_block">ثلج</option><option value="oak_log">جذع بلوط</option><option value="oak_leaves">أوراق بلوط</option><option value="glowstone">حجر مضيء</option><option value="sea_lantern">فانوس بحري</option><option value="lantern">فانوس</option><option value="glass">زجاج</option><option value="terracotta">تيراكوتا</option>
+  </select></label>
+  <div class="voxel-tool-buttons" role="group" aria-label="أدوات البناء">
+   <button type="button" data-voxel-tool="place" aria-pressed="true">وضع بلوك</button>
+   <button type="button" data-voxel-tool="erase" aria-pressed="false">إزالة</button>
+   <button type="button" data-voxel-tool="sample" aria-pressed="false">التقاط النوع</button>
+   <button type="button" data-voxel-tool="line" aria-pressed="false">خط مستقيم</button>
+   <button type="button" data-voxel-tool="box" aria-pressed="false">ملء صندوق</button>
+  </div>
+  <p id="voxel-build-status" role="status" aria-live="polite">اختر أداة ثم انقر على بلوك في نافذة العالم.</p>
+  <button id="voxel-build-cancel" type="button" disabled>إلغاء العملية الحالية</button>
+ </details>
  <p id="world-builder-status" role="status" aria-live="polite">Choose a biome and generate a world.</p>`;
 region.after(worldBuilder);
 
@@ -614,6 +630,92 @@ for(const id of ['sky-weather','sky-sun-angle','sky-sun-height','sky-sun-power',
 
 let generatedWorld=null,generatedWorldSpec=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
+let activeVoxelTool='place',pendingVoxelStart=null;
+const voxelBuildStatus=worldBuilder.querySelector('#voxel-build-status');
+const voxelToolButtons=[...worldBuilder.querySelectorAll('[data-voxel-tool]')];
+const voxelCancelButton=worldBuilder.querySelector('#voxel-build-cancel');
+function cancelVoxelBuild(message='تم إلغاء العملية الحالية.'){
+ pendingVoxelStart=null;voxelCancelButton.disabled=true;voxelBuildStatus.textContent=message;
+}
+function setVoxelTool(tool){
+ if(!['place','erase','sample','line','box'].includes(tool))return;
+ activeVoxelTool=tool;cancelVoxelBuild('الأداة النشطة: '+tool);
+ for(const button of voxelToolButtons)button.setAttribute('aria-pressed',String(button.dataset.voxelTool===tool));
+}
+for(const button of voxelToolButtons)button.addEventListener('click',()=>setVoxelTool(button.dataset.voxelTool));
+voxelCancelButton.addEventListener('click',()=>cancelVoxelBuild());
+function replaceGeneratedWorldBlocks(blocks,label='Voxel edit'){
+ const next=buildEnvironmentPreview(blocks);
+ next.name=label;next.userData.generatedWorld=true;
+ const previous=generatedWorld;
+ try{root.add(next);}catch(error){disposeAsset(next);throw error;}
+ generatedWorld=next;
+ if(previous){root.remove(previous);disposeAsset(previous);}
+ generatedWorldSpec=null;generatedEnvironment=null;
+ worldBuilder.querySelector('#world-ai-update').disabled=true;
+ worldBuilder.querySelector('#world-export').disabled=false;
+ worldBuilder.querySelector('#world-sculpt-apply').disabled=false;
+ worldBuilder.querySelector('#world-scatter-apply').disabled=false;
+ setFrame(frame);tree();window.draw();
+ worldBuilder.querySelector('#world-builder-status').textContent=label+' · '+blocks.length.toLocaleString()+' blocks';
+ return next;
+}
+async function executeVoxelEdit(nextBlocks,label){
+ if(!generatedWorld)throw Error('أنشئ عالماً أو استورد مخطط Sponge أولاً.');
+ const command=createVoxelWorldEditCommand({
+  getBlocks:()=>collectVoxelBlocks(generatedWorld),
+  nextBlocks,
+  label,
+  setBlocks:(blocks,description)=>replaceGeneratedWorldBlocks(blocks,description)
+ });
+ return commandBus.execute(command);
+}
+function voxelHit(event){
+ if(!generatedWorld||!renderer?.domElement)return null;
+ const rect=renderer.domElement.getBoundingClientRect();
+ if(!rect.width||!rect.height)return null;
+ const pointer=new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
+ const ray=new THREE.Raycaster();ray.setFromCamera(pointer,viewportCamera);
+ const hit=ray.intersectObject(generatedWorld,true).find(item=>item.object.isInstancedMesh&&Number.isInteger(item.instanceId)&&item.face);
+ if(!hit)return null;
+ const matrix=new THREE.Matrix4();hit.object.getMatrixAt(hit.instanceId,matrix);matrix.premultiply(hit.object.matrixWorld);
+ const position=new THREE.Vector3().setFromMatrixPosition(matrix).round();
+ const normal=hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).round();
+ return {position:position.toArray(),adjacent:position.add(normal).toArray(),asset:hit.object.name};
+}
+async function handleVoxelBuildClick(event){
+ if(event.button!==0||event.defaultPrevented||workspace?.dragging||!generatedWorld)return;
+ if(event.altKey||event.ctrlKey||event.metaKey)return;
+ const hit=voxelHit(event);if(!hit){voxelBuildStatus.textContent='انقر على بلوك داخل العالم أولاً.';return;}
+ try{
+  if(activeVoxelTool==='sample'){
+   const asset=sampleVoxelBlock(collectVoxelBlocks(generatedWorld),hit.position);
+   if(asset){worldBuilder.querySelector('#voxel-block').value=asset;voxelBuildStatus.textContent='تم التقاط البلوك: '+asset;}
+   else voxelBuildStatus.textContent='تعذر التقاط نوع البلوك.';
+   return;
+  }
+  if(activeVoxelTool==='place'){
+   const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:'place',from:hit.adjacent,asset:worldValue('voxel-block')});
+   await executeVoxelEdit(next,'وضع بلوك');return;
+  }
+  if(activeVoxelTool==='erase'){
+   const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:'erase',from:hit.position});
+   await executeVoxelEdit(next,'إزالة بلوك');return;
+  }
+  if(!pendingVoxelStart){
+   pendingVoxelStart=hit.adjacent;voxelCancelButton.disabled=false;
+   voxelBuildStatus.textContent='تم تحديد النقطة الأولى '+pendingVoxelStart.join(', ')+' — انقر لتحديد النقطة الثانية.';
+   return;
+  }
+  const from=pendingVoxelStart;pendingVoxelStart=null;voxelCancelButton.disabled=true;
+  const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:activeVoxelTool,from,to:hit.adjacent,asset:worldValue('voxel-block')});
+  await executeVoxelEdit(next,activeVoxelTool==='line'?'بناء خط من البلوكات':'ملء مساحة بالبلوكات');
+ }catch(error){cancelVoxelBuild('تعذر تنفيذ البناء: '+error.message);}
+}
+renderer?.domElement?.addEventListener('click',handleVoxelBuildClick);
+const cancelVoxelKey=event=>{if(event.key==='Escape'&&pendingVoxelStart){event.preventDefault();event.stopPropagation();cancelVoxelBuild();}};
+window.addEventListener('keydown',cancelVoxelKey,true);
+
 let selectedWorldImage=null;const worldImageInput=document.createElement('input');worldImageInput.type='file';worldImageInput.accept='image/png,image/jpeg,image/webp';worldImageInput.hidden=true;worldBuilder.append(worldImageInput);
 worldBuilder.querySelector('#world-image-pick').onclick=()=>worldImageInput.click();
 worldBuilder.querySelector('#world-image-clear').onclick=()=>{selectedWorldImage=null;worldImageInput.value='';worldBuilder.querySelector('#world-image-status').textContent='No reference image';worldBuilder.querySelector('#world-image-clear').disabled=true;};
@@ -676,21 +778,19 @@ worldBuilder.querySelector('#world-generate').onclick=()=>{
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
  finally{button.disabled=false;}
 };
-worldBuilder.querySelector('#world-sculpt-apply').onclick=()=>{
+worldBuilder.querySelector('#world-sculpt-apply').onclick=async()=>{
  if(!generatedWorld)return;const button=worldBuilder.querySelector('#world-sculpt-apply');button.disabled=true;
  try{
   const blocks=collectVoxelBlocks(generatedWorld),nextBlocks=sculptVoxelTerrain(blocks,{operation:worldValue('world-sculpt-operation'),center:[Number(worldValue('world-sculpt-x')),Number(worldValue('world-sculpt-z'))],radius:Number(worldValue('world-sculpt-radius')),strength:Number(worldValue('world-sculpt-strength')),material:worldValue('world-sculpt-material'),falloff:worldValue('world-sculpt-falloff')});
-  const next=buildEnvironmentPreview(nextBlocks);root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=next;generatedWorld.name='Edited generated world';generatedWorld.userData.generatedWorld=true;generatedWorldSpec=null;worldBuilder.querySelector('#world-ai-update').disabled=true;root.add(generatedWorld);setFrame(frame);tree();
-  worldBuilder.querySelector('#world-builder-status').textContent='Terrain updated · '+nextBlocks.length.toLocaleString()+' blocks';
+  await executeVoxelEdit(nextBlocks,'تعديل التضاريس');
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;}
  finally{button.disabled=false;}
 };
-worldBuilder.querySelector('#world-scatter-apply').onclick=()=>{
+worldBuilder.querySelector('#world-scatter-apply').onclick=async()=>{
  if(!generatedWorld)return;const button=worldBuilder.querySelector('#world-scatter-apply');button.disabled=true;
  try{
   const blocks=collectVoxelBlocks(generatedWorld),nextBlocks=scatterVoxelDetails(blocks,{kind:worldValue('world-scatter-kind'),count:Number(worldValue('world-scatter-count')),seed:Number(worldValue('world-seed')),area:Number(worldValue('world-size'))});
-  const next=buildEnvironmentPreview(nextBlocks);root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=next;generatedWorld.name='Detailed generated world';generatedWorld.userData.generatedWorld=true;generatedWorldSpec=null;worldBuilder.querySelector('#world-ai-update').disabled=true;root.add(generatedWorld);setFrame(frame);tree();
-  worldBuilder.querySelector('#world-builder-status').textContent='Added '+worldValue('world-scatter-kind')+' · '+nextBlocks.length.toLocaleString()+' blocks';
+  await executeVoxelEdit(nextBlocks,'إضافة تفاصيل إلى العالم');
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;}
  finally{button.disabled=false;}
 };
