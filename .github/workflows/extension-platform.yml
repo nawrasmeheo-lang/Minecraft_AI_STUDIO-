@@ -1,0 +1,48 @@
+name: Extension platform verification
+
+on:
+  push:
+    branches: [final/integrated-studio]
+    paths:
+      - 'src/core/AddonManager.js'
+      - 'src/core/ExtensionPlatform.js'
+      - 'src/core/AssetWorkbench.js'
+      - 'src/studio.js'
+      - 'src-tauri/src/lib.rs'
+      - 'addons/**'
+      - 'examples/python-addons/**'
+      - 'tests/AddonManager.test.js'
+      - 'tests/ExtensionPlatform.test.js'
+      - '.github/workflows/extension-platform.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: npm install
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/core/AddonManager.js
+          node --check src/core/ExtensionPlatform.js
+          node --check src/core/AssetWorkbench.js
+          node --check src/studio.js
+          node --check addons/studio_power_demo.js
+      - name: Test extension platform
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js
+      - name: Check Python example
+        run: python -m py_compile examples/python-addons/main.py
+      - name: Build frontend
+        run: npm run build
