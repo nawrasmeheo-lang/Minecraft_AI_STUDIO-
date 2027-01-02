@@ -631,6 +631,7 @@ for(const id of ['sky-weather','sky-sun-angle','sky-sun-height','sky-sun-power',
 let generatedWorld=null,generatedWorldSpec=null;
 const worldValue=id=>worldBuilder.querySelector('#'+id).value;
 let activeVoxelTool='place',pendingVoxelStart=null;
+const voxelToolNames={place:'وضع بلوك',erase:'إزالة',sample:'التقاط النوع',line:'خط مستقيم',box:'ملء صندوق'};
 const voxelBuildStatus=worldBuilder.querySelector('#voxel-build-status');
 const voxelToolButtons=[...worldBuilder.querySelectorAll('[data-voxel-tool]')];
 const voxelCancelButton=worldBuilder.querySelector('#voxel-build-cancel');
@@ -639,7 +640,7 @@ function cancelVoxelBuild(message='تم إلغاء العملية الحالية
 }
 function setVoxelTool(tool){
  if(!['place','erase','sample','line','box'].includes(tool))return;
- activeVoxelTool=tool;cancelVoxelBuild('الأداة النشطة: '+tool);
+ activeVoxelTool=tool;cancelVoxelBuild('الأداة النشطة: '+voxelToolNames[tool]);
  for(const button of voxelToolButtons)button.setAttribute('aria-pressed',String(button.dataset.voxelTool===tool));
 }
 for(const button of voxelToolButtons)button.addEventListener('click',()=>setVoxelTool(button.dataset.voxelTool));
@@ -710,7 +711,7 @@ async function handleVoxelBuildClick(event){
   }
   const from=pendingVoxelStart;pendingVoxelStart=null;voxelCancelButton.disabled=true;
   const next=applyVoxelBuildTool(collectVoxelBlocks(generatedWorld),{tool:activeVoxelTool,from,to:hit.adjacent,asset:worldValue('voxel-block')});
-  await executeVoxelEdit(next,activeVoxelTool==='line'?'بناء خط من البلوكات':'ملء مساحة بالبلوكات');voxelBuildStatus.textContent='تم تنفيذ أداة البناء '+activeVoxelTool+' من '+from.join(', ')+' إلى '+hit.adjacent.join(', ');
+  await executeVoxelEdit(next,activeVoxelTool==='line'?'بناء خط من البلوكات':'ملء مساحة بالبلوكات');voxelBuildStatus.textContent='تم تنفيذ أداة البناء '+voxelToolNames[activeVoxelTool]+' من '+from.join(', ')+' إلى '+hit.adjacent.join(', ');
  }catch(error){cancelVoxelBuild('تعذر تنفيذ البناء: '+error.message);}
 }
 renderer?.domElement?.addEventListener('click',handleVoxelBuildClick);
