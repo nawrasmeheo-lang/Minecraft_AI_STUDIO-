@@ -49,3 +49,8 @@ Set width, height, and depth from 0.1 to 64 units, choose a material color, and 
 - أنماط التشغيل: تكرار النطاق، تشغيل مرة واحدة، أو ذهاب وإياب.
 - اختصارات التشغيل: Space للتشغيل/الإيقاف المؤقت، والأسهم للتقدم إطاراً أو الرجوع إطاراً.
 - يحافظ التشغيل على النطاق المختار، ولا يتجاوز نقاط البداية والنهاية.
+
+
+## Layered animation and interaction runtime
+
+The animation core now includes a deterministic layered-pose mixer in src/core/AnimationMixer.js. It supports normalized override blending against a rest pose, additive offsets for secondary motion, normalized quaternion blending, configurable crossfade easing, explicit state transitions, and frame-crossing event tracks that re-arm when the playhead scrubs backwards. Callers provide explicit pose maps and event frames; the runtime does not guess rig names or hierarchy.
