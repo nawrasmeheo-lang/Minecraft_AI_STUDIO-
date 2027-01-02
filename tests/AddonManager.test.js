@@ -41,7 +41,7 @@ test('persists user-granted capabilities across manager restarts',()=>{
  assert.deepEqual(second.missingPermissions('test_plugin'),[]);
 });
 
-import {ExtensionPlatform} from '../src/core/ExtensionPlatform.js';
+
 
 test('application extensions can add scene objects, UI, renderers and Python actions',async()=>{
  const objects=[],platform=new ExtensionPlatform({documentRef:null,pythonRuntime:{run:async()=>({ok:true})}});
