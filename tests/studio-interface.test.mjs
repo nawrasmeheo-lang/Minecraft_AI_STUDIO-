@@ -35,7 +35,7 @@ test('world editor exposes undoable duplicate and delete actions with safe short
  assert.match(workspace,/sceneCommands\.remove\(selected\)/);
  assert.match(workspace,/e\.ctrlKey\|\|e\.metaKey/);
  assert.match(workspace,/e\.target\.closest\?\.\('\[contenteditable="true"\]'\)/);
- assert.match(studio,/root, camera, renderer/);
+ assert.match(studio,/scene,root,camera,renderer/);
  assert.match(studio,/selectObject:selectSceneObject/);
  assert.match(commands,/type: 'scene:duplicate'/);
  assert.match(commands,/type: 'scene:delete'/);
