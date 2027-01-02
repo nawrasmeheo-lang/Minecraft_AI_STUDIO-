@@ -922,7 +922,7 @@ storyButton.onclick=async()=>{
   const catalog=[...library.list('character'),...library.list('block')];
   if(!catalog.length)throw Error('حزمة Minecraft المفتوحة لا تحتوي على شخصيات أو كتل مدعومة.');
   status('#ai-status','تم العثور على مفتاح Gemini. جارٍ إرسال القصة إلى '+model+'…');
-  const plan=await requestStoryWithRepair({endpoint,model,key:keys[0],direction,catalog,signal:storyAbort.signal});
+  const plan=await requestStoryWithRepair({endpoint,model,models:geminiModels(),keys,direction,catalog,signal:storyAbort.signal,onAttempt:({attempt,total,model:activeModel})=>status('#ai-status','Gemini '+activeModel+' — محاولة '+attempt+'/'+total+'…')});
   const report=inspectStory(plan,catalog);
   if(report.issues.length){const summary=report.issues.slice(0,8).map(issue=>issue.kind+': '+(issue.asset||issue.reason)).join('، ');throw Error('فشل فحص الخطة: '+summary);}
   status('#ai-status','فحص ناجح — '+report.shots+' لقطات، '+report.frames+' إطاراً. جارٍ بناء المشهد…');
