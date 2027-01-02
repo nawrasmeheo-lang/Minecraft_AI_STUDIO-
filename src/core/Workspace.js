@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {SetTransformCommand} from './StudioState.js';
+import {createSceneEditingCommands} from './SceneEditingTools.js';
 
-export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,select,getSelected,refresh}){
+export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,select,getSelected,refresh,selectObject=()=>{},onError=()=>{}}){
  const studio=host.closest('.studio');
  const nav=document.createElement('nav');nav.className='workspace-tabs';nav.setAttribute('aria-label','مساحات العمل');
  const tools=document.createElement('div');tools.className='viewport-tools';host.parentElement.append(tools);
@@ -25,7 +26,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  const apply=(o,v)=>{o.position.fromArray(v.position);o.rotation.set(...v.rotation);o.scale.fromArray(v.scale);};
  gizmo.addEventListener('dragging-changed',e=>{dragging=e.value;orbit.enabled=!e.value;if(e.value&&gizmo.object)before=read(gizmo.object);});
  gizmo.addEventListener('objectChange',draw);
- gizmo.addEventListener('mouseUp',async()=>{const o=gizmo.object;if(!o||!before)return;const start=before,end=read(o);before=null;apply(o,start);if(JSON.stringify(start)!==JSON.stringify(end)){try{await bus.execute(new SetTransformCommand(o.uuid,end));refresh();}catch(e){apply(o,start);console.error(e);}}});
+ gizmo.addEventListener('mouseUp',async()=>{const o=gizmo.object;if(!o||!before)return;const start=before,end=read(o);before=null;apply(o,start);if(JSON.stringify(start)!==JSON.stringify(end)){try{await bus.execute(new SetTransformCommand(o.uuid,end));refresh();}catch(e){apply(o,start);console.error(e);onError(e);}}});
  function attach(o){if(!o||o.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(!store.registry.objects.has(o.uuid))store.registry.register(o.uuid,o);gizmo.attach(o);gizmo.enabled=true;}draw();}
  function button(label,title,fn){const b=document.createElement('button');b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.type='button';b.onclick=fn;tools.append(b);return b;}
  const buttons={translate:button('↔','تحريك (W)',()=>mode('translate')),rotate:button('↻','تدوير (E)',()=>mode('rotate')),scale:button('□','تحجيم (R)',()=>mode('scale'))};
@@ -34,6 +35,12 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  button('محلي/عالمي','تبديل المحاور المحلية والعالمية',()=>gizmo.setSpace(gizmo.space==='local'?'world':'local'));
  let snapping=false;
  const snapButton=button('التقاط: متوقف','تبديل التقاط الشبكة',()=>{snapping=!snapping;gizmo.setTranslationSnap(snapping?.25:null);gizmo.setRotationSnap(snapping?Math.PI/12:null);snapButton.textContent='التقاط: '+(snapping?'مفعّل':'متوقف');snapButton.setAttribute('aria-pressed',String(snapping));});
+ const sceneCommands=createSceneEditingCommands({root:store.root??scene.children.find(o=>o.name==='World')??scene.children.find(o=>o.type==='Group'),registry:store.registry});
+ const runSceneAction=async action=>{try{await action();refresh();draw();}catch(error){onError(error);}};
+ const duplicateButton=button('نسخ المحدد','نسخ العنصر المحدد (Ctrl/Cmd+D)',()=>runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');const copy=await bus.execute(sceneCommands.duplicate(selected));selectObject(copy);}));
+ duplicateButton.setAttribute('aria-keyshortcuts','Control+D Meta+D');
+ const deleteButton=button('حذف المحدد','حذف العنصر المحدد (Delete)',()=>runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');await bus.execute(sceneCommands.remove(selected));selectObject(null);}));
+ deleteButton.setAttribute('aria-keyshortcuts','Delete Backspace');
  const quality=document.createElement('select');quality.setAttribute('aria-label','جودة العرض');quality.title='جودة العرض';for(const [id,label] of [['low','أداء'],['balanced','متوازن'],['high','تفاصيل']])quality.add(new Option(label,id));tools.append(quality);
  const profiles={low:.75,balanced:1,high:1.5};
  function setQuality(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[quality.value]));renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);draw();try{localStorage.setItem('studio-quality',quality.value);}catch{}}
@@ -52,7 +59,7 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  button('تأطير الكل','إظهار كامل محتوى المشهد',frameAll);
  let isolated=null;
  const isolateButton=button('عزل المحدد','إخفاء بقية العناصر مؤقتاً',()=>{
-  if(isolated){for(const [object,visible] of isolated)if(object) object.visible=visible;isolated=null;isolateButton.textContent='عزل المحدد';isolateButton.setAttribute('aria-pressed','false');draw();return;}
+  if(isolated){for(const [object,visible] of isolated)if(object)object.visible=visible;isolated=null;isolateButton.textContent='عزل المحدد';isolateButton.setAttribute('aria-pressed','false');draw();return;}
   const selected=getSelected();if(!selected)return;
   const keep=new Set();for(let node=selected;node;node=node.parent)keep.add(node);selected.traverse(node=>keep.add(node));
   isolated=new Map();scene.traverse(object=>{if(object===scene||object===helper||object.isGridHelper||object.isAxesHelper)return;isolated.set(object,object.visible);if(!keep.has(object))object.visible=false;});
@@ -62,13 +69,16 @@ export function mountWorkspace({host,scene,camera,renderer,orbit,store,bus,draw,
  const axis=new THREE.AxesHelper(1.5);scene.add(axis);button('المحاور','إظهار أو إخفاء المحاور',()=>{axis.visible=!axis.visible;draw();});
  const presentationButton=button('عرض موسّع','إخفاء اللوحات والخط الزمني لتوسيع نافذة العرض',()=>{studio.dataset.presentation=String(studio.dataset.presentation!=='true');presentationButton.textContent=studio.dataset.presentation==='true'?'عودة للواجهة':'عرض موسّع';presentationButton.setAttribute('aria-pressed',studio.dataset.presentation);try{localStorage.setItem('studio-presentation',studio.dataset.presentation);}catch{}});
  function keyboard(e){
-  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;
+  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable||e.target.closest?.('[contenteditable="true"]'))return;
+  const key=e.key.toLowerCase();
   if(e.altKey&&['1','2','3','4'].includes(e.key)){e.preventDefault();setWorkspace(modes[Number(e.key)-1][0]);}
-  if(e.key.toLowerCase()==='w')mode('translate');if(e.key.toLowerCase()==='e')mode('rotate');if(e.key.toLowerCase()==='r')mode('scale');
-  if(e.key.toLowerCase()==='f'&&!e.altKey)frameObject(getSelected());
+  if(key==='w')mode('translate');if(key==='e')mode('rotate');if(key==='r')mode('scale');
+  if(key==='f'&&!e.altKey)frameObject(getSelected());
+  if((e.ctrlKey||e.metaKey)&&key==='d'){e.preventDefault();runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');const copy=await bus.execute(sceneCommands.duplicate(selected));selectObject(copy);});}
+  if((e.key==='Delete'||e.key==='Backspace')&&!e.ctrlKey&&!e.metaKey&&!dragging){e.preventDefault();runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');await bus.execute(sceneCommands.remove(selected));selectObject(null);});}
   if(e.key==='Escape'&&studio.dataset.presentation==='true'){studio.dataset.presentation='false';presentationButton.textContent='عرض موسّع';presentationButton.setAttribute('aria-pressed','false');try{localStorage.setItem('studio-presentation','false');}catch{}}
   if(e.key==='Escape'&&dragging&&before&&gizmo.object){apply(gizmo.object,before);gizmo.detach();attach(getSelected());before=null;draw();}
-  if(e.ctrlKey&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?bus.redo():bus.undo()).then(refresh).catch(console.error);}
+  if((e.ctrlKey||e.metaKey)&&key==='z'){e.preventDefault();(e.shiftKey?bus.redo():bus.undo()).then(refresh).catch(console.error);}
  }
  try{const savedView=localStorage.getItem('studio-camera-view');if(cameraViews.some(([id])=>id===savedView))viewButtons.find(([id])=>id===savedView)?.[1].click();const savedPresentation=localStorage.getItem('studio-presentation');if(savedPresentation==='true')presentationButton.click();}catch{}
  window.addEventListener('keydown',keyboard);
