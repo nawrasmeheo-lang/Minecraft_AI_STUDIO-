@@ -8,6 +8,8 @@ on:
       - 'src/core/ExtensionPlatform.js'
       - 'src/core/PythonAddonAdapter.js'
       - 'src/core/AddonPackageManager.js'
+      - 'src/core/ExtensionAssetBrowser.js'
+      - 'tests/ExtensionProviderLifecycle.test.js'
       - 'docs/ADDON_SYSTEM.md'
       - 'tests/AddonPackageManager.test.js'
       - 'src/core/AssetWorkbench.js'
@@ -45,11 +47,12 @@ jobs:
           node --check src/core/ExtensionPlatform.js
           node --check src/core/PythonAddonAdapter.js
           node --check src/core/AddonPackageManager.js
+          node --check src/core/ExtensionAssetBrowser.js
           node --check src/core/AssetWorkbench.js
           node --check src/studio.js
           node --check addons/studio_power_demo.js
       - name: Test extension platform
-        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
       - name: Install Tauri Linux dependencies
