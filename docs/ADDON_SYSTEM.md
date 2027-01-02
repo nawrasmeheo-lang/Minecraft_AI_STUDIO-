@@ -72,6 +72,29 @@ Asset providers expose `search(query)` and return provider-defined result record
 Libraries expose `search(query)` or `get(id)`. Services can expose arbitrary methods;
 they are invoked by service ID through the platform.
 
+## Installing Python add-on packages
+
+Use **تثبيت حزمة إضافة ZIP** in the add-on manager. A package is a ZIP archive
+with a root `manifest.json` and the Python entry declared by `entry` (defaults
+to `main.py`). Example:
+
+```json
+{
+  "id": "sample_python_tool",
+  "name": "Sample Python Tool",
+  "version": "1.0.0",
+  "entry": "main.py",
+  "capabilities": ["python.run", "ui.modify"]
+}
+```
+
+The installer accepts up to 64 files, an 8 MB archive/expanded payload, and 2 MB
+per file. It rejects absolute paths and traversal segments. Installed Python
+packages are stored under the Tauri app-data `addons/<id>/` directory and are
+removed when uninstalled through the add-on manager. Python must be installed
+separately. This package format currently installs Python add-ons; JavaScript
+extensions still use the bundled/module registration path.
+
 ## Python runtime
 
 A desktop Python action can be called using:
@@ -82,7 +105,7 @@ const result = await api.python.run("main.py", { action: "inspect", value: 42 })
 
 Python add-on files are resolved below the Tauri app-data directory:
 `addons/<add-on-id>/main.py`. The script receives one JSON argument and must print one JSON
-result to stdout. The runtime uses the interpreter named by `MCAI_PYTHON`, or `python3`
+result to stdout. The runtime enforces a 30-second execution timeout and caps captured stdout/stderr. The runtime uses the interpreter named by `MCAI_PYTHON`, or `python3`
 (`python` on Windows), with isolated mode enabled. Input is limited to 32 KB, the entry file
 to 2 MB and the JSON output to 2 MB. Python must be installed separately.
 
