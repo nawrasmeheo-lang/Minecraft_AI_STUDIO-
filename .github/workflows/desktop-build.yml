@@ -1,7 +1,10 @@
 name: Windows desktop build
+
 on:
   push:
-    branches: [release/v0.1.0-rc1]
+    branches:
+      - final/integrated-studio
+      - release/v0.1.0-rc1
     paths:
       - 'src-tauri/**'
       - 'src/**'
@@ -22,18 +25,43 @@ on:
       - 'package-lock.json'
       - '.github/workflows/desktop-build.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   windows:
-    if: false # Installer and release generation intentionally disabled.
+    name: Build Windows installers
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: dtolnay/rust-toolchain@stable
-      - run: npm install --no-audit --no-fund
-      - run: npm test
-      - run: npm run tauri build
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install JavaScript dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Build Windows installers
+        run: npm run tauri build
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-ai-studio-windows-installers
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 14
