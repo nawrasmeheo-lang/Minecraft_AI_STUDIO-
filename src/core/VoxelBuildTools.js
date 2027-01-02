@@ -6,7 +6,11 @@ function cell(position, label = 'position') {
   if (!Array.isArray(position) || position.length !== 3 || !position.every(Number.isFinite)) {
     throw new Error('Invalid voxel ' + label + ' coordinates.');
   }
-  return position.map(Math.round);
+  const rounded = position.map(Math.round);
+  if (rounded.some(value => Math.abs(value) > 32767)) {
+    throw new Error('Voxel coordinate exceeds the supported schematic range.');
+  }
+  return rounded;
 }
 
 function key(position) {
