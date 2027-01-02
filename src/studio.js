@@ -359,7 +359,89 @@ $('#cancel-ai').onclick=()=>controller?.abort();const directionInput=$('#directi
 const repeatLabel=document.createElement('label');const repeatPlayback=document.createElement('input');repeatPlayback.type='checkbox';repeatPlayback.checked=true;repeatLabel.append(repeatPlayback,document.createTextNode(' تكرار المعاينة'));$('#play').after(repeatLabel);const speedLabel=document.createElement('label');speedLabel.textContent=' سرعة التشغيل ';const playbackSpeed=document.createElement('select');playbackSpeed.setAttribute('aria-label','سرعة تشغيل الحركة');for(const value of ['0.25','0.5','1','1.5','2']){const option=document.createElement('option');option.value=value;option.textContent=value+'×';if(value==='1')option.selected=true;playbackSpeed.append(option);}speedLabel.append(playbackSpeed);$('#play').after(speedLabel);
 const pauseButton=document.createElement('button');pauseButton.type='button';pauseButton.textContent='إيقاف مؤقت';pauseButton.onclick=()=>{if(!playing)return;haltPlayback();setFrame(frame);};$('#play').after(pauseButton);$('#play').onclick=()=>{if(playing)return;const duration=motion?.durationFrames??600,fps=motion?.fps??(Number($('#fps').value)||24);if(!Number.isFinite(fps)||fps<=0||fps>240){status('#viewport-status','معدل الإطارات غير صالح.');return;}if(frame>=duration)setFrame(0);playing=true;const start=performance.now(),initial=frame;function tick(now){if(!playing)return;const elapsed=initial+(now-start)*fps/1000*Number(playbackSpeed.value||1);if(repeatPlayback.checked){setFrame(playbackFrame(elapsed,duration,true));}else{setFrame(playbackFrame(elapsed,duration,false));if(elapsed>=duration){haltPlayback();setFrame(duration);return;}}raf=requestAnimationFrame(tick);}raf=requestAnimationFrame(tick);};document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){haltPlayback();setFrame(frame);}});tree();
 
-const addonTracks=new Map();const addonManager=new AddonManager(createMCStudioAPI({getBones:()=>{const a=[];root.traverse(o=>{if(o.userData.modelId)a.push({id:o.userData.modelId,name:o.name,position:o.position,rotation:o.rotation});});return a;},getTimeline:()=>({addTrack:t=>{if(!motion)motion={fps:24,durationFrames:48,bones:[],camera:{keys:[]}};if(motion.bones.some(b=>b.id===t.id))throw Error('Track already exists');motion.bones.push(t);addonTracks.set(t.id,t);tracks();setFrame(frame);},removeTrack:id=>{if(!motion)return;const t=addonTracks.get(id);motion.bones=motion.bones.filter(b=>b!==t);addonTracks.delete(id);tracks();}}),getDirector:()=>({generate:()=>$('#generate').click()})}));addonManager.register(breathing);const pluginList=$('#plugins ul');pluginList.replaceChildren();for(const item of addonManager.list()){const li=document.createElement('li');const label=document.createElement('label');const check=document.createElement('input');check.type='checkbox';label.append(check,document.createTextNode(item.name));li.append(label);pluginList.append(li);check.onchange=async()=>{check.disabled=true;try{if(check.checked)await addonManager.enable(item.id);else await addonManager.disable(item.id);}catch(e){check.checked=false;status('#viewport-status',e);}finally{check.disabled=false;}};}
+const addonTracks=new Map();
+const addonManager=new AddonManager(createMCStudioAPI({
+ getBones:()=>{const result=[];root.traverse(object=>{if(object.userData.modelId)result.push({id:object.userData.modelId,name:object.name,position:object.position,rotation:object.rotation,scale:object.scale});});return result;},
+ getTimeline:()=>({
+  read:()=>motion?{fps:motion.fps,durationFrames:motion.durationFrames,tracks:(motion.bones||[]).map(track=>({id:track.id,keyCount:track.keys?.length||0}))}:{fps:24,durationFrames:0,tracks:[]},
+  addTrack:track=>{if(!motion)motion={fps:24,durationFrames:48,bones:[],camera:{keys:[]}};if(motion.bones.some(existing=>existing.id===track.id))throw Error('Track already exists');motion.bones.push(track);addonTracks.set(track.id,track);tracks();setFrame(frame);},
+  removeTrack:id=>{if(!motion)return;const track=addonTracks.get(id);motion.bones=motion.bones.filter(existing=>existing!==track);addonTracks.delete(id);tracks();setFrame(frame);}
+ }),
+ getDirector:()=>({generate:()=>$('#generate').click()})
+}),{appVersion:'0.1.0'});
+const bundledAddons=new Map([['idle_breathing',breathing]]);
+addonManager.install(breathing);
+const pluginList=$('#plugins ul');
+const pluginSearch=document.createElement('input');
+pluginSearch.type='search';pluginSearch.placeholder='ابحث عن إضافة بالاسم أو الوصف أو التصنيف…';
+pluginSearch.setAttribute('aria-label','البحث في الإضافات');
+const pluginSummary=document.createElement('output');
+pluginSummary.setAttribute('aria-live','polite');
+pluginSummary.className='addon-summary';
+$('#plugins h2').after(pluginSearch,pluginSummary);
+const capabilityLabels={
+ 'bones.read':'قراءة العظام','timeline.read':'قراءة خط الزمن','timeline.write':'تعديل خط الزمن',
+ 'director.run':'تشغيل المخرج','commands.register':'تسجيل أوامر','storage':'تخزين الإعدادات',
+ 'scene.read':'قراءة المشهد','scene.write':'تعديل المشهد','assets.read':'قراءة الأصول',
+ 'assets.write':'تعديل الأصول','network':'الاتصال بالشبكة'
+};
+function addonMatches(manifest,query){return !query||[manifest.name,manifest.description,manifest.category,manifest.author,manifest.id].some(value=>String(value||'').toLocaleLowerCase().includes(query));}
+function renderAddonList(){
+ const query=pluginSearch.value.trim().toLocaleLowerCase(),installed=addonManager.list(),installedIds=new Set(installed.map(item=>item.id));
+ pluginList.replaceChildren();
+ let shown=0;
+ for(const item of installed.filter(entry=>addonMatches(entry,query))){
+  shown++;
+  const li=document.createElement('li');li.className='addon-card';
+  const heading=document.createElement('div');heading.className='addon-card-heading';
+  const title=document.createElement('strong');title.textContent=item.name+' · '+item.version;
+  const state=document.createElement('span');state.className='addon-state';state.textContent=({installed:'مثبّت',enabling:'جارٍ التفعيل',enabled:'مفعّل',disabling:'جارٍ الإيقاف',error:'به خطأ'})[item.state]||item.state;
+  heading.append(title,state);
+  const description=document.createElement('p');description.textContent=item.description||'لا يوجد وصف.';
+  const metadata=document.createElement('small');metadata.textContent='التصنيف: '+item.category+' · المطوّر: '+item.author;
+  const permissions=document.createElement('small');permissions.textContent='الصلاحيات: '+(item.capabilities.length?item.capabilities.map(value=>capabilityLabels[value]||value).join('، '):'لا توجد');
+  const label=document.createElement('label');label.className='addon-toggle';
+  const check=document.createElement('input');check.type='checkbox';check.checked=item.state==='enabled';check.disabled=item.state==='enabling'||item.state==='disabling';
+  label.append(check,document.createTextNode('تفعيل الإضافة'));
+  check.onchange=async()=>{
+   check.disabled=true;
+   try{
+    if(check.checked){
+     const missing=addonManager.missingPermissions(item.id);
+     if(missing.length&&!window.confirm('تطلب هذه الإضافة الصلاحيات التالية:\n'+missing.map(value=>'• '+(capabilityLabels[value]||value)).join('\n')+'\n\nهل تسمح بها؟'))throw Error('لم يتم منح الصلاحيات المطلوبة.');
+     if(missing.length)addonManager.grant(item.id,missing);
+     await addonManager.enable(item.id);
+    }else await addonManager.disable(item.id);
+   }catch(error){status('#viewport-status','تعذر تغيير حالة الإضافة: '+(error?.message||String(error)));}
+   renderAddonList();
+  };
+  const remove=document.createElement('button');remove.type='button';remove.textContent='إزالة';
+  remove.onclick=async()=>{if(!window.confirm('إزالة الإضافة «'+item.name+'» وإيقافها؟'))return;remove.disabled=true;try{await addonManager.uninstall(item.id);}catch(error){status('#viewport-status','تعذر إزالة الإضافة: '+(error?.message||String(error)));}renderAddonList();};
+  li.append(heading,description,metadata,permissions,label,remove);
+  if(item.error){const error=document.createElement('small');error.className='addon-error';error.textContent='آخر خطأ: '+item.error;li.append(error);}
+  pluginList.append(li);
+ }
+ for(const [id,module] of bundledAddons){
+  if(installedIds.has(id))continue;
+  const manifest=module.manifest||module.bl_info;if(!addonMatches(manifest,query))continue;
+  shown++;
+  const li=document.createElement('li');li.className='addon-card';
+  const heading=document.createElement('div');heading.className='addon-card-heading';
+  const title=document.createElement('strong');title.textContent=manifest.name+' · '+(Array.isArray(manifest.version)?manifest.version.join('.'):manifest.version);
+  const state=document.createElement('span');state.className='addon-state';state.textContent='متاحة للتثبيت';
+  heading.append(title,state);
+  const description=document.createElement('p');description.textContent=manifest.description||'';
+  const install=document.createElement('button');install.type='button';install.textContent='تثبيت';
+  install.onclick=()=>{try{addonManager.install(module);renderAddonList();}catch(error){status('#viewport-status','تعذر تثبيت الإضافة: '+(error?.message||String(error)));}};
+  li.append(heading,description,install);pluginList.append(li);
+ }
+ if(!shown){const empty=document.createElement('li');empty.textContent='لا توجد إضافات تطابق البحث.';pluginList.append(empty);}
+ const active=installed.filter(item=>item.state==='enabled').length;
+ pluginSummary.textContent=installed.length+' مثبتة · '+active+' مفعّلة · '+bundledAddons.size+' في الكتالوج المحلي';
+}
+pluginSearch.addEventListener('input',renderAddonList);
+for(const eventName of ['addon:installed','addon:enabled','addon:disabled','addon:error','addon:permissions-changed','addon:uninstalled'])addonManager.events.on(eventName,renderAddonList);
+renderAddonList();
 
 let library=null;
 const pack=document.createElement('input');pack.type='file';pack.accept='.zip';pack.hidden=true;document.body.append(pack);

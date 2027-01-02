@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minecraft-ai-studio.local/schemas/addon-manifest.schema.json",
+  "title": "Minecraft AI Studio Add-on Manifest",
+  "type": "object",
+  "required": ["id", "name", "version", "capabilities"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{1,63}$"},
+    "name": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"},
+    "author": {"type": "string"},
+    "description": {"type": "string"},
+    "category": {"type": "string"},
+    "minAppVersion": {"type": "string", "default": "0.1.0"},
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["bones.read", "timeline.read", "timeline.write", "director.run", "scene.read", "scene.write", "assets.read", "assets.write", "commands.register", "network", "storage"]}
+    },
+    "dependencies": {"type": "object", "additionalProperties": {"type": "string"}},
+    "homepage": {"type": "string", "format": "uri"},
+    "entry": {"type": "string"}
+  },
+  "additionalProperties": false
+}
