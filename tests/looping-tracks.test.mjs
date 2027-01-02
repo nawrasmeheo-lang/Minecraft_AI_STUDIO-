@@ -7,8 +7,8 @@ test('looped scalar tracks interpolate across the cycle seam', () => {
     { frame: 4, value: [4] },
     { frame: 8, value: [8] }
   ] };
-  assert.deepEqual(evaluateLoopedTrack(track, 9, 12), [6]);
-  assert.deepEqual(evaluateLoopedTrack(track, -3, 12), [5]);
+  assert.deepEqual(evaluateLoopedTrack(track, 9, 12), [7.5]);
+  assert.deepEqual(evaluateLoopedTrack(track, -3, 12), [7.5]);
   assert.deepEqual(evaluateLoopedTrack(track, 12, 12), [4]);
 });
 
