@@ -574,7 +574,7 @@ worldBuilder.innerHTML=`
   <button id="voxel-build-cancel" type="button" disabled>إلغاء العملية الحالية</button>
  </details>
  <p id="world-builder-status" role="status" aria-live="polite">Choose a biome and generate a world.</p>`;
-region.after(worldBuilder);
+document.querySelector('.assets-panel').append(worldBuilder);
 
 /* Cinematic sky, sun and lighting controls. Kept lightweight for integrated GPUs. */
 const skyPanel=document.createElement('section');skyPanel.className='cinematic-sky';
