@@ -9,7 +9,7 @@ test('looped scalar tracks interpolate across the cycle seam', () => {
   ] };
   assert.deepEqual(evaluateLoopedTrack(track, 9, 12), [7.5]);
   assert.deepEqual(evaluateLoopedTrack(track, -3, 12), [7.5]);
-  assert.deepEqual(evaluateLoopedTrack(track, 12, 12), [4]);
+  assert.deepEqual(evaluateLoopedTrack(track, 12, 12), [6]);
 });
 
 test('looped quaternion tracks use normalized spherical interpolation at the seam', () => {

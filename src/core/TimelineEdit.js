@@ -43,3 +43,18 @@ export function upsertDirectKey(keys,frame,patch){
  const map=new Map();for(const key of keys){if(!key||!Number.isSafeInteger(key.frame)||key.frame<0||key.frame>36000)throw Error('إطار موجود غير صالح');map.set(key.frame,structuredClone(key));}
  const previous=map.get(frame)||{frame};map.set(frame,{...previous,...structuredClone(patch),frame});return [...map.values()].sort((a,b)=>a.frame-b.frame);
 }
+
+/** Reversible key editing for imported motion/camera tracks. */
+export function replaceTrackKeysCommand(track, after) {
+ if (!track || !Array.isArray(track.keys) || !Array.isArray(after)) throw Error('مسار حركة غير صالح');
+ const before = structuredClone(track.keys);
+ const next = structuredClone(after);
+ const frames = next.map(key => key?.frame);
+ if (frames.some(frame => !Number.isSafeInteger(frame) || frame < 0 || frame > 36000) || new Set(frames).size !== frames.length) throw Error('مفاتيح المسار غير صالحة');
+ next.sort((a,b)=>a.frame-b.frame);
+ return {
+  type:'timeline:edit-motion-keys',
+  execute(){track.keys=structuredClone(next);},
+  undo(){track.keys=structuredClone(before);}
+ };
+}
