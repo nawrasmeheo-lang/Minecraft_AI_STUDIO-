@@ -66,7 +66,7 @@ test('world editor supports deselection, hierarchy navigation, and transform loc
 test('quick modeler exposes adjustable architectural presets',async()=>{
  const modeler=await read('src/core/SimpleModeler.js');
  const presets=await read('src/core/ModelPresets.js');
- for(const value of ['sphere','cylinder','stairs','wall','roof','arch','pillar'])assert.match(modeler,new RegExp("['\\"]"+value+"['\\"]"));
+ for(const value of ['sphere','cylinder','stairs','wall','roof','arch','pillar'])assert.ok(modeler.includes("'"+value+"'"));
  for(const label of ['العرض','الارتفاع','العمق'])assert.ok(modeler.includes(label));
  assert.match(modeler,/createModelPreset/);
  assert.match(presets,/export function createModelPreset/);
