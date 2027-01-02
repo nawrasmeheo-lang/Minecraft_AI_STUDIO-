@@ -70,3 +70,26 @@ test('new, imported, or cleared worlds cancel pending two-point build operations
  assert.ok(source.includes("cancelVoxelBuild('تم إنشاء عالم جديد"));
  assert.ok(source.includes("cancelVoxelBuild('تم مسح العالم"));
 });
+
+
+test('failed voxel preview replacement rolls back to the previous block snapshot',async()=>{
+ const store=new ProjectStore(),bus=new CommandBus(store);
+ const initial=[{asset:'grass_block',position:[0,0,0]}];
+ let blocks=initial;
+ const command=createVoxelWorldEditCommand({
+  getBlocks:()=>blocks,
+  nextBlocks:[{asset:'stone',position:[1,0,0]}],
+  setBlocks:value=>{if(value.some(block=>block.asset==='stone'))throw new Error('preview failed');blocks=value;}
+ });
+ await assert.rejects(bus.execute(command),/preview failed/);
+ assert.deepEqual(blocks,initial);
+});
+
+test('world preview is built before the active rendered group is replaced',async()=>{
+ const source=await readFile(new URL('../src/studio.js',import.meta.url),'utf8');
+ const start=source.indexOf('function replaceGeneratedWorldBlocks');
+ const end=source.indexOf('async function executeVoxelEdit',start);
+ const replacement=source.slice(start,end);
+ assert.ok(replacement.indexOf('const next=buildEnvironmentPreview(blocks)')<replacement.indexOf('root.add(next)'));
+ assert.ok(replacement.indexOf('root.add(next)')<replacement.indexOf('root.remove(previous)'));
+});
