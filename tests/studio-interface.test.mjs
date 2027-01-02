@@ -24,3 +24,26 @@ test('studio refresh includes responsive docks and reduced-motion support',async
  assert.match(css,/\.camera-shelf/);
  assert.match(css,/\.workspace-tabs button\[aria-pressed=true\]/);
 });
+
+
+test('world editor exposes undoable duplicate and delete actions with safe shortcuts',async()=>{
+ const workspace=await read('src/core/Workspace.js');
+ const studio=await read('src/studio.js');
+ const commands=await read('src/core/SceneEditingTools.js');
+ assert.match(workspace,/createSceneEditingCommands/);
+ assert.match(workspace,/sceneCommands\.duplicate\(selected\)/);
+ assert.match(workspace,/sceneCommands\.remove\(selected\)/);
+ assert.match(workspace,/e\.ctrlKey\|\|e\.metaKey/);
+ assert.match(workspace,/e\.target\.closest\?\.\('\[contenteditable="true"\]'\)/);
+ assert.match(studio,/root, camera, renderer/);
+ assert.match(studio,/selectObject:selectSceneObject/);
+ assert.match(commands,/type: 'scene:duplicate'/);
+ assert.match(commands,/type: 'scene:delete'/);
+});
+
+test('world editor clears inspector and gizmo selection after deleting an object',async()=>{
+ const studio=await read('src/studio.js');
+ assert.match(studio,/function selectSceneObject\(object\)\{if\(!object\)\{selectedObject=null;workspace\?\.attach\(null\)/);
+ assert.match(studio,/visibilityInput\.disabled=true/);
+ assert.match(studio,/\$\('#apply-transform'\)\.disabled=true/);
+});
