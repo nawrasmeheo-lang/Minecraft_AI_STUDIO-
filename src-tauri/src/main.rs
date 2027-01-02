@@ -42,13 +42,23 @@ fn scan_page(scan_id: u64, limit: usize, state: State<Runtime>) -> Result<Page,S
     let name = entry.file_name();
     let ext = Path::new(&name).extension().and_then(|s| s.to_str()).unwrap_or("");
     if ext.eq_ignore_ascii_case("blend") || ext.eq_ignore_ascii_case("mimodel") {
-     names.push(name.to_string_lossy().into_owned());
+     names.push(entry.path().to_string_lossy().into_owned());
     }
    }
   }
  }
  if done { scans.remove(&scan_id); }
  Ok(Page { scan_id, names, done })
+}
+#[tauri::command]
+fn read_model_file(path: String) -> Result<String,String> {
+ let file = Path::new(&path);
+ if !file.is_file() || !file.extension().and_then(|s|s.to_str()).is_some_and(|s|s.eq_ignore_ascii_case("mimodel")) {
+  return Err("Select a valid .mimodel file".into());
+ }
+ let meta = fs::metadata(file).map_err(err)?;
+ if meta.len() > 32 * 1024 * 1024 { return Err("Model file exceeds 32 MB".into()); }
+ fs::read_to_string(file).map_err(err)
 }
 #[tauri::command]
 fn close_scan(scan_id: u64, state: State<Runtime>) -> Result<(),String> {
@@ -122,6 +132,6 @@ fn cancel_render(job_id: u64, state: State<Runtime>) -> Result<(),String> {
 }
 fn main() {
  tauri::Builder::default().manage(Runtime::default())
- .invoke_handler(tauri::generate_handler![start_scan,scan_page,close_scan,save_settings,load_settings,save_api_key,load_api_key,render_blend,render_status,cancel_render])
+ .invoke_handler(tauri::generate_handler![start_scan,scan_page,read_model_file,close_scan,save_settings,load_settings,save_api_key,load_api_key,render_blend,render_status,cancel_render])
  .run(tauri::generate_context!()).expect("Tauri startup failed");
 }
