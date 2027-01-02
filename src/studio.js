@@ -325,6 +325,7 @@ aiAssistantRunButton.onclick=()=>{
  if(mode!=='visual'&&!prompt){status('#ai-status','اكتب وصفاً للمهمة أولاً.');$('#direction').focus();return;}
  if(mode==='animation'){$('#generate').click();return;}
  if(mode==='world'){worldBuilder.querySelector('#world-ai-prompt').value=prompt;worldBuilder.querySelector('#world-ai-generate').click();return;}
+ if(mode==='world-edit'){worldBuilder.querySelector('#world-ai-prompt').value=prompt;const edit=worldBuilder.querySelector('#world-ai-update');if(edit.disabled){status('#ai-status','أنشئ أو استورد عالماً أولاً حتى تتمكن من تعديله.');return;}edit.click();return;}
  if(mode==='scene'||mode==='model'){aiCommandMode=mode;toolButton.click();return;}
  if(mode==='visual'){visualSceneButton.click();return;}
  status('#ai-status','نوع المهمة غير معروف.');
