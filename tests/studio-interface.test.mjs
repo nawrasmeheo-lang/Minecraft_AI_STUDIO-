@@ -47,3 +47,16 @@ test('world editor clears inspector and gizmo selection after deleting an object
  assert.match(studio,/visibilityInput\.disabled=true/);
  assert.match(studio,/\$\('#apply-transform'\)\.disabled=true/);
 });
+
+
+test('world editor supports deselection, hierarchy navigation, and transform locking',async()=>{
+ const workspace=await read('src/core/Workspace.js');
+ const commands=await read('src/core/SceneEditingTools.js');
+ assert.match(workspace,/إلغاء التحديد/);
+ assert.match(workspace,/تحديد العنصر الأب/);
+ assert.match(workspace,/تحديد أول عنصر فرعي/);
+ assert.match(workspace,/sceneCommands\.setTransformLocked\(selected\)/);
+ assert.match(workspace,/store\.removeEventListener\('change',syncGizmoSelection\)/);
+ assert.match(commands,/type: 'scene:transform-lock'/);
+ assert.match(commands,/object\.userData\.transformLocked = locked/);
+});
