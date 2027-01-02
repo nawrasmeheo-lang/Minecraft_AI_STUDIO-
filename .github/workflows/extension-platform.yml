@@ -21,6 +21,11 @@ on:
       - 'src/core/SceneEditingTools.js'
       - 'tests/scene-editing-tools.test.js'
       - 'tests/studio-interface.test.mjs'
+      - 'src/core/VoxelBuildTools.js'
+      - 'tests/voxel-build-tools.test.js'
+      - 'src/core/ModelPresets.js'
+      - 'tests/model-presets.test.js'
+      - 'tests/voxel-world-editor.test.mjs'
       - 'src-tauri/src/lib.rs'
       - 'addons/**'
       - 'examples/python-addons/**'
@@ -63,7 +68,7 @@ jobs:
           node --check src/studio.js
           node --check addons/studio_power_demo.js
       - name: Test extension platform
-        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs
+        run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js tests/AddonPackageManager.test.js tests/ExtensionProviderLifecycle.test.js tests/scene-editing-tools.test.js tests/studio-interface.test.mjs tests/voxel-build-tools.test.js tests/voxel-world-editor.test.mjs tests/model-presets.test.js
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
       - name: Install Tauri Linux dependencies
