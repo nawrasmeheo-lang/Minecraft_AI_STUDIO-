@@ -127,8 +127,8 @@ export async function requestStory({endpoint,model,key,keys,models,direction,cat
  return runGeminiWithFallback({keys:keyCandidates,models:modelCandidates,signal,shouldRetry:error=>[400,401,403,404].includes(Number(error?.status))||isRetryableAIError(error),request:async({key:activeKey,model:activeModel,signal:requestSignal})=>{
   let response;
   if(gemini){
-   const base=url.toString().replace(/\\/$/,'');
-   const target=/\\/models\\/[^/]+:(?:generateContent|streamGenerateContent)$/.test(url.pathname)?base:base+'/'+encodeURIComponent(activeModel)+':generateContent';
+   const base=url.toString().replace(/\/$/,'');
+   const target=/\/models\/[^/]+:(?:generateContent|streamGenerateContent)$/.test(url.pathname)?base:base+'/'+encodeURIComponent(activeModel)+':generateContent';
    response=await fetchImpl(target,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':activeKey},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM+' '+EPISODE_RULES}]},contents:[{role:'user',parts:[{text:userContent}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}}),signal:requestSignal});
   }else{
    response=await fetchImpl(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+activeKey},body:JSON.stringify({model:activeModel,temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:SYSTEM+' '+EPISODE_RULES},{role:'user',content:userContent}]}),signal:requestSignal});
