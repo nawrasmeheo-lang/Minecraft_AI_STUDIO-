@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editDirectKeys, replaceTrackKeysCommand } from '../src/core/TimelineEdit.js';
+import { editDirectKeys, replaceTrackKeysCommand, setTrackKeyInterpolation } from '../src/core/TimelineEdit.js';
 
 test('motion key edits move selected keys while preserving key payloads', () => {
   const keys = [
@@ -63,4 +63,25 @@ test('selected motion keys reverse timing without changing their values', () => 
     { frame: 8, value: [10] }
   ]);
   assert.deepEqual(keys.map(key => key.frame), [2, 4, 8]);
+});
+
+
+test('selected motion keys can change interpolation without changing payloads', () => {
+  const keys = [
+    { frame: 2, value: [1, 2, 3], tag: 'keep' },
+    { frame: 5, value: [4, 5, 6], interpolation: 'linear' },
+    { frame: 9, value: [7, 8, 9] }
+  ];
+  const smoothed = setTrackKeyInterpolation(keys, [2, 9], 'easeInOut');
+  assert.equal(smoothed[0].interpolation, 'easeInOut');
+  assert.equal(smoothed[2].interpolation, 'easeInOut');
+  assert.equal(smoothed[0].tag, 'keep');
+  assert.equal(smoothed[1].interpolation, 'linear');
+  assert.equal(keys[0].interpolation, undefined);
+});
+
+test('motion interpolation rejects unknown modes and missing selected keys', () => {
+  const keys = [{ frame: 1, value: [0] }];
+  assert.throws(() => setTrackKeyInterpolation(keys, [1], 'spring'), /غير صالح/);
+  assert.throws(() => setTrackKeyInterpolation(keys, [2], 'step'), /غير موجودة/);
 });

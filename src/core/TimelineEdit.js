@@ -83,3 +83,13 @@ export function reverseTrackKeys(keys, frames) {
  const reversed = keys.map(key => selected.has(key.frame) ? { ...structuredClone(key), frame: start + end - key.frame } : structuredClone(key));
  return reversed.sort((a,b)=>a.frame-b.frame);
 }
+
+
+/** Change interpolation for explicitly selected imported motion keys. */
+export function setTrackKeyInterpolation(keys, frames, interpolation) {
+ const allowed = new Set(['linear','step','easeIn','easeOut','easeInOut']);
+ if (!Array.isArray(keys) || !Array.isArray(frames) || !frames.length || !allowed.has(interpolation)) throw Error('إعداد الاستيفاء غير صالح');
+ const selected = new Set(frames);
+ if (selected.size !== frames.length || keys.filter(key => selected.has(key.frame)).length !== selected.size) throw Error('بعض المفاتيح المحددة غير موجودة');
+ return keys.map(key => selected.has(key.frame) ? { ...structuredClone(key), interpolation } : structuredClone(key)).sort((a,b)=>a.frame-b.frame);
+}
