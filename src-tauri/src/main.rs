@@ -73,23 +73,23 @@ fn load_settings(app: AppHandle) -> Result<Settings,String> {
  if !path.exists() { return Ok(Settings::default()); }
  serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
 }
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn key_entry() -> Result<keyring::Entry,String> { keyring::Entry::new("MinecraftAIStudio", "api-key").map_err(err) }
 #[tauri::command]
 fn save_api_key(api_key: String) -> Result<(),String> {
- #[cfg(windows)] {
+ #[cfg(any(windows, target_os = "macos", target_os = "linux"))] {
   if api_key.is_empty() {
    match key_entry()?.delete_credential() { Ok(()) | Err(keyring::Error::NoEntry) => Ok(()), Err(e) => Err(err(e)) }
   } else { key_entry()?.set_password(&api_key).map_err(err) }
  }
- #[cfg(not(windows))] { let _ = api_key; Err("Secure API storage is only configured on Windows".into()) }
+ #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))] { let _ = api_key; Err("Secure API storage is unavailable on this platform".into()) }
 }
 #[tauri::command]
 fn load_api_key() -> Result<Option<String>,String> {
  #[cfg(windows)] {
   match key_entry()?.get_password() { Ok(v) => Ok(Some(v)), Err(keyring::Error::NoEntry) => Ok(None), Err(e) => Err(err(e)) }
  }
- #[cfg(not(windows))] { Err("Secure API storage is only configured on Windows".into()) }
+ #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))] { Err("Secure API storage is unavailable on this platform".into()) }
 }
 #[tauri::command]
 fn render_blend(blender_path: String, blend_path: String, output_path: String, state: State<Runtime>) -> Result<u64,String> {
