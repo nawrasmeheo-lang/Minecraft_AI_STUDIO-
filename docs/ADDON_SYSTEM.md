@@ -86,6 +86,27 @@ result to stdout. The runtime uses the interpreter named by `MCAI_PYTHON`, or `p
 (`python` on Windows), with isolated mode enabled. Input is limited to 32 KB, the entry file
 to 2 MB and the JSON output to 2 MB. Python must be installed separately.
 
+For a Python-first extension, create a small JavaScript manifest wrapper with
+`createPythonAddon` from `src/core/PythonAddonAdapter.js`:
+
+```js
+import { createPythonAddon } from "../src/core/PythonAddonAdapter.js";
+export default createPythonAddon({
+  manifest: {
+    id: "python_example",
+    name: "Python Example",
+    version: "1.0.0",
+    capabilities: ["python.run", "ui.modify", "scene.write", "ai.provider", "assets.provider"]
+  },
+  entry: "main.py"
+});
+```
+
+The Python adapter reads the `register` JSON response and can contribute buttons,
+an AI provider, an asset provider, and simple declarative scene operations (add/remove).
+Button actions and provider calls are routed back to the Python entry point as JSON actions.
+See `examples/python-addons/main.py` for a working protocol example.
+
 **Security:** Python code is native code running with the user's OS permissions. The app-data
 path check prevents path traversal; it is not a process sandbox. Grant `python.run` only to
 extensions you trust. A restricted OS-level sandbox and package/dependency manager are future
