@@ -75,3 +75,16 @@ test('world root and detached objects cannot be removed or duplicated', () => {
   assert.throws(() => commands.remove(detached), /scene/i);
   assert.throws(() => commands.duplicate(detached), /scene/i);
 });
+
+
+test('transform lock is reversible and keeps the object identity',async()=>{
+ const { store, bus, mesh, commands } = fixture();
+ const command = commands.setTransformLocked(mesh, true);
+ await bus.execute(command);
+ assert.equal(mesh.userData.transformLocked, true);
+ await bus.undo();
+ assert.equal(mesh.userData.transformLocked, undefined);
+ await bus.redo();
+ assert.equal(mesh.userData.transformLocked, true);
+ assert.equal(store.registry.get(mesh.uuid), mesh);
+});
