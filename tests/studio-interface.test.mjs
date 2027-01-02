@@ -89,3 +89,15 @@ test('asset workbench updates selected motion cards when dropdown changes',async
  const workbench=await read('src/core/AssetWorkbench.js');
  assert.match(workbench,/motions\.addEventListener\('change',renderCards\)/);
 });
+
+test('animation timeline exposes accessible scrubbing, range playback and key navigation',async()=>{
+ const s=await read('src/studio.js'),css=await read('src/styles.css');
+ assert.match(s,/playbackFrameInRange/);
+ assert.match(s,/aria-label','مؤشر خط الزمن'/);
+ assert.match(s,/الانتقال إلى المفتاح السابق/);
+ assert.match(s,/تعيين البداية/);
+ assert.match(s,/ذهاب وإياب/);
+ assert.match(s,/event\.code==='Space'/);
+ assert.match(css,/\.timeline-playhead/);
+ assert.match(css,/\.playback-edit-tools/);
+});

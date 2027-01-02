@@ -40,3 +40,12 @@ Set width, height, and depth from 0.1 to 64 units, choose a material color, and 
 - Mesh prop design: the existing quick modeler and its draft workflow.
 - Arbitrary imported OBJ worlds remain editable as ordinary Three.js scene objects, not as Minecraft blocks.
 - No runtime package is added for these tools.
+
+## تحسينات التحريك والتفاعل
+
+- اسحب مسطرة خط الزمن للتنقل المباشر بين الإطارات، ويمكن تشغيلها بلوحة المفاتيح بأسهم الاتجاه وHome/End.
+- انتقل إلى المفتاح السابق أو التالي، مع الرجوع إلى خطوة إطار واحدة عند عدم وجود مفتاح مجاور.
+- حدد بداية ونهاية نطاق التشغيل، أو امسح النطاق للعودة إلى كامل الحركة.
+- أنماط التشغيل: تكرار النطاق، تشغيل مرة واحدة، أو ذهاب وإياب.
+- اختصارات التشغيل: Space للتشغيل/الإيقاف المؤقت، والأسهم للتقدم إطاراً أو الرجوع إطاراً.
+- يحافظ التشغيل على النطاق المختار، ولا يتجاوز نقاط البداية والنهاية.
