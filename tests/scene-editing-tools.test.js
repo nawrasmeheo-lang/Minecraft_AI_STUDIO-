@@ -88,3 +88,19 @@ test('transform lock is reversible and keeps the object identity',async()=>{
  assert.equal(mesh.userData.transformLocked, true);
  assert.equal(store.registry.get(mesh.uuid), mesh);
 });
+
+
+test('stale scene commands reject before changing detached objects',async()=>{
+ const first=fixture();
+ const remove=first.commands.remove(first.mesh);
+ first.parent.remove(first.mesh);
+ await assert.rejects(first.bus.execute(remove),/scene/i);
+ assert.equal(first.mesh.parent,null);
+ assert.equal(first.store.registry.get(first.mesh.uuid),first.mesh);
+
+ const second=fixture();
+ const duplicate=second.commands.duplicate(second.mesh);
+ second.parent.remove(second.mesh);
+ await assert.rejects(second.bus.execute(duplicate),/scene/i);
+ assert.equal(second.parent.children.length,0);
+});
