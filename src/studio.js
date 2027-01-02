@@ -778,21 +778,19 @@ worldBuilder.querySelector('#world-generate').onclick=()=>{
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
  finally{button.disabled=false;}
 };
-worldBuilder.querySelector('#world-sculpt-apply').onclick=()=>{
+worldBuilder.querySelector('#world-sculpt-apply').onclick=async()=>{
  if(!generatedWorld)return;const button=worldBuilder.querySelector('#world-sculpt-apply');button.disabled=true;
  try{
   const blocks=collectVoxelBlocks(generatedWorld),nextBlocks=sculptVoxelTerrain(blocks,{operation:worldValue('world-sculpt-operation'),center:[Number(worldValue('world-sculpt-x')),Number(worldValue('world-sculpt-z'))],radius:Number(worldValue('world-sculpt-radius')),strength:Number(worldValue('world-sculpt-strength')),material:worldValue('world-sculpt-material'),falloff:worldValue('world-sculpt-falloff')});
-  const next=buildEnvironmentPreview(nextBlocks);root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=next;generatedWorld.name='Edited generated world';generatedWorld.userData.generatedWorld=true;generatedWorldSpec=null;worldBuilder.querySelector('#world-ai-update').disabled=true;root.add(generatedWorld);setFrame(frame);tree();
-  worldBuilder.querySelector('#world-builder-status').textContent='Terrain updated · '+nextBlocks.length.toLocaleString()+' blocks';
+  await executeVoxelEdit(nextBlocks,'تعديل التضاريس');
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;}
  finally{button.disabled=false;}
 };
-worldBuilder.querySelector('#world-scatter-apply').onclick=()=>{
+worldBuilder.querySelector('#world-scatter-apply').onclick=async()=>{
  if(!generatedWorld)return;const button=worldBuilder.querySelector('#world-scatter-apply');button.disabled=true;
  try{
   const blocks=collectVoxelBlocks(generatedWorld),nextBlocks=scatterVoxelDetails(blocks,{kind:worldValue('world-scatter-kind'),count:Number(worldValue('world-scatter-count')),seed:Number(worldValue('world-seed')),area:Number(worldValue('world-size'))});
-  const next=buildEnvironmentPreview(nextBlocks);root.remove(generatedWorld);disposeAsset(generatedWorld);generatedWorld=next;generatedWorld.name='Detailed generated world';generatedWorld.userData.generatedWorld=true;generatedWorldSpec=null;worldBuilder.querySelector('#world-ai-update').disabled=true;root.add(generatedWorld);setFrame(frame);tree();
-  worldBuilder.querySelector('#world-builder-status').textContent='Added '+worldValue('world-scatter-kind')+' · '+nextBlocks.length.toLocaleString()+' blocks';
+  await executeVoxelEdit(nextBlocks,'إضافة تفاصيل إلى العالم');
  }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;}
  finally{button.disabled=false;}
 };
