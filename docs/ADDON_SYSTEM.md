@@ -45,7 +45,7 @@ Dependencies must be installed, compatible and enabled first.
 
 The user must grant every requested capability before activation. Revoking a capability
 disables the add-on before access is removed, allowing its cleanup hook to reverse side effects.
-Storage keys are prefixed with the add-on ID.
+Granted capabilities persist across app restarts and can be revoked from the manager. Storage keys are prefixed with the add-on ID.
 
 ## Runtime API
 

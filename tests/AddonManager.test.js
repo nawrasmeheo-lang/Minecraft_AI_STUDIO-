@@ -31,3 +31,11 @@ test('rolls back resources when activation fails after making changes',async()=>
  await assert.rejects(manager.enable('partial_plugin'),/activation interrupted/);
  assert.equal(tracks.has('partial-track'),false);
 });
+
+test('persists user-granted capabilities across manager restarts',()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key),get length(){return values.size;},key:index=>[...values.keys()][index]??null};
+ const api=createMCStudioAPI({getBones:()=>[],getTimeline:()=>({}),getDirector:()=>({})});
+ const first=new AddonManager(api,{storage});first.register(plugin());first.grant('test_plugin',['storage','timeline.write']);
+ const second=new AddonManager(api,{storage});second.register(plugin());
+ assert.deepEqual(second.missingPermissions('test_plugin'),[]);
+});
