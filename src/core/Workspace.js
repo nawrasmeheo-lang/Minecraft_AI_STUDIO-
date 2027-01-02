@@ -41,6 +41,16 @@ export function mountWorkspace({host,scene,root,camera,renderer,orbit,store,bus,
  duplicateButton.setAttribute('aria-keyshortcuts','Control+D Meta+D');
  const deleteButton=button('حذف المحدد','حذف العنصر المحدد (Delete)',()=>runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');await bus.execute(sceneCommands.remove(selected));selectObject(null);}));
  deleteButton.setAttribute('aria-keyshortcuts','Delete Backspace');
+ const clearSelectionButton=button('إلغاء التحديد','إلغاء تحديد العنصر الحالي (Escape)',()=>selectObject(null));
+ clearSelectionButton.setAttribute('aria-keyshortcuts','Escape');
+ const parentButton=button('الأب','تحديد العنصر الأب ([)',()=>{const selected=getSelected();if(selected?.parent&&selected.parent!==root)selectObject(selected.parent);});
+ parentButton.setAttribute('aria-keyshortcuts','[');
+ const childButton=button('الابن','تحديد أول عنصر فرعي (])',()=>{const selected=getSelected();if(selected?.children?.length)selectObject(selected.children.find(child=>child.visible)??selected.children[0]);});
+ childButton.setAttribute('aria-keyshortcuts',']');
+ const lockButton=button('قفل التحويل','منع تحريك أو تدوير أو تحجيم العنصر المحدد',()=>runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');await bus.execute(sceneCommands.setTransformLocked(selected));syncGizmoSelection();updateLockButton();}));
+ function updateLockButton(){const locked=Boolean(getSelected()?.userData?.transformLocked);lockButton.textContent=locked?'فتح التحويل':'قفل التحويل';lockButton.setAttribute('aria-pressed',String(locked));}
+ function syncGizmoSelection(){const selected=getSelected();let inside=false;for(let node=selected;node;node=node.parent)if(node===root){inside=true;break;}if(!inside||selected.userData.transformLocked){gizmo.detach();gizmo.enabled=false;}else{if(gizmo.object!==selected)gizmo.attach(selected);gizmo.enabled=true;}updateLockButton();draw();}
+ store.addEventListener('change',syncGizmoSelection);
  const quality=document.createElement('select');quality.setAttribute('aria-label','جودة العرض');quality.title='جودة العرض';for(const [id,label] of [['low','أداء'],['balanced','متوازن'],['high','تفاصيل']])quality.add(new Option(label,id));tools.append(quality);
  const profiles={low:.75,balanced:1,high:1.5};
  function setQuality(){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,profiles[quality.value]));renderer.setSize(Math.max(1,host.clientWidth),Math.max(1,host.clientHeight),false);draw();try{localStorage.setItem('studio-quality',quality.value);}catch{}}
@@ -76,11 +86,14 @@ export function mountWorkspace({host,scene,root,camera,renderer,orbit,store,bus,
   if(key==='f'&&!e.altKey)frameObject(getSelected());
   if((e.ctrlKey||e.metaKey)&&key==='d'){e.preventDefault();runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');const copy=await bus.execute(sceneCommands.duplicate(selected));selectObject(copy);});}
   if((e.key==='Delete'||e.key==='Backspace')&&!e.ctrlKey&&!e.metaKey&&!dragging){e.preventDefault();runSceneAction(async()=>{const selected=getSelected();if(!selected)throw new Error('اختر عنصراً أولاً');await bus.execute(sceneCommands.remove(selected));selectObject(null);});}
+  if(e.key==='['){const selected=getSelected();if(selected?.parent&&selected.parent!==root)selectObject(selected.parent);}
+  if(e.key===']'){const selected=getSelected();if(selected?.children?.length)selectObject(selected.children.find(child=>child.visible)??selected.children[0]);}
   if(e.key==='Escape'&&studio.dataset.presentation==='true'){studio.dataset.presentation='false';presentationButton.textContent='عرض موسّع';presentationButton.setAttribute('aria-pressed','false');try{localStorage.setItem('studio-presentation','false');}catch{}}
-  if(e.key==='Escape'&&dragging&&before&&gizmo.object){apply(gizmo.object,before);gizmo.detach();attach(getSelected());before=null;draw();}
+  else if(e.key==='Escape'&&dragging&&before&&gizmo.object){apply(gizmo.object,before);gizmo.detach();attach(getSelected());before=null;draw();}
+  else if(e.key==='Escape'&&!dragging)selectObject(null);
   if((e.ctrlKey||e.metaKey)&&key==='z'){e.preventDefault();(e.shiftKey?bus.redo():bus.undo()).then(refresh).catch(console.error);}
  }
  try{const savedView=localStorage.getItem('studio-camera-view');if(cameraViews.some(([id])=>id===savedView))viewButtons.find(([id])=>id===savedView)?.[1].click();const savedPresentation=localStorage.getItem('studio-presentation');if(savedPresentation==='true')presentationButton.click();}catch{}
  window.addEventListener('keydown',keyboard);
- return {attach,setCamera(next){gizmo.camera=next;gizmo.raycaster.camera=next;},get dragging(){return dragging;},dispose(){window.removeEventListener('keydown',keyboard);if(isolated)for(const [object,visible] of isolated)object.visible=visible;gizmo.dispose();scene.remove(helper,axis);axis.geometry.dispose();axis.material.dispose();nav.remove();cameraShelf.remove();tools.remove();}};
+ return {attach,setCamera(next){gizmo.camera=next;gizmo.raycaster.camera=next;},get dragging(){return dragging;},dispose(){window.removeEventListener('keydown',keyboard);store.removeEventListener('change',syncGizmoSelection);if(isolated)for(const [object,visible] of isolated)object.visible=visible;gizmo.dispose();scene.remove(helper,axis);axis.geometry.dispose();axis.material.dispose();nav.remove();cameraShelf.remove();tools.remove();}};
 }
