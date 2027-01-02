@@ -39,3 +39,26 @@ test('two-point voxel tools cancel their pending endpoint on Escape',async()=>{
  assert.match(source,/Escape/);
  assert.match(source,/cancelVoxelBuild/);
 });
+
+
+test('terrain sculpt and detail scatter results use undoable voxel world commands',async()=>{
+ const {sculptVoxelTerrain,scatterVoxelDetails}=await import('../src/core/WorldSculptor.js');
+ const store=new ProjectStore(),bus=new CommandBus(store);
+ const initial=[];for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++)initial.push({asset:'grass_block',position:[x,0,z]});
+ let blocks=initial;
+ const sculpted=sculptVoxelTerrain(initial,{operation:'raise',center:[0,0],radius:1,strength:2});
+ await bus.execute(createVoxelWorldEditCommand({getBlocks:()=>blocks,setBlocks:value=>{blocks=value;},nextBlocks:sculpted,label:'terrain'}));
+ assert.notDeepEqual(blocks,initial);
+ await bus.undo();assert.deepEqual(blocks,initial);
+ await bus.redo();assert.deepEqual(blocks,sculpted);
+ const scattered=scatterVoxelDetails(initial,{kind:'flowers',count:3,seed:5,area:8});
+ await bus.execute(createVoxelWorldEditCommand({getBlocks:()=>blocks,setBlocks:value=>{blocks=value;},nextBlocks:scattered,label:'scatter'}));
+ assert.deepEqual(blocks,scattered);
+ await bus.undo();assert.deepEqual(blocks,sculpted);
+});
+
+test('terrain and scatter UI handlers share the undoable world replacement path',async()=>{
+ const source=await readFile(new URL('../src/studio.js',import.meta.url),'utf8');
+ assert.match(source,/await executeVoxelEdit\(nextBlocks,'تعديل التضاريس'\)/);
+ assert.match(source,/await executeVoxelEdit\(nextBlocks,'إضافة تفاصيل إلى العالم'\)/);
+});
