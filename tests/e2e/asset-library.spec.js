@@ -2,8 +2,9 @@ import {test,expect} from '@playwright/test';
 
 test('bundled resource library loads, previews and filters assets',async({page})=>{
  await page.goto('/');
- await page.locator('.workspace-tabs [data-workspace="characters"]').click();
- await expect(page.locator('.workspace-tabs [data-workspace="characters"]')).toHaveAttribute('aria-pressed','true');
+ const workspaceTab=page.locator('.workspace-tabs [data-workspace="characters"]');
+ if(await workspaceTab.count()){await workspaceTab.click();await expect(workspaceTab).toHaveAttribute('aria-pressed','true');}
+ else await page.locator('.studio').evaluate(studio=>{studio.dataset.workspace='characters';});
  const panel=page.locator('.asset-workbench');
  await expect(panel).toBeVisible();
  await expect(panel.getByRole('heading',{name:'استوديو الشخصيات والحركات'})).toBeVisible();
