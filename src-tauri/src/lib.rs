@@ -147,8 +147,17 @@ fn run_python_plugin(app: AppHandle, plugin_id: String, entry: String, input: se
  let input_json=serde_json::to_string(&input).map_err(err)?;
  if input_json.len()>32*1024 { return Err("Python input exceeds 32 KB".into()); }
  let addons=app.path().app_data_dir().map_err(err)?.join("addons");
- let root=addons.join(&plugin_id);
+ let canonical_addons=fs::canonicalize(&addons).map_err(err)?;
+ let root=canonical_addons.join(&plugin_id);
  let canonical_root=fs::canonicalize(&root).map_err(err)?;
+ if !canonical_root.starts_with(&canonical_addons) { return Err("Add-on directory escapes the managed package store".into()); }
+ let manifest_path=canonical_root.join("manifest.json");
+ let manifest_bytes=fs::read(&manifest_path).map_err(err)?;
+ if manifest_bytes.len()>64*1024 { return Err("Add-on manifest exceeds 64 KB".into()); }
+ let manifest:serde_json::Value=serde_json::from_slice(&manifest_bytes).map_err(err)?;
+ if manifest.get("id").and_then(|v|v.as_str())!=Some(plugin_id.as_str()) { return Err("Add-on manifest ID does not match its package folder".into()); }
+ let allowed=manifest.get("capabilities").and_then(|v|v.as_array()).map(|caps|caps.iter().any(|cap|cap.as_str()==Some("python.run"))).unwrap_or(false);
+ if !allowed { return Err("Add-on manifest does not declare python.run".into()); }
  let script=fs::canonicalize(canonical_root.join(relative)).map_err(err)?;
  if !script.starts_with(&canonical_root) || !script.is_file() { return Err("Python entry escapes its add-on folder".into()); }
  let metadata=fs::metadata(&script).map_err(err)?;
