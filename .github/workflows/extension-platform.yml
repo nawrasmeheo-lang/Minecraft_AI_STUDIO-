@@ -24,6 +24,10 @@ on:
       - 'src/core/VoxelBuildTools.js'
       - 'tests/voxel-build-tools.test.js'
       - 'src/core/ModelPresets.js'
+      - 'src/core/SimpleModeler.js'
+      - 'src/core/WorldSculptor.js'
+      - 'docs/WORLD_EDITOR.md'
+      - 'docs/BUILD_AND_DESIGN_TOOLS.md'
       - 'tests/model-presets.test.js'
       - 'tests/voxel-world-editor.test.mjs'
       - 'src-tauri/src/lib.rs'
@@ -65,6 +69,9 @@ jobs:
           node --check src/core/AssetWorkbench.js
           node --check src/core/Workspace.js
           node --check src/core/SceneEditingTools.js
+          node --check src/core/VoxelBuildTools.js
+          node --check src/core/ModelPresets.js
+          node --check src/core/SimpleModeler.js
           node --check src/studio.js
           node --check addons/studio_power_demo.js
       - name: Test extension platform
