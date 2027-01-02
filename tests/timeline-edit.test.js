@@ -18,3 +18,16 @@ test('pose insertion replaces same frame and preserves ordering',()=>{const p={p
 test('direct animation keys upsert same-frame fields without duplicates',async()=>{const {upsertDirectKey}=await import('../src/core/TimelineEdit.js');const a=upsertDirectKey([],10,{position:[1,2,3]});const b=upsertDirectKey(a,10,{rotation:[0,45,0]});const d=upsertDirectKey(b,4,{position:[0,0,0],rotation:[0,0,0]});assert.deepEqual(d.map(k=>k.frame),[4,10]);assert.deepEqual(d[1],{frame:10,position:[1,2,3],rotation:[0,45,0]});assert.throws(()=>upsertDirectKey(d,-1,{rotation:[0,0,0]}));assert.throws(()=>upsertDirectKey(d,11,{position:[0,0]}));});
 
 test('direct track sampling tolerates legacy duplicate and malformed frames',async()=>{const {sampleDirectField}=await import('../src/core/TimelineEdit.js');const keys=[{frame:0,position:[0,0,0]},{frame:10,position:[10,0,0]},{frame:10,position:[20,0,0]},{frame:NaN,position:[99,0,0]},{frame:20,position:[30,0,0]}];assert.deepEqual(sampleDirectField(keys,'position',10),[20,0,0]);assert.deepEqual(sampleDirectField(keys,'position',15),[25,0,0]);assert.equal(sampleDirectField(keys,'scale',5),null);});
+
+
+test('direct key operations reject malformed and duplicate frame data',()=>{
+ assert.throws(()=>moveDirectKey([{frame:1},{frame:1}],1,2));
+ assert.throws(()=>moveDirectKey([{frame:1}],Number.NaN,2));
+ assert.throws(()=>pasteDirectKeys([],[{frame:1},{frame:1}],4));
+ assert.throws(()=>insertPoseKey([],0,{position:[0,Number.NaN,0],rotation:[0,0,0]}));
+});
+test('direct replacement validates frames before creating an undo command',()=>{
+ const object={userData:{aiKeys:[{frame:1}]}};
+ assert.throws(()=>replaceKeysCommand(object,[{frame:1},{frame:1}]));
+ assert.deepEqual(object.userData.aiKeys,[{frame:1}]);
+});

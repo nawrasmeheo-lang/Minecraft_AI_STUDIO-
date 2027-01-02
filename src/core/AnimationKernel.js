@@ -16,9 +16,14 @@ export function evaluateTrack(track,frame){
  return a.value.map((v,i)=>v+(b.value[i]-v)*t);
 }
 export function editKeys(track,operation,selection,amount=0){
- if(!['delete','move','reverse'].includes(operation))throw Error('Invalid key operation');const ids=new Set(selection);const keys=track.keys.filter(k=>operation!=='delete'||!ids.has(k.frame)).map(k=>({...k,frame:ids.has(k.frame)&&operation==='move'?k.frame+amount:k.frame}));
- if(operation==='reverse'){const selected=keys.filter(k=>ids.has(k.frame));if(selected.length){const a=Math.min(...selected.map(k=>k.frame)),b=Math.max(...selected.map(k=>k.frame));selected.forEach(k=>k.frame=a+(b-k.frame));}}
- return normalizeTrack({...track,keys});
+ if(!['delete','move','reverse'].includes(operation)||!Array.isArray(selection))throw Error('Invalid key operation');
+ if(operation==='move'&&!Number.isSafeInteger(amount))throw Error('Invalid key offset');
+ const source=normalizeTrack(track),ids=new Set(selection);
+ if(ids.size!==selection.length||[...ids].some(frame=>!Number.isSafeInteger(frame)||!source.keys.some(key=>key.frame===frame)))throw Error('Invalid key selection');
+ let keys=source.keys.filter(key=>operation!=='delete'||!ids.has(key.frame)).map(key=>({...key,frame:ids.has(key.frame)&&operation==='move'?key.frame+amount:key.frame}));
+ if(operation==='reverse'){const selected=keys.filter(key=>ids.has(key.frame));if(selected.length){const start=selected[0].frame,end=selected.at(-1).frame;keys=keys.map(key=>ids.has(key.frame)?{...key,frame:start+(end-key.frame)}:key);}}
+ if(operation==='move'&&keys.some(key=>!Number.isSafeInteger(key.frame)||key.frame<0))throw Error('Invalid key destination');
+ return normalizeTrack({...source,keys});
 }
 export function captureRest(root){const map={};root.traverse(o=>{map[o.userData.modelId||o.uuid]={position:o.position.toArray(),quaternion:o.quaternion.toArray(),scale:o.scale.toArray(),name:o.name};});return map;}
 export function verifiedRig(root,metadata){

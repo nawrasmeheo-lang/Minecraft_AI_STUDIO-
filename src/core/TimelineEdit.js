@@ -1,10 +1,12 @@
 // Reversible editing of direct object keyframes.
 export function moveDirectKey(keys,from,to){
- if(!Number.isInteger(to)||to<0||to>36000)throw Error('الإطار خارج النطاق');
+ if(!Array.isArray(keys)||!Number.isSafeInteger(from)||from<0||from>36000||!Number.isSafeInteger(to)||to<0||to>36000)throw Error('الإطار خارج النطاق');
+ const frames=keys.map(key=>key?.frame);
+ if(keys.some(key=>!key||typeof key!=='object'||Array.isArray(key))||frames.some(frame=>!Number.isSafeInteger(frame)||frame<0||frame>36000)||new Set(frames).size!==frames.length)throw Error('مسار المفاتيح غير صالح');
  if(from===to)return structuredClone(keys);
- if(keys.some(k=>k.frame===to))throw Error('يوجد مفتاح في الإطار الهدف');
- if(!keys.some(k=>k.frame===from))throw Error('المفتاح غير موجود');
- return keys.map(k=>k.frame===from?{...k,frame:to}:structuredClone(k)).sort((a,b)=>a.frame-b.frame);
+ if(frames.includes(to))throw Error('يوجد مفتاح في الإطار الهدف');
+ if(!frames.includes(from))throw Error('المفتاح غير موجود');
+ return keys.map(key=>key.frame===from?{...structuredClone(key),frame:to}:structuredClone(key)).sort((a,b)=>a.frame-b.frame);
 }
 export function moveKeyCommand(object,from,to){const before=structuredClone(object.userData.aiKeys||[]),after=moveDirectKey(before,from,to);return {type:'timeline:move-key',execute(){object.userData.aiKeys=structuredClone(after);},undo(){object.userData.aiKeys=structuredClone(before);}};}
 export function bindKeyDrag(mark,frame,duration,commit){
@@ -23,10 +25,29 @@ export function editDirectKeys(keys,frames,{offset=0,copy=false}={}){
  const moved=selected.map(k=>{const frame=k.frame+offset;if(frame<0||frame>36000||occupied.has(frame))throw Error('إطار هدف غير صالح أو مشغول');return {...structuredClone(k),frame};});
  return [...keys.filter(k=>copy||!chosen.has(k.frame)).map(k=>structuredClone(k)),...moved].sort((a,b)=>a.frame-b.frame);
 }
-export function replaceKeysCommand(object,after){const before=structuredClone(object.userData.aiKeys||[]);return {type:'timeline:edit-keys',execute(){object.userData.aiKeys=structuredClone(after);},undo(){object.userData.aiKeys=structuredClone(before);}};}
-export function pasteDirectKeys(keys,clipboard,target){if(!clipboard.length||!Number.isInteger(target))throw Error('لا توجد مفاتيح للّصق');const start=Math.min(...clipboard.map(k=>k.frame));const occupied=new Set(keys.map(k=>k.frame));const added=clipboard.map(k=>{const frame=target+k.frame-start;if(frame<0||frame>36000||occupied.has(frame))throw Error('إطار هدف غير صالح أو مشغول');return {...structuredClone(k),frame};});return [...structuredClone(keys),...added].sort((a,b)=>a.frame-b.frame);}
+export function replaceKeysCommand(object,after){
+ if(!object?.userData||!Array.isArray(after))throw Error('مسار العنصر غير صالح');
+ const frames=after.map(key=>key?.frame);
+ if(after.some(key=>!key||typeof key!=='object'||Array.isArray(key))||frames.some(frame=>!Number.isSafeInteger(frame)||frame<0||frame>36000)||new Set(frames).size!==frames.length)throw Error('مفاتيح العنصر غير صالحة');
+ const before=structuredClone(object.userData.aiKeys||[]),next=structuredClone(after);
+ return {type:'timeline:edit-keys',execute(){object.userData.aiKeys=structuredClone(next);},undo(){object.userData.aiKeys=structuredClone(before);}};
+}
+export function pasteDirectKeys(keys,clipboard,target){
+ if(!Array.isArray(keys)||!Array.isArray(clipboard)||!clipboard.length||!Number.isSafeInteger(target)||target<0||target>36000)throw Error('لا توجد مفاتيح للّصق');
+ const existing=keys.map(key=>key?.frame),source=clipboard.map(key=>key?.frame);
+ if(keys.some(key=>!key||typeof key!=='object'||Array.isArray(key))||existing.some(frame=>!Number.isSafeInteger(frame)||frame<0||frame>36000)||new Set(existing).size!==existing.length)throw Error('المسار الهدف غير صالح');
+ if(clipboard.some(key=>!key||typeof key!=='object'||Array.isArray(key))||source.some(frame=>!Number.isSafeInteger(frame)||frame<0||frame>36000)||new Set(source).size!==source.length)throw Error('مفاتيح النسخ غير صالحة');
+ const start=Math.min(...source),occupied=new Set(existing),destinations=new Set();
+ const added=clipboard.map(key=>{const frame=target+key.frame-start;if(!Number.isSafeInteger(frame)||frame<0||frame>36000||occupied.has(frame)||destinations.has(frame))throw Error('إطار هدف غير صالح أو مشغول');destinations.add(frame);return {...structuredClone(key),frame};});
+ return [...structuredClone(keys),...added].sort((a,b)=>a.frame-b.frame);
+}
 
-export function insertPoseKey(keys,frame,pose){if(!Number.isInteger(frame)||frame<0||frame>36000)throw Error('إطار غير صالح');const next=keys.filter(k=>k.frame!==frame).map(k=>structuredClone(k));next.push({frame,position:[...pose.position],rotation:[...pose.rotation]});return next.sort((a,b)=>a.frame-b.frame);}
+export function insertPoseKey(keys,frame,pose){
+ if(!Array.isArray(keys)||!Number.isSafeInteger(frame)||frame<0||frame>36000||!pose||!Array.isArray(pose.position)||pose.position.length!==3||!pose.position.every(Number.isFinite)||!Array.isArray(pose.rotation)||pose.rotation.length!==3||!pose.rotation.every(Number.isFinite))throw Error('وضعية المفتاح غير صالحة');
+ const next=keys.filter(key=>key?.frame!==frame).map(key=>structuredClone(key));
+ if(next.some(key=>!key||!Number.isSafeInteger(key.frame)||key.frame<0||key.frame>36000)||new Set(next.map(key=>key.frame)).size!==next.length)throw Error('مسار المفاتيح غير صالح');
+ next.push({frame,position:[...pose.position],rotation:[...pose.rotation]});return next.sort((a,b)=>a.frame-b.frame);
+}
 export function poseKeyCommand(object,frame){const before=structuredClone(object.userData.aiKeys||[]);const pose={position:object.position.toArray(),rotation:object.rotation.toArray().slice(0,3).map(v=>v*180/Math.PI)};const after=insertPoseKey(before,frame,pose);return {type:'animation:pose-key',execute(){object.userData.aiKeys=structuredClone(after);},undo(){object.userData.aiKeys=structuredClone(before);}};}
 
 export function sampleDirectField(keys,field,frame){

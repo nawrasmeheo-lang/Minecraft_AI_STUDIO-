@@ -27,3 +27,18 @@ test('foot planting survives dropped frames and wrapped stance phases',async()=>
 test('backward timeline scrubbing resets planted feet',async()=>{const {createMotionFootRuntime}=await import('../src/core/AnimationKernel.js');const root=new THREE.Group(),hip=new THREE.Object3D(),foot=new THREE.Object3D();root.add(hip);hip.add(foot);foot.position.x=1;hip.userData.modelId='hip';foot.userData.modelId='foot';const runtime=createMotionFootRuntime(root,[{chain:['hip','foot'],start:0,end:20,cycles:2,fade:0}]);assert.equal(runtime.update(5)[0].active,true);assert.equal(runtime.update(3)[0].active,true);});
 
 test('CCD converts world-space corrections through rotated parent space',async()=>{const {solveVerifiedCCD}=await import('../src/core/AnimationKernel.js');const root=new THREE.Group(),hip=new THREE.Object3D(),foot=new THREE.Object3D();root.rotation.z=.5;root.add(hip);hip.add(foot);foot.position.x=1;root.updateMatrixWorld(true);const target=new THREE.Vector3(1,0,0);const result=solveVerifiedCCD([hip,foot],target,{iterations:20,tolerance:.001});root.updateMatrixWorld(true);assert.equal(result.converged,true);assert.ok(foot.getWorldPosition(new THREE.Vector3()).distanceTo(target)<.001);});
+
+
+test('canonical key edits reject missing selections, collisions and invalid offsets',()=>{
+ const track={id:'safe',keys:[{frame:1,value:[1]},{frame:3,value:[3]}]};
+ assert.throws(()=>editKeys(track,'move',[1],2));
+ assert.throws(()=>editKeys(track,'move',[1],-2));
+ assert.throws(()=>editKeys(track,'move',[99],1));
+ assert.throws(()=>editKeys(track,'move',[1],1.5));
+ assert.deepEqual(track.keys.map(key=>key.frame),[1,3]);
+});
+test('canonical key edits reject duplicate selection and safely delete selected keys',()=>{
+ const track={id:'safe',keys:[{frame:1,value:[1]},{frame:3,value:[3]}]};
+ assert.throws(()=>editKeys(track,'delete',[1,1]));
+ assert.deepEqual(editKeys(track,'delete',[1]).keys.map(key=>key.frame),[3]);
+});
