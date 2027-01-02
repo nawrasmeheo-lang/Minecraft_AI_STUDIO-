@@ -560,3 +560,11 @@ html,body{width:100%;height:100%;overflow:hidden}
 .extension-asset-result button{margin-top:auto}
 .extension-asset-result button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:640px){.extension-asset-controls{flex-direction:column}.extension-asset-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Core world editing actions */
+.viewport-tools button[aria-keyshortcuts="Delete Backspace"]{border-color:#9b535b;background:#38232a;color:#ffd8dc}
+.viewport-tools button[aria-keyshortcuts="Delete Backspace"]:hover{border-color:#ed7d88;background:#512b33}
+.viewport-tools button[aria-keyshortcuts="Control+D Meta+D"]{border-color:#547b9b;background:#1d3040}
+.viewport-tools button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:800px){.viewport-tools{flex-wrap:wrap;max-height:90px;overflow:auto}.viewport-tools button{font-size:11px}}
