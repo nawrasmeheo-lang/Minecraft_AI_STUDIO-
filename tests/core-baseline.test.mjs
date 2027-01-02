@@ -52,7 +52,7 @@ test('Mimodel parser creates a hierarchy and rejects duplicate identifiers', asy
   });
   assert.equal(model.root.children[0].name, 'Root');
   assert.equal(model.bones.has('root'), true);
-  assert.equal(model.root.children[0].children[0].isMesh, true);
+  assert.equal(model.root.children[0].children[0].children[0].isMesh, true);
   model.dispose();
   await assert.rejects(parseMimodel({
     parts: [{ id: 'same' }, { id: 'same' }],

@@ -54,3 +54,8 @@ Set width, height, and depth from 0.1 to 64 units, choose a material color, and 
 ## Layered animation and interaction runtime
 
 The animation core now includes a deterministic layered-pose mixer in src/core/AnimationMixer.js. It supports normalized override blending against a rest pose, additive offsets for secondary motion, normalized quaternion blending, configurable crossfade easing, explicit state transitions, and frame-crossing event tracks that re-arm when the playhead scrubs backwards. Callers provide explicit pose maps and event frames; the runtime does not guess rig names or hierarchy.
+
+
+### Using layered animation in the live studio
+
+The studio applies `userData.animationLayers` during every frame evaluation. Integrations can call `window.__mcStudioAnimation.setLayers(object, layers)` with layer records shaped as `{ id, mode: 'override' | 'additive', weight, pose, keys }`. `pose` may contain `position`, `rotation` (degrees), `scale`, or `quaternion`; optional `keys` interpolate those fields over frame time. `setLayerWeight` crossfades a named layer, `setEvents` registers frame-crossing events (dispatched as `animation-event` on the object and `mcstudio-animation-event` on `window`), and `clear` restores the captured rest pose. The same runtime is evaluated by the existing timeline playhead and transport controls.

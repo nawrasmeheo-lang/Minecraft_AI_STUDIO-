@@ -101,3 +101,12 @@ test('animation timeline exposes accessible scrubbing, range playback and key na
  assert.match(css,/\.timeline-playhead/);
  assert.match(css,/\.playback-edit-tools/);
 });
+
+test('live studio connects layered animation runtime to frame evaluation', async () => {
+  const source = await readFile(new URL('../src/studio.js', import.meta.url), 'utf8');
+  assert.match(source, /import \{blendPoseLayers,createAnimationTransition,createAnimationEventTrack,transitionWeight\} from '\.\/core\/AnimationMixer\.js'/);
+  assert.match(source, /applyLayeredAnimation\(o,frame\)/);
+  assert.match(source, /window\.__mcStudioAnimation=Object\.freeze/);
+  assert.match(source, /setLayerWeight\(object,id,weight/);
+  assert.match(source, /setEvents\(object,events\)/);
+});

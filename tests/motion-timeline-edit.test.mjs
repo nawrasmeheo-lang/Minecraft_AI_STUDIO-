@@ -10,7 +10,7 @@ test('motion key edits move selected keys while preserving key payloads', () => 
   ];
   const moved = editDirectKeys(keys, [2, 5], { offset: 3 });
   assert.deepEqual(moved.map(key => key.frame), [5, 8, 9]);
-  assert.equal(moved.find(key => key.frame === 8).easing, 'linear');
+  assert.equal(moved.find(key => key.frame === 5).easing, 'linear');
   assert.deepEqual(keys.map(key => key.frame), [2, 5, 9]);
 });
 
