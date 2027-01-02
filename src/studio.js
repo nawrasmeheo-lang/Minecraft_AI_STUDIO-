@@ -148,6 +148,7 @@ cameraShelf.querySelector('#cinematic-clear').onclick=()=>{
 const settings=$('#settings');
 const extraKeys=[2,3,4].map(slot=>{const input=document.createElement('input');input.type='password';input.autocomplete='off';input.placeholder='Gemini API key '+slot;$('#api-key').after(input);return {slot,input};});
 async function geminiKeys(){const keys=[];for(let slot=1;slot<=4;slot++){const key=await invoke('load_api_key',{slot});if(key&&!keys.includes(key))keys.push(key);}return keys;}
+const geminiModels=()=>[...new Set([$('#model').value,$('#model-2').value,$('#model-3').value].map(value=>value.trim()).filter(Boolean))].length?[...new Set([$('#model').value,$('#model-2').value,$('#model-3').value].map(value=>value.trim()).filter(Boolean))]:['gemini-3.8-flash'];
 
 async function openSettings(){settings.showModal();try{const s=await invoke('load_settings');$('#blender').value=s.blender_path||'';loaded=!!s.blender_path;}catch(e){status('#settings-status',e);} }
 $('#open-settings').onclick=openSettings;$('#open-plugins').onclick=()=>$('#plugins').showModal();
@@ -528,7 +529,7 @@ worldBuilder.innerHTML=`
  <div class="world-builder-heading"><strong>AI World Creator</strong><span>Prompt to world</span></div>
  <label>Describe your world<textarea id="world-ai-prompt" rows="3" maxlength="4000" placeholder="أنشئ غابة كثيفة وسط الجبال مع نهر وجسر وضباب وقت الغروب..."></textarea></label>
  <div class="world-image-tools"><button id="world-image-pick" type="button">Use reference image</button><button id="world-image-clear" type="button" disabled>Remove image</button><output id="world-image-status">No reference image</output></div>
- <div class="world-ai-actions"><button id="world-ai-generate" type="button">Build from AI description</button><button id="world-ai-update" type="button" disabled>Modify current world with AI</button></div>
+ <div class="world-ai-actions"><button id="world-ai-generate" type="button">Build from AI description</button><button id="world-ai-update" type="button" disabled>Modify current world with AI</button><button id="world-ai-cancel" type="button" disabled>إلغاء طلب الذكاء</button></div>
  <div class="world-builder-heading"><strong>World & Environment</strong><span>Manual controls</span></div>
  <label>Biome<select id="world-biome"><option value="plains">Plains</option><option value="forest">Forest</option><option value="desert">Desert</option><option value="snowy">Snow</option><option value="beach">Beach</option><option value="ocean">Ocean islands</option><option value="swamp">Swamp</option><option value="village">Village</option><option value="city">City</option><option value="cave">Cave</option></select></label>
  <div class="world-builder-grid">
@@ -718,7 +719,7 @@ renderer?.domElement?.addEventListener('click',handleVoxelBuildClick);
 const cancelVoxelKey=event=>{if(event.key==='Escape'&&pendingVoxelStart){event.preventDefault();event.stopPropagation();cancelVoxelBuild();}};
 window.addEventListener('keydown',cancelVoxelKey,true);
 
-let selectedWorldImage=null;const worldImageInput=document.createElement('input');worldImageInput.type='file';worldImageInput.accept='image/png,image/jpeg,image/webp';worldImageInput.hidden=true;worldBuilder.append(worldImageInput);
+let selectedWorldImage=null,worldAIRequest=null;const worldAICancelButton=worldBuilder.querySelector('#world-ai-cancel');worldAICancelButton.onclick=()=>{if(worldAIRequest){worldAIRequest.abort();worldAICancelButton.disabled=true;worldBuilder.querySelector('#world-builder-status').textContent='جارٍ إلغاء طلب الذكاء الاصطناعي…';}};const worldImageInput=document.createElement('input');worldImageInput.type='file';worldImageInput.accept='image/png,image/jpeg,image/webp';worldImageInput.hidden=true;worldBuilder.append(worldImageInput);
 worldBuilder.querySelector('#world-image-pick').onclick=()=>worldImageInput.click();
 worldBuilder.querySelector('#world-image-clear').onclick=()=>{selectedWorldImage=null;worldImageInput.value='';worldBuilder.querySelector('#world-image-status').textContent='No reference image';worldBuilder.querySelector('#world-image-clear').disabled=true;};
 worldImageInput.onchange=()=>{const file=worldImageInput.files?.[0];if(!file)return;if(file.size>12*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type)){worldImageInput.value='';worldBuilder.querySelector('#world-image-status').textContent='Use PNG, JPEG or WebP up to 12 MB.';return;}selectedWorldImage=file;worldBuilder.querySelector('#world-image-status').textContent=file.name+' · '+Math.ceil(file.size/1024)+' KB';worldBuilder.querySelector('#world-image-clear').disabled=false;};
@@ -736,32 +737,36 @@ schematicInput.onchange=async()=>{
  finally{button.disabled=false;schematicInput.value='';}
 };
 worldBuilder.querySelector('#world-ai-update').onclick=async()=>{
- const button=worldBuilder.querySelector('#world-ai-update');if(!generatedWorldSpec)return;button.disabled=true;const original=button.textContent;button.textContent='Updating…';
+ const button=worldBuilder.querySelector('#world-ai-update');if(!generatedWorldSpec||worldAIRequest)return;
+ const request=new AbortController();worldAIRequest=request;worldAICancelButton.disabled=false;button.disabled=true;const original=button.textContent;button.textContent='Updating…';
  try{
-  const keys=await geminiKeys();if(!keys.length)throw Error('AI world editing needs a saved Gemini API key in Settings.');
-  const plan=await requestAIWorldEdit(worldValue('world-ai-prompt'),generatedWorldSpec,{apiKey:keys[0],model:$('#model').value.trim()||'gemini-3.8-flash',image:selectedWorldImage});
+  const keys=await geminiKeys();if(request.signal.aborted)throw request.signal.reason||new DOMException('Aborted','AbortError');if(!keys.length)throw Error('AI world editing needs a saved Gemini API key in Settings.');
+  const plan=await requestAIWorldEdit(worldValue('world-ai-prompt'),generatedWorldSpec,{apiKeys:keys,models:geminiModels(),image:selectedWorldImage,signal:request.signal,onAttempt:({attempt,total,model})=>worldBuilder.querySelector('#world-builder-status').textContent='Gemini '+model+' · attempt '+attempt+'/'+total});
+  if(request.signal.aborted)throw request.signal.reason||new DOMException('Aborted','AbortError');
   const spec=plan.spec;
   for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
   worldBuilder.querySelector('#world-generate').click();
   worldBuilder.querySelector('#world-builder-status').textContent='Gemini AI edit · '+worldBuilder.querySelector('#world-builder-status').textContent;
- }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
- finally{button.disabled=!generatedWorldSpec;button.textContent=original;}
+ }catch(error){const message=error?.name==='AbortError'?'أُلغي طلب تعديل العالم؛ بقي العالم الحالي دون تغيير.':error.message;worldBuilder.querySelector('#world-builder-status').textContent=message;status('#viewport-status',message);}
+ finally{if(worldAIRequest===request)worldAIRequest=null;worldAICancelButton.disabled=true;button.disabled=!generatedWorldSpec;button.textContent=original;}
 };
 worldBuilder.querySelector('#world-ai-generate').onclick=async()=>{
- const button=worldBuilder.querySelector('#world-ai-generate');button.disabled=true;const original=button.textContent;button.textContent='Generating…';
+ const button=worldBuilder.querySelector('#world-ai-generate');if(worldAIRequest)return;
+ const request=new AbortController();worldAIRequest=request;worldAICancelButton.disabled=false;button.disabled=true;const original=button.textContent;button.textContent='Generating…';
  try{
   const prompt=worldValue('world-ai-prompt'),options={seed:Number(worldValue('world-seed')),size:Number(worldValue('world-size'))};let plan,mode='local';
-  const keys=await geminiKeys();
+  const keys=await geminiKeys();if(request.signal.aborted)throw request.signal.reason||new DOMException('Aborted','AbortError');
   if(keys.length){
-   try{plan=await requestAIWorldPlan(prompt,{...options,image:selectedWorldImage,apiKey:keys[0],model:$('#model').value.trim()||'gemini-3.8-flash'});mode=selectedWorldImage?'Gemini AI · image guided':'Gemini AI';}
+   try{plan=await requestAIWorldPlan(prompt,{...options,image:selectedWorldImage,apiKeys:keys,models:geminiModels(),signal:request.signal,onAttempt:({attempt,total,model})=>worldBuilder.querySelector('#world-builder-status').textContent='Gemini '+model+' · attempt '+attempt+'/'+total});mode=selectedWorldImage?'Gemini AI · image guided':'Gemini AI';}
    catch(error){if(error?.name==='AbortError'||selectedWorldImage)throw error;plan=planAIWorld(prompt,options);mode='Local fallback — Gemini unavailable: '+error.message;}
   }else{if(selectedWorldImage)throw Error('Image-to-world needs a saved Gemini API key. Add it in Settings.');plan=planAIWorld(prompt,options);mode='Local planner — add a Gemini API key in Settings for generative AI.';}
+  if(request.signal.aborted)throw request.signal.reason||new DOMException('Aborted','AbortError');
   const spec=plan.spec;
   for(const [id,value] of [['world-biome',spec.type],['world-terrain',spec.terrain],['world-weather',spec.weather],['world-time',spec.timeOfDay],['world-size',String(spec.size)],['world-seed',String(spec.seed)],['world-structures',spec.structures.join(', ')],['world-details',spec.details.join(', ')]])worldBuilder.querySelector('#'+id).value=value;
   worldBuilder.querySelector('#world-generate').click();
   worldBuilder.querySelector('#world-builder-status').textContent=mode+' · '+worldBuilder.querySelector('#world-builder-status').textContent;
- }catch(error){worldBuilder.querySelector('#world-builder-status').textContent=error.message;status('#viewport-status',error.message);}
- finally{button.disabled=false;button.textContent=original;}
+ }catch(error){const message=error?.name==='AbortError'?'أُلغي طلب إنشاء العالم؛ بقي العالم الحالي دون تغيير.':error.message;worldBuilder.querySelector('#world-builder-status').textContent=message;status('#viewport-status',message);}
+ finally{if(worldAIRequest===request)worldAIRequest=null;worldAICancelButton.disabled=true;button.disabled=false;button.textContent=original;}
 };
 worldBuilder.querySelector('#world-biome').addEventListener('change',()=>{
  const biome=worldValue('world-biome'),terrainField=worldBuilder.querySelector('#world-terrain');
