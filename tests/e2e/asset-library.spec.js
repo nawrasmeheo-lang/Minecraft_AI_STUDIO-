@@ -3,6 +3,7 @@ import {test,expect} from '@playwright/test';
 test('bundled resource library loads, previews and filters assets',async({page})=>{
  await page.goto('/');
  await page.locator('.workspace-tabs [data-workspace="characters"]').click();
+ await expect(page.locator('.workspace-tabs [data-workspace="characters"]')).toHaveAttribute('aria-pressed','true');
  const panel=page.locator('.asset-workbench');
  await expect(panel).toBeVisible();
  await expect(panel.getByRole('heading',{name:'استوديو الشخصيات والحركات'})).toBeVisible();
