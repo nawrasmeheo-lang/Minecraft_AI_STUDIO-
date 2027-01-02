@@ -18,12 +18,15 @@ export function bindKeyDrag(mark,frame,duration,commit){
 }
 
 export function editDirectKeys(keys,frames,{offset=0,copy=false}={}){
- const chosen=new Set(frames);if(!Number.isInteger(offset))throw Error('الإزاحة غير صالحة');
- if(!chosen.size||[...chosen].some(f=>!keys.some(k=>k.frame===f)))throw Error('المفاتيح غير موجودة');
- const selected=keys.filter(k=>chosen.has(k.frame));
- const occupied=new Set(keys.filter(k=>copy||!chosen.has(k.frame)).map(k=>k.frame));
- const moved=selected.map(k=>{const frame=k.frame+offset;if(frame<0||frame>36000||occupied.has(frame))throw Error('إطار هدف غير صالح أو مشغول');return {...structuredClone(k),frame};});
- return [...keys.filter(k=>copy||!chosen.has(k.frame)).map(k=>structuredClone(k)),...moved].sort((a,b)=>a.frame-b.frame);
+ if(!Array.isArray(keys)||!Array.isArray(frames)||!Number.isSafeInteger(offset))throw Error('الإزاحة غير صالحة');
+ const sourceFrames=keys.map(key=>key?.frame);
+ if(keys.some(key=>!key||typeof key!=='object'||Array.isArray(key))||sourceFrames.some(frame=>!Number.isSafeInteger(frame)||frame<0||frame>36000)||new Set(sourceFrames).size!==sourceFrames.length)throw Error('مسار المفاتيح غير صالح');
+ const chosen=new Set(frames);
+ if(!chosen.size||chosen.size!==frames.length||[...chosen].some(frame=>!Number.isSafeInteger(frame)||!sourceFrames.includes(frame)))throw Error('المفاتيح غير موجودة أو مكررة');
+ const selected=keys.filter(key=>chosen.has(key.frame));
+ const occupied=new Set(keys.filter(key=>copy||!chosen.has(key.frame)).map(key=>key.frame));
+ const moved=selected.map(key=>{const frame=key.frame+offset;if(!Number.isSafeInteger(frame)||frame<0||frame>36000||occupied.has(frame))throw Error('إطار هدف غير صالح أو مشغول');return {...structuredClone(key),frame};});
+ return [...keys.filter(key=>copy||!chosen.has(key.frame)).map(key=>structuredClone(key)),...moved].sort((a,b)=>a.frame-b.frame);
 }
 export function replaceKeysCommand(object,after){
  if(!object?.userData||!Array.isArray(after))throw Error('مسار العنصر غير صالح');
