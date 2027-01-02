@@ -5,7 +5,7 @@ test('extension asset browser and ZIP installer are visible in the studio',async
  await page.getByRole('button',{name:'الشخصيات والحركات'}).click();
  await expect(page.locator('.extension-asset-browser')).toBeVisible();
  await expect(page.getByRole('heading',{name:'موارد الإضافات الخارجية'})).toBeVisible();
- await expect(page.getByRole('searchbox',{name:'البحث في موارد الإضافات…'})).toBeVisible();
+ await expect(page.getByRole('searchbox',{name:'البحث في موارد الإضافات'})).toBeVisible();
  await expect(page.getByRole('button',{name:'تثبيت حزمة إضافة ZIP'})).toBeVisible();
 });
 
