@@ -14,15 +14,16 @@ test('studio interface keeps a balanced viewport profile by default',async()=>{
  const workspace=await read('src/core/Workspace.js');
  assert.match(workspace,/localStorage\.getItem\('studio-quality'\)\|\|'balanced'/);
  assert.match(workspace,/quality\.value='balanced'/);
- assert.match(workspace,/aria-pressed',String\(id==='perspective'\)/);
+ assert.match(workspace,/button\.setAttribute\('aria-pressed',String\(key===id\)\)/);
 });
 
 test('studio refresh includes responsive docks and reduced-motion support',async()=>{
  const css=await read('src/studio-ui.css');
- assert.match(css,/@media \(max-width:800px\)/);
- assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
- assert.match(css,/\.camera-shelf/);
- assert.match(css,/\.workspace-tabs button\[aria-pressed=true\]/);
+ const base=await read('src/styles.css');
+ assert.match(css,/@media\\s*\\(max-width:800px\\)/);
+ assert.match(css,/@media\\s*\\(prefers-reduced-motion:reduce\\)/);
+ assert.match(base,/\\.camera-shelf/);
+ assert.match(base,/\\.workspace-tabs button\\[aria-pressed=true\\]/);
 });
 
 
