@@ -61,6 +61,7 @@ function makeIndependentResources(object) {
     }
     if (node.material) {
       const cloneMaterial = material => {
+        if (!material) return material;
         const key = material.uuid;
         if (!materials.has(key)) materials.set(key, material.clone());
         return materials.get(key);
@@ -92,6 +93,7 @@ export function createSceneEditingCommands({ root, registry }) {
       let duplicate = null;
       return {
         type: 'scene:duplicate',
+        validate() { assertEditable(root, object); if (object.parent !== parent) throw new Error('Object is no longer in its original scene parent'); },
         execute() {
           if (!duplicate) {
             duplicate = cloneSkeleton(object);
@@ -120,6 +122,7 @@ export function createSceneEditingCommands({ root, registry }) {
       if (index < 0) throw new Error('Object is not a child of its parent');
       return {
         type: 'scene:delete',
+        validate() { assertEditable(root, object); if (object.parent !== parent) throw new Error('Object is no longer in its original scene parent'); },
         execute() {
           object.removeFromParent();
           unregisterTree(map, object);
@@ -138,6 +141,7 @@ export function createSceneEditingCommands({ root, registry }) {
       const before = Boolean(object.userData.transformLocked);
       return {
         type: 'scene:transform-lock',
+        validate() { assertEditable(root, object); },
         execute() {
           object.userData.transformLocked = locked;
           return locked;
