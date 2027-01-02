@@ -399,7 +399,16 @@ function renderAddonList(){
   heading.append(title,state);
   const description=document.createElement('p');description.textContent=item.description||'لا يوجد وصف.';
   const metadata=document.createElement('small');metadata.textContent='التصنيف: '+item.category+' · المطوّر: '+item.author;
-  const permissions=document.createElement('small');permissions.textContent='الصلاحيات: '+(item.capabilities.length?item.capabilities.map(value=>capabilityLabels[value]||value).join('، '):'لا توجد');
+  const permissions=document.createElement('details');permissions.className='addon-permissions';
+  const permissionSummary=document.createElement('summary');permissionSummary.textContent='الصلاحيات ('+(item.capabilities.length-item.missingPermissions.length)+'/'+item.capabilities.length+' ممنوحة)';
+  permissions.append(permissionSummary);
+  for(const capability of item.capabilities){
+   const permissionLabel=document.createElement('label');const permissionCheck=document.createElement('input');permissionCheck.type='checkbox';permissionCheck.checked=!item.missingPermissions.includes(capability);
+   permissionLabel.append(permissionCheck,document.createTextNode(capabilityLabels[capability]||capability));
+   permissionCheck.onchange=async()=>{permissionCheck.disabled=true;try{if(permissionCheck.checked){if(!window.confirm('السماح للإضافة بالصلاحية: '+(capabilityLabels[capability]||capability)+'؟'))throw Error('لم يتم منح الصلاحية.');addonManager.grant(item.id,capability);}else await addonManager.revoke(item.id,capability);}catch(error){status('#viewport-status','تعذر تحديث الصلاحية: '+(error?.message||String(error)));}renderAddonList();};
+   permissions.append(permissionLabel);
+  }
+  if(!item.capabilities.length)permissions.append(document.createTextNode('لا تحتاج هذه الإضافة إلى صلاحيات.'));
   const label=document.createElement('label');label.className='addon-toggle';
   const check=document.createElement('input');check.type='checkbox';check.checked=item.state==='enabled';check.disabled=item.state==='enabling'||item.state==='disabling';
   label.append(check,document.createTextNode('تفعيل الإضافة'));
