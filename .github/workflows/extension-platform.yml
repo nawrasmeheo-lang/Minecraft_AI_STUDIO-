@@ -7,6 +7,8 @@ on:
       - 'src/core/AddonManager.js'
       - 'src/core/ExtensionPlatform.js'
       - 'src/core/PythonAddonAdapter.js'
+      - 'src/core/AddonPackageManager.js'
+      - 'tests/AddonPackageManager.test.js'
       - 'src/core/AssetWorkbench.js'
       - 'src/studio.js'
       - 'src-tauri/src/lib.rs'
@@ -34,6 +36,8 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: npm install
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
       - name: Check JavaScript syntax
         run: |
           node --check src/core/AddonManager.js
@@ -46,5 +50,8 @@ jobs:
         run: node --test tests/AddonManager.test.js tests/ExtensionPlatform.test.js tests/PythonAddonAdapter.test.js
       - name: Check Python example
         run: python -m py_compile examples/python-addons/main.py
+      - name: Check Tauri Rust backend
+        working-directory: src-tauri
+        run: cargo check
       - name: Build frontend
         run: npm run build
