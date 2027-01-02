@@ -131,5 +131,22 @@ export function createSceneEditingCommands({ root, registry }) {
         },
       };
     },
+
+    setTransformLocked(object, locked = !object?.userData?.transformLocked) {
+      assertEditable(root, object);
+      if (typeof locked !== 'boolean') throw new Error('Lock state must be boolean');
+      const before = Boolean(object.userData.transformLocked);
+      return {
+        type: 'scene:transform-lock',
+        execute() {
+          object.userData.transformLocked = locked;
+          return locked;
+        },
+        undo() {
+          if (before) object.userData.transformLocked = true;
+          else delete object.userData.transformLocked;
+        },
+      };
+    },
   };
 }
