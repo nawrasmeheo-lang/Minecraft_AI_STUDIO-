@@ -53,8 +53,8 @@ export function mountSimpleModeler({host,getRoot,store,bus,refresh}) {
  const download=(data,filename,type)=>{const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  button('تصدير OBJ',()=>{if(!draft)throw Error('لا يوجد مجسم');download(new OBJExporter().parse(draft),(name.value||'model')+'.obj','text/plain');});
  button('تصدير GLB',async()=>{if(!draft)throw Error('لا يوجد مجسم');const data=await new GLTFExporter().parseAsync(draft,{binary:true});download(data,(name.value||'model')+'.glb','model/gltf-binary');});
- button('تراجع عن قطعة',()=>{const m=draft?.children.at(-1);if(!m)return;if(selectedMesh&&(selectedMesh===m||m.getObjectById(selectedMesh.id)))selectedMesh=null;m.removeFromParent();m.traverse(o=>{o.geometry?.dispose();const mats=[].concat(o.material||[]);mats.forEach(material=>material?.dispose());});});
+ button('تراجع عن قطعة',()=>{const m=draft?.children.at(-1);if(!m)return;m.removeFromParent();m.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});});
  button('حفظ بالمشهد',async()=>{if(!draft?.children.length)throw Error('أضف قطعة أولاً');const obj=draft;obj.name=name.value.trim()||'مجسم';await bus.execute({type:'model:create',execute(){getRoot().add(obj);obj.traverse(o=>store.registry.register(o.uuid,o));refresh();},undo(){obj.removeFromParent();obj.traverse(o=>{if(store.registry.objects.get(o.uuid)===o)store.registry.objects.delete(o.uuid);});refresh();}});draft=null;selectedMesh=null;});
- button('إلغاء',()=>{if(!draft)return;draft.removeFromParent();draft.traverse(o=>{o.geometry?.dispose();for(const material of [].concat(o.material||[]))material?.dispose();});draft=null;selectedMesh=null;});
+ button('إلغاء',()=>{if(!draft)return;draft.removeFromParent();draft.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});draft=null;});
  return panel;
 }
