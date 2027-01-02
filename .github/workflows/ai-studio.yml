@@ -7,6 +7,8 @@ on:
       - 'src/core/AIRequestRouter.js'
       - 'src/core/AIWorldCreator.js'
       - 'src/studio.js'
+      - 'tests/ai-assistant-actions.test.js'
+      - 'src/core/SceneToolExecutor.js'
       - 'tests/ai-request-router.test.js'
       - 'tests/ai-world-creator.test.js'
       - 'tests/voxel-model-ai.test.js'
@@ -28,6 +30,6 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Run AI tests
-        run: node --test tests/ai-request-router.test.js tests/ai-world-creator.test.js tests/voxel-model-ai.test.js
+        run: node --test tests/ai-request-router.test.js tests/ai-world-creator.test.js tests/voxel-model-ai.test.js tests/ai-assistant-actions.test.js
       - name: Build frontend
         run: npm run build
