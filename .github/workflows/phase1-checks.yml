@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "codex/**"
+      - "final/integrated-studio"
   pull_request:
   workflow_dispatch:
 
@@ -13,7 +14,7 @@ permissions:
 jobs:
   source:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,3 +35,19 @@ jobs:
         run: npm run build
       - name: Verify built application entry
         run: test -s dist/index.html
+      - name: Install browser smoke-test dependencies
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Start Vite for browser smoke test
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/minecraft-ai-studio-vite.log 2>&1 &
+          echo $! > /tmp/minecraft-ai-studio-vite.pid
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:1420 >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/minecraft-ai-studio-vite.log
+          exit 1
+      - name: Run browser interaction smoke test
+        run: node tests/ui-smoke.mjs
