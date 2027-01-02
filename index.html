@@ -69,6 +69,18 @@
       <div class="panel-heading assistant-title"><h2><span class="ai-spark">✦</span> مساعد الذكاء الاصطناعي</h2><span class="ai-ready">AI READY</span></div>
       <p class="assistant-intro">حوّل فكرتك إلى حركة ومشهد قابل للتحرير.</p>
       <label class="prompt-label">وصف الحركة أو القصة<textarea id="direction" rows="5" aria-describedby="ai-status" placeholder="مثال: يمشي البطل ثم يقفز، يلتفت نحو الكاميرا ويبتسم..."></textarea></label>
+      <div class="ai-assistant-controls">
+        <label>نوع المهمة
+          <select id="ai-task-mode" aria-label="نوع مهمة الذكاء الاصطناعي">
+            <option value="animation">توليد حركة شخصية</option>
+            <option value="world">إنشاء أو تعديل عالم</option>
+            <option value="scene">أوامر المشهد والشخصيات</option>
+            <option value="model">إنشاء وتعديل نموذج ثلاثي الأبعاد</option>
+            <option value="visual">تحليل المشهد بصرياً</option>
+          </select>
+        </label>
+        <button id="ai-assistant-run" type="button">تنفيذ المهمة بالذكاء الاصطناعي</button>
+      </div>
       <section class="local-ai-card" aria-labelledby="local-ai-title">
         <div class="local-ai-heading"><span class="local-ai-icon">⌘</span><h3 id="local-ai-title">ذكاء اصطناعي محلي</h3><span>OFFLINE</span></div>
         <p>إنشاء حركات مركبة وفحصها على جهازك دون مفاتيح أو توكنز.</p>
