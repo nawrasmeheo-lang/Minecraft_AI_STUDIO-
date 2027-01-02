@@ -62,3 +62,11 @@ test('terrain and scatter UI handlers share the undoable world replacement path'
  assert.match(source,/await executeVoxelEdit\(nextBlocks,'تعديل التضاريس'\)/);
  assert.match(source,/await executeVoxelEdit\(nextBlocks,'إضافة تفاصيل إلى العالم'\)/);
 });
+
+
+test('new, imported, or cleared worlds cancel pending two-point build operations',async()=>{
+ const source=await readFile(new URL('../src/studio.js',import.meta.url),'utf8');
+ assert.ok(source.includes("cancelVoxelBuild('تم استيراد عالم جديد"));
+ assert.ok(source.includes("cancelVoxelBuild('تم إنشاء عالم جديد"));
+ assert.ok(source.includes("cancelVoxelBuild('تم مسح العالم"));
+});
